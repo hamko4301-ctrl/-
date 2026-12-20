@@ -73,7 +73,7 @@ internal static class FiscalSnapshotBuilder
         var currentPayments = finalPaymentIds.Count == 0
             ? Array.Empty<PaymentData>()
             : ReadPayments(connection, transaction, finalPaymentIds).ToArray();
-        if (currentPayments.Count != finalPaymentIds.Count ||
+        if (currentPayments.Length != finalPaymentIds.Count ||
             currentPayments.Any(x => x.UserId != actor.Id || x.ShiftId != shiftId))
             throw new InvalidOperationException("Платежи окончательного расчёта не совпадают с кассиром или текущей сменой.");
 
