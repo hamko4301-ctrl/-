@@ -91,6 +91,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             var mixedSnapshot = ReadSnapshot(connection, mixedId);
             Add(lines, "Смешанная оплата содержит позиции, модификаторы, скидку, доставку и все PaymentId",
                 mixedPayment.Remaining == 525m && mixedSnapshot.OperationType == "PaymentPrepayment" &&
+                mixedSnapshot.TaxAttributes.PaymentMethod == "PartialPrepayment" &&
                 mixedSnapshot.Items.Count == 2 && mixedSnapshot.Items[0].Modifiers.Single().ModifierId == dishIds.Modifier &&
                 mixedSnapshot.Items[0].GrossLineTotal == 640m && mixedSnapshot.OrderDiscountAmount == 100m &&
                 mixedSnapshot.DeliveryAmount == 75m && mixedSnapshot.OrderTotal == 975m &&
@@ -115,7 +116,8 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             var stagedBalance = ReadSnapshot(connection, stagedBalanceId);
             Add(lines, "Две предоплаты связываются с двумя чеками, затем закрываются одним зачётом аванса",
                 stagedFirstId > 0 && stagedSecondSnapshot.PrepaymentFiscalDocumentId is not null &&
-                stagedBalance.OperationType == "PaymentBalance" && stagedBalance.Amount == 100m &&
+                stagedSecondSnapshot.TaxAttributes.PaymentMethod == "FullPrepayment" &&
+                stagedBalance.OperationType == "PaymentBalance" && stagedBalance.TaxAttributes.PaymentMethod == "FullPayment" && stagedBalance.Amount == 100m &&
                 stagedBalance.PrepaymentDocuments?.Count == 2 &&
                 stagedBalance.Payments.Single().Method == "PrepaymentOffset" &&
                 stagedBalance.Payments.Single().Amount == 100m &&
@@ -135,6 +137,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             OrderManagementRepository.MarkIssued(cashier, atHandoverOrder);
             Add(lines, "Оплата остатка при выдаче формирует полный расчёт с зачётом предоплаты и новыми способами оплаты",
                 atHandover.Remaining == 0m && atHandoverSnapshot.OperationType == "PaymentBalance" &&
+                atHandoverSnapshot.TaxAttributes.PaymentMethod == "FullPayment" &&
                 atHandoverSnapshot.Amount == 100m && atHandoverSnapshot.PrepaymentDocuments?.Count == 1 &&
                 atHandoverSnapshot.Payments.Any(x => x.Method == "PrepaymentOffset" && x.Amount == 40m) &&
                 atHandoverSnapshot.Payments.Any(x => x.Method == "Cash" && x.Amount == 30m) &&
