@@ -1,6 +1,10 @@
 using System.IO;
 using System.Net.Sockets;
 using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -115,6 +119,7 @@ public partial class SettingsWindow : Window
         {
             RoleAccess.Require(_user, "Administrator");
             var host = AtolHostBox.Text.Trim();
+            if (!IsLoopbackHost(host)) throw new InvalidOperationException("Для защиты пароля АТОЛ разрешено подключение только к localhost/127.0.0.1/::1.");
             if (string.IsNullOrWhiteSpace(host) || host.Contains('/') || host.Contains('\\') || host.Contains(' '))
                 throw new InvalidOperationException("Укажите имя компьютера или IP-адрес службы WebRequests.");
             if (!int.TryParse(AtolPortBox.Text.Trim(), out var port) || port is < 1 or > 65535)
@@ -155,6 +160,10 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private static bool IsLoopbackHost(string host) =>
+        string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+        (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address));
+
     private async void AtolTestConnection_Click(object sender, RoutedEventArgs e)
     {
         var host = AtolHostBox.Text.Trim();
@@ -174,7 +183,17 @@ public partial class SettingsWindow : Window
         try
         {
             var baseUri = new UriBuilder(Uri.UriSchemeHttp, host, port, "/api/v2/").Uri;
+            if (!IsLoopbackHost(host))
+                throw new InvalidOperationException("Basic Auth по HTTP разрешён только для локального WebRequests.");
+            var saved = SettingsRepository.GetAll();
+            if (!saved.TryGetValue("AtolAuthUser", out var login) || string.IsNullOrWhiteSpace(login) ||
+                !saved.TryGetValue("AtolAuthPasswordProtected", out var protectedPassword) || string.IsNullOrWhiteSpace(protectedPassword))
+                throw new InvalidOperationException("Учётные данные WebRequests не найдены. Сначала сохраните логин и пароль в утилите настройки АТОЛ.");
+            var password = Encoding.UTF8.GetString(ProtectedData.Unprotect(
+                Convert.FromBase64String(protectedPassword), null, DataProtectionScope.CurrentUser));
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
+                Convert.ToBase64String(Encoding.UTF8.GetBytes(login + ":" + password)));
             using var serverResponse = await client.GetAsync(new Uri(baseUri, "serverInfo"));
             if (!serverResponse.IsSuccessStatusCode)
                 throw new InvalidOperationException("WebRequests ответил " + (int)serverResponse.StatusCode + " " + serverResponse.ReasonPhrase + ".");
