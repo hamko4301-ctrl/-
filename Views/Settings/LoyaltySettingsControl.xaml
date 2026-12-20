@@ -9,8 +9,8 @@
    <CheckBox x:Name="SystemEnabledBox" Content="Система лояльности включена" FontSize="17" MinHeight="44"/>
   </StackPanel></Border>
   <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
-   <CheckBox x:Name="WelcomeEnabledBox" Content="Приветственная скидка включена" FontSize="17" MinHeight="44"/>
-   <TextBlock Text="Процент приветственной скидки" Margin="5,6,5,2"/><TextBox x:Name="WelcomePercentBox" Text="5" MinHeight="46" FontSize="18"/>
+   <CheckBox x:Name="WelcomeEnabledBox" Content="Приветственная скидка отключена" IsChecked="False" IsEnabled="False" FontSize="17" MinHeight="44"/>
+   <TextBlock Text="Не используется" Margin="5,6,5,2"/><TextBox x:Name="WelcomePercentBox" Text="0" IsEnabled="False" MinHeight="46" FontSize="18"/>
    <TextBlock Text="Применяется один раз для новой применённой скидки гостя." Foreground="#FFB9AEB0" TextWrapping="Wrap" Margin="5,4,5,0"/>
   </StackPanel></Border>
   <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
@@ -21,9 +21,9 @@
    <TextBlock Text="Процент за шаг" Margin="5,8,5,2"/><TextBox x:Name="LoyaltyStepPercentBox" Text="1" MinHeight="46" FontSize="18"/>
   </StackPanel></Border>
   <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
-   <CheckBox x:Name="BirthdayEnabledBox" Content="Скидка на день рождения включена" FontSize="17" MinHeight="44"/>
-   <TextBlock Text="Скидка на день рождения, %" Margin="5,8,5,2"/><TextBox x:Name="BirthdayPercentBox" Text="5" MinHeight="46" FontSize="18"/>
-   <TextBlock Text="Период до и после дня рождения, дней" Margin="5,8,5,2"/><TextBox x:Name="BirthdayWindowDaysBox" Text="3" MinHeight="46" FontSize="18"/>
+   <CheckBox x:Name="BirthdayEnabledBox" Content="Скидка на день рождения отключена" IsChecked="False" IsEnabled="False" FontSize="17" MinHeight="44"/>
+   <TextBlock Text="Не используется" Margin="5,8,5,2"/><TextBox x:Name="BirthdayPercentBox" Text="0" IsEnabled="False" MinHeight="46" FontSize="18"/>
+   <TextBlock <escape> </escape><TextBox x:Name="BirthdayWindowDaysBox" Text="0" Visibility="Collapsed"/>
   </StackPanel></Border>
   <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
    <TextBlock Text="Общие параметры" FontSize="19" Foreground="#FFFFC5CA" FontWeight="Bold" Margin="5,5,5,10"/>
@@ -36,7 +36,7 @@
     <StackPanel Width="260"><TextBlock Text="Расходы за период, ₽" Margin="5,2,5,2"/><TextBox x:Name="PreviewSpendBox" Text="5000" MinHeight="46" FontSize="18"/></StackPanel>
     <StackPanel Width="260"><TextBlock Text="Сумма заказа, ₽" Margin="5,2,5,2"/><TextBox x:Name="PreviewSubtotalBox" Text="1000" MinHeight="46" FontSize="18"/></StackPanel>
    </WrapPanel>
-   <WrapPanel Margin="0,8,0,0"><CheckBox x:Name="PreviewWelcomeBox" Content="Приветственная доступна" IsChecked="True" MinHeight="44"/><CheckBox x:Name="PreviewBirthdayBox" Content="Активен день рождения" MinHeight="44"/></WrapPanel>
+   <WrapPanel Margin="0,8,0,0"><CheckBox x:Name="PreviewWelcomeBox" Content="Приветственная отключена" IsChecked="False" IsEnabled="False" MinHeight="44"/><CheckBox x:Name="PreviewBirthdayBox" Content="День рождения не учитывается" IsChecked="False" IsEnabled="False" MinHeight="44"/></WrapPanel>
    <Button Content="РАССЧИТАТЬ ПРЕДВАРИТЕЛЬНО" Click="Preview_Click" HorizontalAlignment="Left" Width="360" MinHeight="50"/>
    <TextBlock x:Name="PreviewText" Text="Нажмите «РАССЧИТАТЬ ПРЕДВАРИТЕЛЬНО»." Foreground="#FFB9AEB0" TextWrapping="Wrap" Margin="5,10,5,5"/>
   </StackPanel></Border>
