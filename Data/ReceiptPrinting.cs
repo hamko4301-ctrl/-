@@ -218,6 +218,25 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     private static FlowDocument BuildTestDocument(ReceiptPrinterSetting setting)
     {
         var doc = NewDocument(setting);
+        if (setting.ReceiptType == "Kitchen")
+        {
+            AddLine(doc, "ФЕНИКС-БАГАН · КУХНЯ", true, setting, 13);
+            AddLine(doc, "ЗАКАЗ № ТЕСТ-001", true, setting, 19);
+            AddLine(doc, "САМОВЫВОЗ", true, setting, 14);
+            AddLine(doc, "ВЫДАЧА: 20.12.2026 · 20:45", true, setting, 17);
+            AddLine(doc, "Создан: 20.12.2026 20:10", false, setting);
+            AddLine(doc, "Гость: Тестовый гость", true, setting, 13);
+            AddLine(doc, "Телефон: +7 900 000-00-00", true, setting, 12);
+            AddLine(doc, "================================", true, setting);
+            AddLine(doc, "ТЕСТОВОЕ БЛЮДО", true, setting, 14);
+            AddLine(doc, "КОЛИЧЕСТВО: 2", true, setting, 16);
+            AddLine(doc, "МОДИФИКАТОРЫ: без лука", true, setting);
+            AddLine(doc, "================================", false, setting);
+            AddLine(doc, "Комментарий:", true, setting);
+            AddLine(doc, "Соус отдельно", false, setting);
+            AddLine(doc, "КОНЕЦ ЗАКАЗА", true, setting, 12);
+            return doc;
+        }
         AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
         AddLine(doc, "ТЕСТ ПРИНТЕРА", true, setting);
         AddLine(doc, DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss"), false, setting);
@@ -267,7 +286,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             AddLine(doc, "Телефон: " + o.Phone, false, setting);
             AddLine(doc, "--------------------------------", false, setting);
         }
-        AddLine(doc, "--------------------------------", false, setting);
+        if (!isKitchen) AddLine(doc, "--------------------------------", false, setting);
         foreach (var item in o.Items)
         {
             if (isKitchen)
