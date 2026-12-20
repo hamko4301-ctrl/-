@@ -53,6 +53,17 @@ internal static class FiscalSnapshotBuilder
             !string.Equals(x.FiscalStatus, "Confirmed", StringComparison.Ordinal) ||
             string.IsNullOrWhiteSpace(x.FiscalDocumentNumber)))
             throw new InvalidOperationException("Предыдущая оплата не подтверждена фискально. Новые платежи по заказу временно заблокированы до сверки.");
+        decimal priorRefunds;
+        using (var refundQuery = connection.CreateCommand())
+        {
+            refundQuery.Transaction = transaction;
+            refundQuery.CommandText = "SELECT COALESCE(SUM(CAST(Amount AS NUMERIC)),0) FROM Refunds WHERE OrderId=$order";
+            refundQuery.Parameters.AddWithValue("$order", orderId);
+            priorRefunds = Convert.ToDecimal(refundQuery.ExecuteScalar(), CultureInfo.InvariantCulture);
+        }
+        var priorNet = decimal.Round(existingSourcePayments.Sum(x => x.Amount) - priorRefunds, 2, MidpointRounding.AwayFromZero);
+        var paymentMethod = decimal.Round(priorNet + amount, 2, MidpointRounding.AwayFromZero) >= order.Total
+            ? "FullPrepayment" : "PartialPrepayment";
         var operationAt = payments.Min(x => x.CreatedAt);
         var prepayment = ReadPrepaymentDocument(connection, transaction, orderId);
         var document = new FiscalDocumentSnapshot(1, operationType, orderId, order.OrderNumber,
@@ -63,7 +74,7 @@ internal static class FiscalSnapshotBuilder
             Array.Empty<FiscalRefundPartSnapshot>(), Array.Empty<FiscalReturnLineSnapshot>(),
             Array.Empty<FiscalSourcePaymentSnapshot>(), shiftId, actor.Id, ReadUserName(connection, transaction, actor.Id),
             paymentIds.ToArray(), null, prepayment.Id, prepayment.Number,
-            ReadTaxAttributes(connection, transaction));
+            ReadTaxAttributes(connection, transaction, paymentMethod));
         var payload = JsonSerializer.Serialize(document, JsonOptions);
         return (payload, FiscalRepository.ComputeSnapshotHash(payload), document);
     }
@@ -129,7 +140,7 @@ internal static class FiscalSnapshotBuilder
             finalPaymentIds.ToArray(), null,
             prepaymentDocuments.LastOrDefault()?.FiscalDocumentId,
             prepaymentDocuments.LastOrDefault()?.FiscalDocumentNumber,
-            ReadTaxAttributes(connection, transaction), prepaymentDocuments);
+            ReadTaxAttributes(connection, transaction, "FullPayment"), prepaymentDocuments);
         var payload = JsonSerializer.Serialize(document, JsonOptions);
         return (payload, FiscalRepository.ComputeSnapshotHash(payload), document);
     }
@@ -168,7 +179,7 @@ internal static class FiscalSnapshotBuilder
     }
 
     private static FiscalTaxAttributesSnapshot ReadTaxAttributes(
-        SqliteConnection connection, SqliteTransaction? transaction)
+        SqliteConnection connection, SqliteTransaction? transaction, string? paymentMethod = null)
     {
         string Read(string key)
         {
@@ -193,7 +204,7 @@ internal static class FiscalSnapshotBuilder
             string.IsNullOrWhiteSpace(taxSystem) ? null : taxSystem,
             string.IsNullOrWhiteSpace(vatMode) ? null : vatMode,
             string.IsNullOrWhiteSpace(subjectType) ? null : subjectType,
-            null,
+            paymentMethod,
             string.IsNullOrWhiteSpace(operatorName) ? null : operatorName,
             string.IsNullOrWhiteSpace(operatorInn) ? null : operatorInn,
             string.IsNullOrWhiteSpace(deviceId) ? null : deviceId);
