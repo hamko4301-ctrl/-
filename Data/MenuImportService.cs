@@ -160,8 +160,8 @@ public static class MenuImportService
                 true,
                 0,
                 0,
-                preview.Summary.SkipCount,
-                new[] { "Предварительный просмотр не содержит изменений." },
+                preview.Summary.SkipCount + preview.Summary.ErrorCount,
+                new[] { "Нет корректных изменений для записи. Ошибочные строки пропущены." },
                 Array.Empty<string>());
         }
 
@@ -180,8 +180,8 @@ public static class MenuImportService
                 true,
                 createdCount,
                 plan.Count(x => x.Action == MenuImportAction.Update),
-                plan.Count(x => x.Action == MenuImportAction.Skip),
-                new[] { "Импорт меню применён." },
+                plan.Count(x => x.Action == MenuImportAction.Skip) + preview.Summary.ErrorCount,
+                new[] { $"Импорт меню применён. Ошибочных строк пропущено: {preview.Summary.ErrorCount}." },
                 Array.Empty<string>());
         }
         catch (Exception exception)
@@ -221,7 +221,7 @@ public static class MenuImportService
         {
             if (row.Action == MenuImportAction.Error)
             {
-                errors.Add($"Строка {row.RowNumber}: {row.Error ?? "содержит ошибку"}.");
+                // Ошибочная строка намеренно исключается из плана импорта.
                 continue;
             }
 
@@ -286,7 +286,7 @@ if (row.Action == MenuImportAction.Update && row.ExistingValues is null)
     private static List<ImportPlanItem> BuildPlan(MenuImportPreview preview, CurrentMenuState state)
     {
         var plan = new List<ImportPlanItem>();
-        foreach (var row in preview.Rows)
+        foreach (var row in preview.Rows.Where(x => x.Action != MenuImportAction.Error))
         {
             if (row.Action == MenuImportAction.Skip && row.SourceValues is null)
             {
