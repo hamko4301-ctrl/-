@@ -673,6 +673,30 @@ CREATE INDEX IF NOT EXISTS IX_FinancialOperations_Order ON FinancialOperations(O
             setVersion.ExecuteNonQuery();
             tx.Commit();
         }
+        if (version < 21)
+        {
+            using var tx = c.BeginTransaction();
+            AddColumnIfMissing(c, tx, "Shifts", "FiscalProviderName", "TEXT");
+            AddColumnIfMissing(c, tx, "Shifts", "FiscalDeviceIdentity", "TEXT");
+            AddColumnIfMissing(c, tx, "Shifts", "FiscalShiftNumber", "TEXT");
+            AddColumnIfMissing(c, tx, "Shifts", "FiscalOpenDocumentNumber", "TEXT");
+            AddColumnIfMissing(c, tx, "Shifts", "FiscalOpenSign", "TEXT");
+            AddColumnIfMissing(c, tx, "Shifts", "FiscalOpenedAt", "TEXT");
+            AddColumnIfMissing(c, tx, "Shifts", "FiscalCloseDocumentNumber", "TEXT");
+            AddColumnIfMissing(c, tx, "Shifts", "FiscalCloseSign", "TEXT");
+            AddColumnIfMissing(c, tx, "Shifts", "FiscalClosedAt", "TEXT");
+            AddColumnIfMissing(c, tx, "Shifts", "FiscalSyncStatus", "TEXT NOT NULL DEFAULT 'NotLinked'");
+            using var indexes = c.CreateCommand();
+            indexes.Transaction = tx;
+            indexes.CommandText = @"CREATE INDEX IF NOT EXISTS IX_Shifts_FiscalIdentity
+ON Shifts(FiscalDeviceIdentity,FiscalShiftNumber);";
+            indexes.ExecuteNonQuery();
+            using var setVersion = c.CreateCommand();
+            setVersion.Transaction = tx;
+            setVersion.CommandText = "PRAGMA user_version=21;";
+            setVersion.ExecuteNonQuery();
+            tx.Commit();
+        }
         if (version < 20)
         {
             using var tx = c.BeginTransaction();
