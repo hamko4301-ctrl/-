@@ -302,8 +302,48 @@ public static class GuestManagementRepository
     }
     public static GuestStats Stats(long guestId)
     {
-        using var c=new SqliteConnection(Database.ConnectionString);c.Open();using var q=c.CreateCommand();q.CommandText="SELECT COUNT(*),COALESCE(SUM(CASE WHEN PaymentStatus IN ('Paid','PartiallyPaid') THEN CAST(TotalAmount AS REAL) ELSE 0 END),0) FROM Orders WHERE GuestId=$g AND IsCancelled=0";
-q.Parameters.AddWithValue("$g",guestId);using var r=q.ExecuteReader();r.Read();var count=r.GetInt32(0);var total=Convert.ToDecimal(r.GetDouble(1));return new(count,total,count==0?0:total/count);
+        using var connection = new SqliteConnection(Database.ConnectionString);
+        connection.Open();
+
+        var orderIds = new List<long>();
+        using (var orders = connection.CreateCommand())
+        {
+            orders.CommandText = "SELECT Id FROM Orders WHERE GuestId=$guest AND IsCancelled=0 ORDER BY Id";
+            orders.Parameters.AddWithValue("$guest", guestId);
+            using var reader = orders.ExecuteReader();
+            while (reader.Read()) orderIds.Add(reader.GetInt64(0));
+        }
+
+        decimal totalSpent = 0m;
+        var paidOrderCount = 0;
+        foreach (var orderId in orderIds)
+        {
+            var paid = SumMoney(connection,
+                "SELECT Amount FROM Payments WHERE OrderId=$order AND IsVoided=0", orderId);
+            var refunded = SumMoney(connection,
+                "SELECT Amount FROM Refunds WHERE OrderId=$order", orderId);
+            var net = decimal.Round(Math.Max(0m, paid - refunded), 2, MidpointRounding.AwayFromZero);
+            if (net <= 0m) continue;
+            totalSpent += net;
+            paidOrderCount++;
+        }
+
+        totalSpent = decimal.Round(totalSpent, 2, MidpointRounding.AwayFromZero);
+        var average = paidOrderCount == 0 ? 0m
+            : decimal.Round(totalSpent / paidOrderCount, 2, MidpointRounding.AwayFromZero);
+        return new GuestStats(orderIds.Count, totalSpent, average);
+    }
+
+    private static decimal SumMoney(SqliteConnection connection, string sql, long orderId)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("$order", orderId);
+        using var reader = command.ExecuteReader();
+        decimal total = 0m;
+        while (reader.Read())
+            total += decimal.Parse(reader.GetString(0), CultureInfo.InvariantCulture);
+        return decimal.Round(total, 2, MidpointRounding.AwayFromZero);
     }
     public static void Merge(long keepId,long duplicateId)
     {
