@@ -120,18 +120,21 @@ public partial class MainWindow : Window
             if (!shiftState.IsOpen)
             {
                 ShiftStatusText.Text = "СМЕНА: ЗАКРЫТА";
+                ShiftManagementButton.Content = "ОТКРЫТЬ СМЕНУ";
                 ShiftStatusText.Foreground = Brushes.LightGray;
                 ShiftStatusDot.Fill = Brushes.Gray;
             }
             else if (shiftState.IsExpired)
             {
                 ShiftStatusText.Text = "СМЕНА: ПРОСРОЧЕНА";
+                ShiftManagementButton.Content = "ЗАКРЫТЬ СМЕНУ";
                 ShiftStatusText.Foreground = Brushes.OrangeRed;
                 ShiftStatusDot.Fill = Brushes.OrangeRed;
             }
             else
             {
                 ShiftStatusText.Text = "СМЕНА ОТКРЫТА";
+                ShiftManagementButton.Content = "ЗАКРЫТЬ СМЕНУ";
                 ShiftStatusText.Foreground = Brushes.LightGreen;
                 ShiftStatusDot.Fill = Brushes.LimeGreen;
             }
@@ -139,6 +142,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             ShiftStatusText.Text = "СМЕНА: НЕТ ДАННЫХ";
+            ShiftManagementButton.Content = "УПРАВЛЕНИЕ СМЕНОЙ";
             ShiftStatusText.Foreground = Brushes.OrangeRed;
             ShiftStatusDot.Fill = Brushes.OrangeRed;
             System.Diagnostics.Debug.WriteLine("Shift state lookup failed: " + ex.Message);
@@ -315,7 +319,7 @@ public partial class MainWindow : Window
     {
         var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
         if (actor is null) return;
-        new SettingsWindow(actor, "System", "Staff") { Owner = this }.ShowDialog();
+        new ShiftManagementWindow(actor) { Owner = this }.ShowDialog();
         _runtimeSettings = SettingsRepository.GetAll();
         RefreshScreen();
     }
