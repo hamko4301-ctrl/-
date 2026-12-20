@@ -101,10 +101,9 @@
     </UniformGrid>
     <StackPanel Grid.Row="2">
      <TextBlock Text="СПОСОБ ОПЛАТЫ" Foreground="#FFBFAFB3" FontWeight="Bold" Margin="0,0,0,4"/>
-     <UniformGrid Columns="3">
+     <UniformGrid Columns="2">
       <CheckBox x:Name="CashCheck" Content="Наличные" Style="{StaticResource MethodTile}" Checked="Method_Changed" Unchecked="Method_Changed" Margin="3"/>
       <CheckBox x:Name="CardCheck" Content="Карта" Style="{StaticResource MethodTile}" Checked="Method_Changed" Unchecked="Method_Changed" Margin="3"/>
-      <CheckBox x:Name="TransferCheck" Content="Перевод" Style="{StaticResource MethodTile}" Checked="Method_Changed" Unchecked="Method_Changed" Margin="3"/>
      </UniformGrid>
     </StackPanel>
     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,6,0,4">
@@ -114,8 +113,6 @@
       <TextBox x:Name="CashAmount" Text="0" IsEnabled="False" FontSize="18" Height="36" VerticalContentAlignment="Center" Margin="0,2,0,7" GotKeyboardFocus="Amount_GotFocus" TextChanged="Amount_TextChanged"/>
       <TextBlock Text="КАРТА" Foreground="#FFFFA1AB" FontSize="12"/>
       <TextBox x:Name="CardAmount" Text="0" IsEnabled="False" FontSize="18" Height="36" VerticalContentAlignment="Center" Margin="0,2,0,7" GotKeyboardFocus="Amount_GotFocus" TextChanged="Amount_TextChanged"/>
-      <TextBlock Text="ПЕРЕВОД" Foreground="#FFFFA1AB" FontSize="12"/>
-      <TextBox x:Name="TransferAmount" Text="0" IsEnabled="False" FontSize="18" Height="36" VerticalContentAlignment="Center" Margin="0,2,0,8" GotKeyboardFocus="Amount_GotFocus" TextChanged="Amount_TextChanged"/>
       <UniformGrid Columns="3" Rows="4">
        <Button Content="1" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="2" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="3" Style="{StaticResource KeyButton}" Click="Key_Click"/>
        <Button Content="4" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="5" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="6" Style="{StaticResource KeyButton}" Click="Key_Click"/>
