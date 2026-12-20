@@ -343,7 +343,7 @@ if (row.Action == MenuImportAction.Update && row.ExistingValues is null)
                 ? x.Value[0]
                 : throw new InvalidOperationException($"Категория «{x.Key}» неоднозначна."),
             StringComparer.Ordinal);
-        foreach (var item in plan.Where(x => x.Action == MenuImportAction.Create && x.Category is null))
+        foreach (var item in plan.Where(x => (x.Action is MenuImportAction.Create or MenuImportAction.Update) && x.Category is null))
         {
             var values = item.Row.NewValues!;
             if (categories.ContainsKey(NormalizeValue(values.Category)))
