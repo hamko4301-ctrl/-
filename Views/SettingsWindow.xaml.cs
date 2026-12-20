@@ -166,6 +166,28 @@ public partial class SettingsWindow : Window
         new MenuImportWindow(_user) { Owner = this }.ShowDialog();
     }
     private void Backup_Click(object s,RoutedEventArgs e){try{RoleAccess.Require(_user, "Administrator");var path=SettingsRepository.CreateBackup();RefreshBackupStatus();MessageBox.Show("Резервная копия создана:\n"+path,"Резервное копирование");}catch(Exception ex){MessageBox.Show("Не удалось создать копию: "+ex.Message,"Ошибка");}}
+    private void ExportBackup_Click(object s,RoutedEventArgs e)
+    {
+        try { RoleAccess.Require(_user, "Administrator"); }
+        catch (UnauthorizedAccessException ex) { MessageBox.Show(ex.Message, "Доступ запрещён"); return; }
+        var dialog = new SaveFileDialog { Title = "Сохранить резервную копию на флешку", Filter = "База данных FeniksBagan (*.db)|*.db", FileName = $"FeniksBagan_{DateTime.Now:yyyyMMdd_HHmmss}.db", AddExtension = true, DefaultExt = ".db" };
+        if (dialog.ShowDialog(this) != true) return;
+        try { var path = SettingsRepository.ExportBackup(dialog.FileName); MessageBox.Show("Проверенная резервная копия сохранена:\n" + path, "Резервное копирование"); }
+        catch (Exception ex) { MessageBox.Show("Не удалось сохранить копию: " + ex.Message, "Ошибка"); }
+    }
+    private void RestoreFromUsb_Click(object s,RoutedEventArgs e)
+    {
+        try { RoleAccess.Require(_user, "Administrator"); }
+        catch (UnauthorizedAccessException ex) { MessageBox.Show(ex.Message, "Доступ запрещён"); return; }
+        var dialog = new OpenFileDialog { Title = "Выберите резервную копию на флешке", Filter = "База данных FeniksBagan (*.db)|*.db", CheckFileExists = true };
+        if (dialog.ShowDialog(this) != true) return;
+        if (!SettingsRepository.IsValidBackup(dialog.FileName)) { MessageBox.Show("Файл не прошёл проверку целостности. Восстановление невозможно.", "Повреждённая копия", MessageBoxButton.OK, MessageBoxImage.Error); return; }
+        var password = PasswordPrompt(); if (password == null) return;
+        if (!UserRepository.VerifyAdministratorPassword(_user.Id, password)) { MessageBox.Show("Неверный пароль администратора.", "Доступ запрещён"); return; }
+        if (MessageBox.Show("Текущая база будет заменена выбранной копией. Перед заменой будет сохранена контрольная копия текущих данных. Продолжить?", "Подтверждение восстановления", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try { SettingsRepository.RestoreFromFile(dialog.FileName); MessageBox.Show("База восстановлена. Программа будет закрыта. Запустите её повторно.", "Восстановление"); Application.Current.Shutdown(); }
+        catch (Exception ex) { MessageBox.Show("Восстановление отменено: " + ex.Message, "Ошибка"); }
+    }
     private void Restore_Click(object s,RoutedEventArgs e)
     {
         try { RoleAccess.Require(_user, "Administrator"); }
