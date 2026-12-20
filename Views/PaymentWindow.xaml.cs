@@ -1,9 +1,12 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using FeniksBagan.Data;
 
 namespace FeniksBagan.Views;
+
+public sealed record PaymentWindowLine(string Name, string ModifierText, string PriceQuantityText, string LineTotalText);
 
 public partial class PaymentWindow : Window
 {
@@ -11,149 +14,267 @@ public partial class PaymentWindow : Window
     private readonly long _orderId;
     private bool _busy;
     private OrderPaymentSummary? _order;
-    public PaymentWindow(AppUser user,long orderId)
+    private TextBox? _activeAmount;
+
+    public PaymentWindow(AppUser user, long orderId)
     {
-        InitializeComponent(); _user=user; _orderId=orderId;
+        InitializeComponent();
+        _user = user;
+        _orderId = orderId;
+        _activeAmount = CashAmount;
         RefreshData();
     }
-    private static bool TryMoney(TextBox box,out decimal value)
+
+    private static bool TryMoney(TextBox box, out decimal value)
     {
-        return decimal.TryParse(box.Text,NumberStyles.Number,CultureInfo.CurrentCulture,out value) ||
-               decimal.TryParse(box.Text,NumberStyles.Number,CultureInfo.InvariantCulture,out value);
+        return decimal.TryParse(box.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out value) ||
+               decimal.TryParse(box.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out value);
     }
+
     private decimal Amount(TextBox box)
     {
-        if(!TryMoney(box,out var v)||v<0) throw new InvalidOperationException("Введите корректную неотрицательную сумму для каждого выбранного способа оплаты.");
-        return decimal.Round(v,2,MidpointRounding.AwayFromZero);
+        if (!TryMoney(box, out var value) || value < 0)
+            throw new InvalidOperationException("Введите корректную неотрицательную сумму для каждого выбранного способа оплаты.");
+        return decimal.Round(value, 2, MidpointRounding.AwayFromZero);
     }
+
     private void RefreshData()
     {
-        _order=PaymentRepository.GetOrder(_user,_orderId);
-        if(_order is null){MessageBox.Show("Заказ не найден.","Оплата");Close();return;}
-        OrderTitle.Text=$"ЗАКАЗ № {_order.OrderNumber} · {_order.GuestName}";
-        OrderInfo.Text=$"{(_order.PickupType=="Delivery"?"Доставка":"Самовывоз")} · Создан: {_order.CreatedAt}";
-        TotalText.Text=$"{_order.Total:0.00} ₽"; PaidText.Text=$"{_order.Paid:0.00} ₽"; RemainingText.Text=$"{_order.Remaining:0.00} ₽";
-        PaymentsList.ItemsSource=PaymentRepository.GetPaymentHistory(_user,_orderId)
-            .Select(p=>p.Method=="Cash"
-                ?$"{p.CreatedAt:dd.MM.yyyy HH:mm} · Наличные · зачтено {p.CashAppliedAmount:0.00} ₽ · принято {p.CashReceivedAmount:0.00} ₽ · сдача {p.ChangeAmount:0.00} ₽ · {p.CashierName}"
-                :$"{p.CreatedAt:dd.MM.yyyy HH:mm} · {p.MethodDisplay} · {p.Amount:0.00} ₽ · сдача 0.00 ₽ · {p.CashierName}").ToList();
-        NeedText.Text=$"{_order.Remaining:0.00} ₽";
-        RegisterButton.IsEnabled=_order.Remaining>0m&&_order.PaymentStatus!="Refunded"&&!_busy;
+        _order = PaymentRepository.GetOrder(_user, _orderId);
+        if (_order is null)
+        {
+            MessageBox.Show("Заказ не найден.", "Оплата");
+            Close();
+            return;
+        }
+
+        var details = OrderManagementRepository.Get(_user, _orderId);
+        if (details is null)
+        {
+            MessageBox.Show("Не удалось загрузить состав заказа.", "Оплата");
+            Close();
+            return;
+        }
+
+        OrderTitle.Text = $"ЗАКАЗ № {_order.OrderNumber} · {_order.GuestName}";
+        OrderInfo.Text = $"{(_order.PickupType == "Delivery" ? "Доставка" : "Самовывоз")} · Создан: {_order.CreatedAt}";
+        PositionCountText.Text = $"Позиций: {details.Items.Sum(item => item.Quantity)}";
+        ItemsList.ItemsSource = details.Items.Select(item => new PaymentWindowLine(
+            item.Name,
+            item.ModifierText,
+            $"{(item.BasePrice + item.ModifiersTotal):0.00} ₽ × {item.Quantity}",
+            $"{item.LineTotal:0.00} ₽")).ToList();
+
+        TotalText.Text = $"{_order.Total:0.00} ₽";
+        PaidText.Text = $"УЖЕ ОПЛАЧЕНО: {_order.Paid:0.00} ₽";
+        RemainingText.Text = $"ОСТАЛОСЬ ОПЛАТИТЬ: {_order.Remaining:0.00} ₽";
+
+        PaymentsList.ItemsSource = PaymentRepository.GetPaymentHistory(_user, _orderId)
+            .Select(payment => payment.Method == "Cash"
+                ? $"{payment.CreatedAt:dd.MM.yyyy HH:mm} · Наличные · зачтено {payment.CashAppliedAmount:0.00} ₽ · принято {payment.CashReceivedAmount:0.00} ₽ · сдача {payment.ChangeAmount:0.00} ₽ · {payment.CashierName}"
+                : $"{payment.CreatedAt:dd.MM.yyyy HH:mm} · {payment.MethodDisplay} · {payment.Amount:0.00} ₽ · сдача 0.00 ₽ · {payment.CashierName}")
+            .ToList();
+
+        RegisterButton.IsEnabled = _order.Remaining > 0m && _order.PaymentStatus != "Refunded" && !_busy;
         UpdateTotals();
     }
-    private void Mode_Changed(object sender,RoutedEventArgs e)=>UpdateTotals();
-    private void Method_Changed(object sender,RoutedEventArgs e)
+
+    private void Mode_Changed(object sender, RoutedEventArgs e) => UpdateTotals();
+
+    private void Method_Changed(object sender, RoutedEventArgs e)
     {
-        if(CashAmount is null)return;
-        CashAmount.IsEnabled=CashCheck.IsChecked==true;
-        TransferAmount.IsEnabled=TransferCheck.IsChecked==true;
-        CardAmount.IsEnabled=CardCheck.IsChecked==true;
+        if (CashAmount is null) return;
+
+        CashAmount.IsEnabled = CashCheck.IsChecked == true;
+        CardAmount.IsEnabled = CardCheck.IsChecked == true;
+        TransferAmount.IsEnabled = TransferCheck.IsChecked == true;
+
+        if (CashAmount.IsEnabled && _activeAmount is null) _activeAmount = CashAmount;
+        else if (CardAmount.IsEnabled && _activeAmount is null) _activeAmount = CardAmount;
+        else if (TransferAmount.IsEnabled && _activeAmount is null) _activeAmount = TransferAmount;
+
         UpdateTotals();
     }
+
+    private void Amount_GotFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox box) _activeAmount = box;
+    }
+
+    private void Amount_TextChanged(object sender, TextChangedEventArgs e) => UpdateTotals();
+
+    private void Key_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Content is not string key) return;
+
+        var target = _activeAmount is { IsEnabled: true }
+            ? _activeAmount
+            : CashAmount.IsEnabled ? CashAmount
+            : CardAmount.IsEnabled ? CardAmount
+            : TransferAmount.IsEnabled ? TransferAmount
+            : null;
+
+        if (target is null)
+        {
+            MessageBox.Show("Сначала выберите способ оплаты.", "Ввод суммы", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var current = target.Text ?? "0";
+        if (key == "⌫")
+            target.Text = current.Length <= 1 ? "0" : current[..^1];
+        else if (key == "00")
+            target.Text = current == "0" ? "0" : current + "00";
+        else
+            target.Text = current == "0" ? key : current + key;
+
+        target.CaretIndex = target.Text.Length;
+        target.Focus();
+        _activeAmount = target;
+    }
+
     private void UpdateTotals()
     {
-        if(_order is null||EnteredText is null)return;
-        decimal total=0;
-        if(TryMoney(CashAmount,out var a)) total+=CashCheck.IsChecked==true?a:0;
-        if(TryMoney(TransferAmount,out var b)) total+=TransferCheck.IsChecked==true?b:0;
-        if(TryMoney(CardAmount,out var c)) total+=CardCheck.IsChecked==true?c:0;
-        EnteredText.Text=$"{total:0.00} ₽";
-        var rem=_order.Remaining;
-        NeedText.Text=$"{Math.Max(0m,rem):0.00} ₽";
-        var change=total-rem;
-        var cashEntered=CashCheck.IsChecked==true&&TryMoney(CashAmount,out var cashValue)?cashValue:0m;
-        if(change>0)
-            ChangeText.Text=cashEntered>0
-                ?$"СДАЧА НАЛИЧНЫМИ: {change:0.00} ₽ · потребуется подтверждение выдачи сдачи."
-                :"СДАЧА НЕ ПОЛАГАЕТСЯ ДЛЯ ОПЛАТЫ БЕЗ НАЛИЧНЫХ.";
+        if (_order is null || EnteredText is null) return;
+
+        decimal cash = CashCheck.IsChecked == true && TryMoney(CashAmount, out var cashValue) ? cashValue : 0m;
+        decimal card = CardCheck.IsChecked == true && TryMoney(CardAmount, out var cardValue) ? cardValue : 0m;
+        decimal transfer = TransferCheck.IsChecked == true && TryMoney(TransferAmount, out var transferValue) ? transferValue : 0m;
+        var entered = cash + card + transfer;
+        var remaining = _order.Remaining;
+
+        EnteredText.Text = $"{entered:0.00} ₽";
+        NeedText.Text = $"{remaining:0.00} ₽";
+
+        var difference = entered - remaining;
+        if (difference > 0m && cash > 0m && card + transfer <= remaining)
+        {
+            BalanceLabel.Text = "СДАЧА";
+            BalanceText.Text = $"{difference:0.00} ₽";
+            BalanceText.Foreground = System.Windows.Media.Brushes.LightGreen;
+        }
+        else if (difference > 0m)
+        {
+            BalanceLabel.Text = "ПРЕВЫШЕНИЕ";
+            BalanceText.Text = $"{difference:0.00} ₽";
+            BalanceText.Foreground = System.Windows.Media.Brushes.OrangeRed;
+        }
         else
-            ChangeText.Text=PartialMode.IsChecked==true?"Частичная сумма может быть любой.":"Введите сумму, покрывающую остаток заказа.";
+        {
+            BalanceLabel.Text = "ОСТАЛОСЬ";
+            BalanceText.Text = $"{Math.Max(0m, remaining - entered):0.00} ₽";
+            BalanceText.Foreground = System.Windows.Media.Brushes.White;
+        }
+
+        RegisterButton.IsEnabled = remaining > 0m && _order.PaymentStatus != "Refunded" && !_busy;
     }
-    private void Register_Click(object sender,RoutedEventArgs e)
+
+    private void Register_Click(object sender, RoutedEventArgs e)
     {
-        if(_busy||_order is null)return;
+        if (_busy || _order is null) return;
+
         try
         {
-            var selected=new List<(string Method,decimal Amount)>();
-            if(CashCheck.IsChecked==true)selected.Add(("Cash",Amount(CashAmount)));
-            if(TransferCheck.IsChecked==true)selected.Add(("Transfer",Amount(TransferAmount)));
-            if(CardCheck.IsChecked==true)selected.Add(("Card",Amount(CardAmount)));
-            if(selected.Count==0)throw new InvalidOperationException("Выберите хотя бы один способ оплаты.");
-            if(selected.Any(x=>x.Amount<=0m))throw new InvalidOperationException("Для каждого выбранного способа укажите сумму больше нуля.");
-            var entered=selected.Sum(x=>x.Amount);
-            var remaining=_order.Remaining;
-            if(FullMode.IsChecked==true && entered<remaining)
-                throw new InvalidOperationException($"Для полной оплаты не хватает {(remaining-entered):0.00} ₽.");
+            var selected = new List<(string Method, decimal Amount)>();
+            if (CashCheck.IsChecked == true) selected.Add(("Cash", Amount(CashAmount)));
+            if (CardCheck.IsChecked == true) selected.Add(("Card", Amount(CardAmount)));
+            if (TransferCheck.IsChecked == true) selected.Add(("Transfer", Amount(TransferAmount)));
 
-            var cashPart=selected.FirstOrDefault(x=>x.Method=="Cash").Amount;
-            var nonCashEntered=selected.Where(x=>x.Method!="Cash").Sum(x=>x.Amount);
-            var payments=new List<PaymentPart>();
+            if (selected.Count == 0) throw new InvalidOperationException("Выберите хотя бы один способ оплаты.");
+            if (selected.Any(item => item.Amount <= 0m))
+                throw new InvalidOperationException("Для каждого выбранного способа укажите сумму больше нуля.");
 
-            if(entered>remaining)
+            var entered = selected.Sum(item => item.Amount);
+            var remaining = _order.Remaining;
+            if (FullMode.IsChecked == true && entered < remaining)
+                throw new InvalidOperationException($"Для полной оплаты не хватает {(remaining - entered):0.00} ₽.");
+
+            var cashPart = selected.FirstOrDefault(item => item.Method == "Cash").Amount;
+            var nonCashEntered = selected.Where(item => item.Method != "Cash").Sum(item => item.Amount);
+            var payments = new List<PaymentPart>();
+
+            if (entered > remaining)
             {
-                if(cashPart<=0m)
+                if (cashPart <= 0m)
                     throw new InvalidOperationException("Сдача возможна только при внесении наличных.");
-                if(nonCashEntered>remaining)
+                if (nonCashEntered > remaining)
                     throw new InvalidOperationException("Сумма карты или перевода не может превышать остаток заказа.");
 
-                var cashToRegister=decimal.Round(remaining-nonCashEntered,2,MidpointRounding.AwayFromZero);
-                if(cashToRegister<0m || cashToRegister>cashPart)
+                var cashToRegister = decimal.Round(remaining - nonCashEntered, 2, MidpointRounding.AwayFromZero);
+                if (cashToRegister < 0m || cashToRegister > cashPart)
                     throw new InvalidOperationException("Некорректная разбивка смешанной оплаты.");
-                var change=decimal.Round(cashPart-cashToRegister,2,MidpointRounding.AwayFromZero);
-                if(change>0m && MessageBox.Show($"Внесено наличных сверх остатка. Сдача: {change:0.00} ₽. Подтвердить выдачу сдачи?","Подтверждение сдачи",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)
+
+                var change = decimal.Round(cashPart - cashToRegister, 2, MidpointRounding.AwayFromZero);
+                if (change > 0m && MessageBox.Show($"Внесено наличных сверх остатка. Сдача: {change:0.00} ₽. Подтвердить выдачу сдачи?",
+                    "Подтверждение сдачи", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                     return;
 
-                foreach(var item in selected)
+                foreach (var item in selected)
                 {
-                    if(item.Method=="Cash")
+                    if (item.Method == "Cash")
                     {
-                        if(cashToRegister>0m)
-                            payments.Add(new PaymentPart("Cash",cashToRegister,cashPart,cashToRegister,change));
+                        if (cashToRegister > 0m)
+                            payments.Add(new PaymentPart("Cash", cashToRegister, cashPart, cashToRegister, change));
                     }
-                    else if(item.Amount>0m)
+                    else if (item.Amount > 0m)
                     {
-                        payments.Add(new PaymentPart(item.Method,item.Amount,0m,0m,0m));
+                        payments.Add(new PaymentPart(item.Method, item.Amount, 0m, 0m, 0m));
                     }
                 }
             }
             else
             {
-                foreach(var item in selected)
+                foreach (var item in selected)
                 {
-                    if(item.Method=="Cash")
-                        payments.Add(new PaymentPart("Cash",item.Amount,item.Amount,item.Amount,0m));
-                    else
-                        payments.Add(new PaymentPart(item.Method,item.Amount,0m,0m,0m));
+                    payments.Add(item.Method == "Cash"
+                        ? new PaymentPart("Cash", item.Amount, item.Amount, item.Amount, 0m)
+                        : new PaymentPart(item.Method, item.Amount, 0m, 0m, 0m));
                 }
             }
 
-            if(payments.Sum(x=>x.Amount)>remaining)
+            if (payments.Sum(item => item.Amount) > remaining)
                 throw new InvalidOperationException("Сумма платежей не может превышать остаток заказа.");
 
-            _busy=true;RegisterButton.IsEnabled=false;
-            var batchKey=Guid.NewGuid().ToString("N");
-            var batchResult=PaymentRepository.RegisterMixedPayment(_user,_orderId,payments,batchKey);
+            _busy = true;
+            RegisterButton.IsEnabled = false;
+            var batchKey = Guid.NewGuid().ToString("N");
+            PaymentRepository.RegisterMixedPayment(_user, _orderId, payments, batchKey);
+
             var fiscalStatus = _user.IsTestMode
                 ? "Тестовый режим: платёж сохранён без фискализации."
-                : FiscalRepository.GetUserStatusText("fiscal:payment:"+batchKey);
-            var latest=PaymentRepository.GetOrder(_user,_orderId);
-            if(latest?.Remaining==0m)
+                : FiscalRepository.GetUserStatusText("fiscal:payment:" + batchKey);
+
+            var latest = PaymentRepository.GetOrder(_user, _orderId);
+            if (latest?.Remaining == 0m)
             {
-                var receipt=ReceiptPrintingRepository.PrintOrder(_user,_orderId,"Client");
-                FeedbackText.Text="Заказ полностью оплачен. "+fiscalStatus;
-                MessageBox.Show(this,(_user.IsTestMode ? "Тестовая оплата сохранена." : "Финансовая оплата сохранена.")+"\n\n"+fiscalStatus+"\n\n"+receipt.Message,
-                    "Оплата",MessageBoxButton.OK,receipt.Success?MessageBoxImage.Information:MessageBoxImage.Warning);
+                var receipt = ReceiptPrintingRepository.PrintOrder(_user, _orderId, "Client");
+                FeedbackText.Text = "Заказ полностью оплачен. " + fiscalStatus;
+                MessageBox.Show(this,
+                    (_user.IsTestMode ? "Тестовая оплата сохранена." : "Финансовая оплата сохранена.") +
+                    "\n\n" + fiscalStatus + "\n\n" + receipt.Message,
+                    "Оплата", MessageBoxButton.OK,
+                    receipt.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
                 RefreshData();
-                DialogResult=true;
+                DialogResult = true;
                 return;
             }
-            FeedbackText.Text="Частичная оплата зарегистрирована. "+fiscalStatus;
+
+            FeedbackText.Text = "Частичная оплата зарегистрирована. " + fiscalStatus;
             RefreshData();
-            CashCheck.IsChecked=TransferCheck.IsChecked=CardCheck.IsChecked=false;
-            CashAmount.Text=TransferAmount.Text=CardAmount.Text="0";
+            CashCheck.IsChecked = CardCheck.IsChecked = TransferCheck.IsChecked = false;
+            CashAmount.Text = CardAmount.Text = TransferAmount.Text = "0";
         }
-        catch(Exception ex){MessageBox.Show("Не удалось зарегистрировать оплату.\n\n"+ex.Message,"Оплата",MessageBoxButton.OK,MessageBoxImage.Warning);}
-        finally{_busy=false;if(IsLoaded)RegisterButton.IsEnabled=_order is {Remaining:>0m}&&_order.PaymentStatus!="Refunded";}
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось зарегистрировать оплату.\n\n" + ex.Message,
+                "Оплата", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _busy = false;
+            if (IsLoaded) UpdateTotals();
+        }
     }
-    private void Close_Click(object sender,RoutedEventArgs e)=>Close();
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }
