@@ -106,6 +106,9 @@ internal static class FiscalSnapshotBuilder
         var taxSystem = Read("FiscalTaxSystem");
         var vatMode = Read("FiscalVatMode");
         var subjectType = Read("FiscalSubjectType");
+        var operatorName = Read("AtolOperatorName");
+        var operatorInn = Read("AtolOperatorInn");
+        var deviceId = Read("AtolDeviceId");
         var configured = !string.IsNullOrWhiteSpace(taxSystem) &&
             !string.IsNullOrWhiteSpace(vatMode) && !string.IsNullOrWhiteSpace(subjectType);
         return new FiscalTaxAttributesSnapshot(
@@ -113,7 +116,10 @@ internal static class FiscalSnapshotBuilder
             string.IsNullOrWhiteSpace(taxSystem) ? null : taxSystem,
             string.IsNullOrWhiteSpace(vatMode) ? null : vatMode,
             string.IsNullOrWhiteSpace(subjectType) ? null : subjectType,
-            null);
+            null,
+            string.IsNullOrWhiteSpace(operatorName) ? null : operatorName,
+            string.IsNullOrWhiteSpace(operatorInn) ? null : operatorInn,
+            string.IsNullOrWhiteSpace(deviceId) ? null : deviceId);
     }
 
     private static OrderData ReadOrder(SqliteConnection connection, SqliteTransaction? transaction, long orderId)
