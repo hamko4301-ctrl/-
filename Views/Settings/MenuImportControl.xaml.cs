@@ -182,6 +182,7 @@ public partial class MenuImportControl : UserControl
             .Select(x => $"Строка {x.RowNumber}: {x.Error}").ToArray();
         ErrorsBox.Text = string.Join(Environment.NewLine, errors);
         ErrorsBox.Visibility = errors.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        PreviewGrid.Items.Refresh();
         ImportButton.IsEnabled = !_operationInProgress && _preview.CanImport;
     }
 
