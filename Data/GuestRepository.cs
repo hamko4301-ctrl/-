@@ -6,6 +6,19 @@ public sealed record Guest(long Id, string FullName, string Phone, string BirthD
 
 public static class GuestRepository
 {
+    public static List<Guest> All()
+    {
+        using var c = new SqliteConnection(Database.ConnectionString); c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = "SELECT Id,FullName,Phone,BirthDate,Preferences FROM Guests ORDER BY FullName";
+        using var r = q.ExecuteReader();
+        var result = new List<Guest>();
+        while (r.Read())
+            result.Add(new Guest(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3),
+                r.IsDBNull(4) ? null : r.GetString(4)));
+        return result;
+    }
+
     public static List<Guest> Search(string query)
     {
         using var c = new SqliteConnection(Database.ConnectionString); c.Open();
