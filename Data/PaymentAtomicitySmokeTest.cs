@@ -212,6 +212,7 @@ public static class PaymentAtomicitySmokeTest
                 new PaymentPart("Cash",150m,350m,150m,200m)
             }, "smoke-cash-change-key");
 
+            bool changePassed;
             using (var cashRow = c.CreateCommand())
             {
                 cashRow.CommandText = @"SELECT CashReceivedAmount,CashAppliedAmount,ChangeAmount FROM Payments
@@ -219,12 +220,14 @@ public static class PaymentAtomicitySmokeTest
                 cashRow.Parameters.AddWithValue("$id", cashOrderId);
                 using var r = cashRow.ExecuteReader();
                 if (!r.Read()) throw new InvalidOperationException("Cash payment row was not created.");
-                var changePassed = r.GetString(0) == "350.00" && r.GetString(1) == "150.00" && r.GetString(2) == "200.00"
+                changePassed = r.GetString(0) == "350.00" && r.GetString(1) == "150.00" && r.GetString(2) == "200.00"
                     && changeResult.Remaining == 0m;
-                if (!rollbackPassed || !successPassed || !replayPassed || !changedKeyRejected || !changePassed)
-                    return new PaymentSmokeTestResult(false,
-                        $"failed: rollback={rollbackPassed}, success={successPassed}, replay={replayPassed}, changedKey={changedKeyRejected}, change={changePassed}");
             }
+            if (!rollbackPassed || !successPassed || !replayPassed || !changedKeyRejected || !changePassed)
+                return new PaymentSmokeTestResult(false,
+                    $"failed: rollback={rollbackPassed}, success={successPassed}, replay={replayPassed}, changedKey={changedKeyRejected}, change={changePassed}");
+
+
 
 
             // End-to-end fiscal lifecycle: partial prepayment -> final balance with offset -> handover.
