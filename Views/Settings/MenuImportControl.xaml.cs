@@ -55,7 +55,7 @@ public partial class MenuImportControl : UserControl
             var status = preview.Summary.ErrorCount == 0
                 ? "Проверка завершена. Корректные строки готовы к импорту."
                 : $"Проверка завершена: корректные строки готовы к импорту, ошибочные будут пропущены ({preview.Summary.ErrorCount}).";
-            StatusText.Text = status; StatusChanged?.Invoke(this, new MenuImportStatusEventArgs(status, preview.Summary.ErrorCount == 0));
+            StatusText.Text = status; StatusChanged?.Invoke(this, new MenuImportStatusEventArgs(status, preview.CanImport));
         }
         catch (Exception exception) { ResetPreview(); ShowError("Не удалось проверить Excel-файл", exception); StatusChanged?.Invoke(this, new MenuImportStatusEventArgs(exception.Message, false)); }
         finally { SetOperationState(false, StatusText.Text); }
@@ -132,6 +132,18 @@ public partial class MenuImportControl : UserControl
             var category = item.EditableCategory.Trim();
             var dish = item.EditableDish.Trim();
             var weight = item.EditableWeight.Trim();
+            if (original.Action == MenuImportAction.Error && original.SourceValues is not null &&
+                Normalize(category) == Normalize(original.SourceValues.Category) &&
+                Normalize(dish) == Normalize(original.SourceValues.Dish) &&
+                decimal.TryParse(item.EditablePrice, NumberStyles.Number, CultureInfo.CurrentCulture, out var unchangedPrice) &&
+                unchangedPrice == original.SourceValues.Price &&
+                string.Equals(weight, original.SourceValues.Weight, StringComparison.Ordinal))
+            {
+                item.Action = "ERROR";
+                item.Error = original.Error ?? "Строка содержит ошибку и будет пропущена.";
+                rows.Add(original);
+                continue;
+            }
             if (string.IsNullOrWhiteSpace(category) || string.IsNullOrWhiteSpace(dish))
             {
                 item.Action = "ERROR";
