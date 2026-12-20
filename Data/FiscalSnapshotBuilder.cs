@@ -69,7 +69,9 @@ internal static class FiscalSnapshotBuilder
         finalPaymentIds ??= Array.Empty<long>();
         var order = ReadOrder(connection, transaction, orderId);
         var items = ReadOrderItems(connection, transaction, orderId);
-        var previousPayments = ReadSourcePayments(connection, transaction, orderId);
+        var allStoredPayments = ReadSourcePayments(connection, transaction, orderId);
+        var finalPaymentIdSet = finalPaymentIds.ToHashSet();
+        var previousPayments = allStoredPayments.Where(x => !finalPaymentIdSet.Contains(x.PaymentId)).ToArray();
         var currentPayments = finalPaymentIds.Count == 0
             ? Array.Empty<PaymentData>()
             : ReadPayments(connection, transaction, finalPaymentIds).ToArray();
