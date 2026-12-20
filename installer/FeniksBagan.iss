@@ -29,6 +29,7 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
 Name: "kktdesktopicon"; Description: "Создать ярлык KKT ATOL SETTINGS на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
+Name: "uninstalldesktopicon"; Description: "Создать ярлык удаления Феникс-Баган на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
 
 [Files]
 Source: "..\artifacts\FeniksBagan-win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
