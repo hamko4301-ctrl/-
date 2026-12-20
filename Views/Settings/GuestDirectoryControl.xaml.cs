@@ -39,7 +39,7 @@ public partial class GuestDirectoryControl : UserControl
         var expanded = (GuestsGrid.ItemsSource as IEnumerable<GuestCard>)?
             .Where(x => x.IsExpanded).Select(x => x.Id).ToHashSet() ?? new HashSet<long>();
         var rows = new List<GuestCard>();
-        foreach (var guest in GuestRepository.Search(""))
+        foreach (var guest in GuestRepository.All())
         {
             var stats = GuestManagementRepository.Stats(guest.Id);
             var orders = GuestManagementRepository.Orders(guest.Id)
