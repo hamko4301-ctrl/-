@@ -289,7 +289,7 @@ public static class GuestManagementRepository
     }
     public static GuestStats Stats(long guestId)
     {
-        using var c=new SqliteConnection(Database.ConnectionString);c.Open();using var q=c.CreateCommand();q.CommandText="SELECT COUNT(*),COALESCE(SUM(CAST(TotalAmount AS REAL)),0) FROM Orders WHERE GuestId=$g AND IsCancelled=0 AND PaymentStatus IN ('Paid','PartiallyPaid')";
+        using var c=new SqliteConnection(Database.ConnectionString);c.Open();using var q=c.CreateCommand();q.CommandText="SELECT COUNT(*),COALESCE(SUM(CASE WHEN PaymentStatus IN ('Paid','PartiallyPaid') THEN CAST(TotalAmount AS REAL) ELSE 0 END),0) FROM Orders WHERE GuestId=$g AND IsCancelled=0";
 q.Parameters.AddWithValue("$g",guestId);using var r=q.ExecuteReader();r.Read();var count=r.GetInt32(0);var total=Convert.ToDecimal(r.GetDouble(1));return new(count,total,count==0?0:total/count);
     }
     public static void Merge(long keepId,long duplicateId)
