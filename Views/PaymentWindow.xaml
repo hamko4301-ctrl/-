@@ -131,7 +131,7 @@
       <StackPanel Grid.Column="2" HorizontalAlignment="Right"><TextBlock x:Name="BalanceLabel" Text="ОСТАЛОСЬ" Foreground="#FFBFAFB3" FontSize="11"/><TextBlock x:Name="BalanceText" FontSize="18" FontWeight="Bold"/></StackPanel>
      </Grid>
     </Border>
-    <Button x:Name="RegisterButton" Grid.Row="5" Content="ОПЛАТИТЬ" Click="Register_Click" Height="54" FontSize="20" FontWeight="Bold" Background="#FF9D1428" Foreground="White" BorderBrush="#FFFF5968"/>
+    <Button x:Name="RegisterButton" Grid.Row="5" Content="ПРИНЯТЬ ПРЕДОПЛАТУ" Click="Register_Click" Height="54" FontSize="20" FontWeight="Bold" Background="#FF9D1428" Foreground="White" BorderBrush="#FFFF5968"/>
    </Grid>
   </Border>
  </Grid>
