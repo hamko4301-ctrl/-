@@ -311,12 +311,23 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
         countedCash = decimal.Round(countedCash, 2, MidpointRounding.AwayFromZero);
 
         using var c=new SqliteConnection(Database.ConnectionString); c.Open(); using var tx=c.BeginTransaction(deferred: false);
-        long shiftId;
-        using (var q=c.CreateCommand())
+        var shiftId = preview.ShiftId;
+        using (var q = c.CreateCommand())
         {
-            q.Transaction=tx; q.CommandText="SELECT Id FROM Shifts WHERE Status='Open'"; var value=q.ExecuteScalar();
-            if(value is null || value is DBNull) throw new InvalidOperationException("Нет открытой смены.");
-            shiftId=Convert.ToInt64(value, CultureInfo.InvariantCulture);
+            q.Transaction = tx;
+            q.CommandText = "SELECT COUNT(*) FROM Shifts WHERE Status='Open'";
+            var openCount = Convert.ToInt64(q.ExecuteScalar(), CultureInfo.InvariantCulture);
+            if (openCount != 1)
+                throw new InvalidOperationException("Нельзя закрыть смену: должна быть ровно одна открытая общая смена.");
+        }
+        using (var q = c.CreateCommand())
+        {
+            q.Transaction = tx;
+            q.CommandText = "SELECT Status FROM Shifts WHERE Id=$id";
+            q.Parameters.AddWithValue("$id", shiftId);
+            var status = q.ExecuteScalar() as string;
+            if (status != "Open")
+                throw new InvalidOperationException("Смена из расчётной сводки уже закрыта или больше не является текущей. Обновите сводку.");
         }
         using (var pendingFiscal = c.CreateCommand())
         {
