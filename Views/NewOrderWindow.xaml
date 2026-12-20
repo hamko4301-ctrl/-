@@ -1,0 +1,91 @@
+<Window x:Class="FeniksBagan.Views.NewOrderWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Новый заказ" WindowState="Maximized" WindowStyle="None" ResizeMode="NoResize"
+ Background="#FF080608" Foreground="White" SnapsToDevicePixels="True" UseLayoutRounding="True" Height="1101" Width="889">
+ <Window.Resources>
+  <Style x:Key="TileButton" TargetType="Button">
+   <Setter Property="Foreground" Value="White"/><Setter Property="FontSize" Value="19"/>
+   <Setter Property="FontWeight" Value="Bold"/><Setter Property="Margin" Value="5"/>
+   <Setter Property="Padding" Value="5,3"/><Setter Property="BorderThickness" Value="1.5"/>
+   <Setter Property="BorderBrush" Value="#FF65545A"/><Setter Property="Background" Value="#FF171417"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="tile" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+      BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tile" Property="BorderBrush" Value="#FFFF8792"/><Setter TargetName="tile" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF3049" BlurRadius="16" ShadowDepth="0" Opacity="0.55"/></Setter.Value></Setter></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="tile" Property="Opacity" Value="0.78"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="SectionHeader" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="19"/><Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="Foreground" Value="#FFFFDDE1"/><Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="PickupTile" TargetType="RadioButton">
+   <Setter Property="Foreground" Value="#FFEDE7E8"/><Setter Property="Background" Value="#FF171114"/><Setter Property="BorderBrush" Value="#FF70434A"/><Setter Property="BorderThickness" Value="1.2"/><Setter Property="FontSize" Value="19"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="5"/>   <Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="RadioButton"><Border x:Name="tile" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" Padding="14,10"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers>
+     <Trigger Property="IsChecked" Value="True"><Setter TargetName="tile" Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FF8F1B29" Offset="0"/><GradientStop Color="#FF4A1118" Offset="0.55"/><GradientStop Color="#FF1A090C" Offset="1"/></LinearGradientBrush></Setter.Value></Setter><Setter TargetName="tile" Property="BorderBrush" Value="#FFFF5968"/><Setter TargetName="tile" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF263B" BlurRadius="18" ShadowDepth="0" Opacity="0.62"/></Setter.Value></Setter></Trigger>
+
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tile" Property="BorderBrush" Value="#FFFF9DA7"/></Trigger>
+    </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <Grid Margin="24">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Border Background="#EE100B0F" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="18" Padding="14,7" Margin="0,0,0,10">
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <TextBlock Text="НОВЫЙ ЗАКАЗ" FontSize="27" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FFFFF0F1"/>
+    <Button Grid.Column="1" Content="✕" Click="Back_Click" MinWidth="42" MinHeight="38" FontSize="20" Padding="5,0" Background="#FF250D13" BorderBrush="#FF9B2938"/>
+   </Grid>
+  </Border>
+  <Border Grid.Row="1" Background="#E8171316" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="14" Padding="13" Margin="0,0,0,9">
+   <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <TextBlock Text="ГОСТЬ" Style="{StaticResource SectionHeader}" Margin="3,0,0,8"/>
+    <Grid Grid.Row="1">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <Border Background="#FF171619" BorderBrush="#FF51474B" BorderThickness="1" CornerRadius="9" Padding="12,7" Margin="2,0,8,0">
+      <TextBlock x:Name="SelectedGuestText" Text="Гость не выбран" FontSize="17" Foreground="#FFFFB3BC" VerticalAlignment="Center" TextWrapping="Wrap"/>
+     </Border>
+     <Button Grid.Column="1" Content="⌕  Найти гостя" Click="FindGuest_Click" MinWidth="180" Margin="4,0" Padding="12,8"/>
+     <Button Grid.Column="2" Content="＋  Создать гостя" Click="NewGuest_Click" MinWidth="190" Margin="4,0" Padding="12,8"/>
+    </Grid>
+   </Grid>
+  </Border>
+  <Border Grid.Row="2" Background="#E8171316" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="14" Padding="12" Margin="0,0,0,9">
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <RadioButton x:Name="PickupRadio" Style="{StaticResource PickupTile}" Content="САМОВЫВОЗ" GroupName="pickup" IsChecked="True" MinHeight="64" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Checked="PickupType_Changed"/>
+    <RadioButton x:Name="DeliveryRadio" Grid.Column="1" Style="{StaticResource PickupTile}" Content="ДОСТАВКА" GroupName="pickup" MinHeight="64" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Checked="PickupType_Changed"/>
+    <TextBlock x:Name="DeliverySummaryText" Grid.Column="1" Text="Адрес доставки ещё не выбран" Foreground="#FFFFA6AF" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Bottom" Margin="12,0,12,3" IsHitTestVisible="False"/>
+    <StackPanel Grid.Column="2" Margin="14,0,4,0" VerticalAlignment="Center">
+     <DatePicker x:Name="PickupDatePicker" Width="180" SelectedDateChanged="PickupDate_Changed"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <Border Grid.Row="3" Background="#B80D090C" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="14" Padding="7" Margin="0,0,0,9">
+   <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <TextBlock Text="ВРЕМЯ ЗАКАЗА" Style="{StaticResource SectionHeader}" Margin="5,0,0,2"/>
+    <UniformGrid x:Name="TimeGrid" Grid.Row="1" Columns="4" Rows="5"/>
+   </Grid>
+  </Border>
+  <Grid Grid.Row="4">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+   <Button Content="ОТМЕНИТЬ" Click="Cancel_Click" HorizontalAlignment="Left" MinWidth="145" Background="#FF34242A" BorderBrush="#FF76515A"/>
+   <Button x:Name="ConfirmButton" Grid.Column="1" Content="✓  ПОДТВЕРДИТЬ" IsEnabled="False" Click="Continue_Click" Height="43" HorizontalAlignment="Stretch" MinWidth="300" FontSize="17" Padding="18,6" Background="#FF9F111D" BorderBrush="#FFFF4658"/>
+  </Grid>
+  <Popup x:Name="GuestPopup" Placement="Center" PlacementTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}" StaysOpen="False" AllowsTransparency="True">
+   <Border Width="760" Height="600" Background="#FF160D11" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="15" Padding="16">
+    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <TextBlock Text="ВЫБОР ГОСТЯ" FontSize="22" FontWeight="Bold" Foreground="#FFFFDDE1" Margin="4,0,4,10"/>
+     <TextBox x:Name="SearchBox" Grid.Row="1" ToolTip="Поиск по имени или телефону" TextChanged="Search_TextChanged" Height="42" FontSize="16" Margin="0,0,0,10"/>
+     <ListBox x:Name="GuestsList" Grid.Row="2" Background="#FF100B0E" Foreground="White" BorderBrush="#FF6B101B"
+       DisplayMemberPath="FullName" SelectionChanged="GuestsList_SelectionChanged"/>
+    </Grid>
+   </Border>
+  </Popup>
+ </Grid>
+</Window>

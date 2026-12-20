@@ -1,0 +1,118 @@
+using Microsoft.Data.Sqlite;
+using System.IO;
+using System.Text;
+
+namespace FeniksBagan.Data;
+
+public sealed record DiagnosticItem(string Name, bool Success, string Details);
+
+public static class SystemDiagnosticsRepository
+{
+    public static string LogDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FeniksBagan", "Logs");
+    public static string LogPath => Path.Combine(LogDirectory, $"system-{DateTime.Now:yyyy-MM}.log");
+
+    public static void WriteEvent(string level, string source, string message, Exception? exception = null)
+    {
+        try
+        {
+            Directory.CreateDirectory(LogDirectory);
+            var line = $"{DateTimeOffset.Now:O}\t{level}\t{Sanitize(source)}\t{Sanitize(message)}" +
+                       (exception is null ? "" : "\t" + Sanitize(exception.ToString()));
+            File.AppendAllText(LogPath, line + Environment.NewLine, new UTF8Encoding(false));
+        }
+        catch { /* Logging must never interrupt POS operations. */ }
+    }
+
+    public static IReadOnlyList<DiagnosticItem> Run()
+    {
+        var result = new List<DiagnosticItem>();
+        try
+        {
+            using var db = new SqliteConnection(Database.ConnectionString);
+            db.Open();
+            using (var q = db.CreateCommand())
+            {
+                q.CommandText = "PRAGMA integrity_check;";
+                var integrity = Convert.ToString(q.ExecuteScalar()) ?? "нет ответа";
+                result.Add(new("Целостность SQLite", integrity.Equals("ok", StringComparison.OrdinalIgnoreCase), integrity));
+            }
+            using (var q = db.CreateCommand())
+            {
+                q.CommandText = "PRAGMA foreign_key_check;";
+                using var reader = q.ExecuteReader();
+                var violations = 0;
+                while (reader.Read()) violations++;
+                result.Add(new("Внешние ключи", violations == 0, violations == 0 ? "Нарушений нет" : $"Нарушений: {violations}"));
+            }
+            using (var q = db.CreateCommand())
+            {
+                q.CommandText = "PRAGMA quick_check;";
+                var quick = Convert.ToString(q.ExecuteScalar()) ?? "нет ответа";
+                result.Add(new("Быстрая проверка SQLite", quick.Equals("ok", StringComparison.OrdinalIgnoreCase), quick));
+            }
+            result.Add(new("База данных", true, new SqliteConnectionStringBuilder(Database.ConnectionString).DataSource));
+        }
+        catch (Exception ex)
+        {
+            result.Add(new("База данных", false, ex.Message));
+            WriteEvent("ERROR", "Diagnostics", "Ошибка проверки базы данных", ex);
+        }
+
+        try
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FeniksBagan");
+            Directory.CreateDirectory(dir);
+            var probe = Path.Combine(dir, $".write-test-{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(probe, "ok"); File.Delete(probe);
+            result.Add(new("Доступ к папке данных", true, dir));
+        }
+        catch (Exception ex) { result.Add(new("Доступ к папке данных", false, ex.Message)); }
+
+        try
+        {
+            var latest = SettingsRepository.LatestBackup();
+            result.Add(new("Последняя резервная копия", latest is not null && SettingsRepository.IsValidBackup(latest),
+                latest is null ? "Копии отсутствуют" : Path.GetFileName(latest) + (SettingsRepository.IsValidBackup(latest) ? " · целостна" : " · повреждена")));
+        }
+        catch (Exception ex) { result.Add(new("Последняя резервная копия", false, ex.Message)); }
+
+        var printerWarnings = ReceiptPrintingRepository.GetStartupWarnings();
+        result.Add(new("Принтеры", printerWarnings.Count == 0, printerWarnings.Count == 0 ? "Ошибок конфигурации не обнаружено" : string.Join("; ", printerWarnings)));
+        result.Add(new("Журнал событий", true, LogPath));
+        result.Add(new("Операционная система", true, Environment.OSVersion.ToString()));
+        result.Add(new("Среда .NET", true, Environment.Version.ToString()));
+        return result;
+    }
+
+    private static string Sanitize(string value) => value.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
+}
+
+public sealed class AutomaticBackupService : IDisposable
+{
+    private readonly System.Threading.Timer _timer;
+    private int _running;
+
+    public AutomaticBackupService()
+    {
+        _timer = new System.Threading.Timer(_ => TryBackup(), null, TimeSpan.FromSeconds(20), TimeSpan.FromHours(1));
+    }
+
+    private void TryBackup()
+    {
+        if (Interlocked.Exchange(ref _running, 1) != 0) return;
+        try
+        {
+            var settings = SettingsRepository.GetAll();
+            if (settings.TryGetValue("AutoBackupEnabled", out var enabled) && enabled == "0") return;
+            var last = settings.TryGetValue("LastAutomaticBackupAt", out var value) && DateTimeOffset.TryParse(value, out var parsed) ? parsed : DateTimeOffset.MinValue;
+            if (last.LocalDateTime.Date == DateTime.Now.Date) return;
+            var path = SettingsRepository.CreateBackup();
+            SettingsRepository.Save(new() { ["LastAutomaticBackupAt"] = DateTimeOffset.Now.ToString("O") });
+            SystemDiagnosticsRepository.WriteEvent("INFO", "AutomaticBackup", "Резервная копия создана: " + path);
+        }
+        catch (Exception ex) { SystemDiagnosticsRepository.WriteEvent("ERROR", "AutomaticBackup", "Не удалось создать автоматическую копию", ex); }
+        finally { Volatile.Write(ref _running, 0); }
+    }
+
+    public void Dispose() => _timer.Dispose();
+}

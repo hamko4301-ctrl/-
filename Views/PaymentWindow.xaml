@@ -1,0 +1,36 @@
+<Window x:Class="FeniksBagan.Views.PaymentWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Оплата заказа" WindowState="Maximized" WindowStyle="None" Background="#FF080708" Foreground="White">
+ <Grid Margin="24"><Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+  <Border Background="#FF100B0E" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="16" Padding="24" Margin="0,0,18,0">
+   <DockPanel><StackPanel DockPanel.Dock="Top"><TextBlock Text="ИНФОРМАЦИЯ О ЗАКАЗЕ" FontSize="26" FontWeight="Bold" Foreground="#FFFFDDE2"/>
+    <TextBlock x:Name="OrderTitle" FontSize="22" Margin="0,16,0,8"/><TextBlock x:Name="OrderInfo" Foreground="#FFBFAFB3" FontSize="17"/></StackPanel>
+    <StackPanel VerticalAlignment="Center"><TextBlock Text="ИТОГО ПО ЗАКАЗУ" Foreground="#FFBFAFB3" FontSize="18"/><TextBlock x:Name="TotalText" FontSize="42" FontWeight="Bold" Foreground="White" Margin="0,5,0,24"/>
+     <TextBlock Text="УЖЕ ВНЕСЕНО" Foreground="#FFBFAFB3" FontSize="18"/><TextBlock x:Name="PaidText" FontSize="30" Foreground="#FF9BE39B" Margin="0,4,0,20"/>
+     <TextBlock Text="ОСТАЛОСЬ ОПЛАТИТЬ" Foreground="#FFBFAFB3" FontSize="18"/><TextBlock x:Name="RemainingText" FontSize="36" FontWeight="Bold" Foreground="#FFFFA0A0" Margin="0,4,0,0"/>
+    </StackPanel>
+    <Button DockPanel.Dock="Bottom" Content="ЗАКРЫТЬ" Click="Close_Click" Height="48" Margin="0,20,0,0"/>
+   </DockPanel>
+  </Border>
+  <Border Grid.Column="1" Background="#FF151014" BorderBrush="#FF9B2639" BorderThickness="1.4" CornerRadius="16" Padding="20">
+   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+    <TextBlock Text="ПРИЁМ ОПЛАТЫ" FontSize="25" FontWeight="Bold" Foreground="#FFFFDDE2" Margin="0,0,0,16"/>
+    <UniformGrid Columns="2" Margin="0,0,0,18">
+     <RadioButton x:Name="PartialMode" Content="ЧАСТИЧНАЯ ОПЛАТА" IsChecked="True" GroupName="PayMode" Checked="Mode_Changed" FontSize="14" Foreground="White" Margin="4"/>
+     <RadioButton x:Name="FullMode" Content="ПОЛНАЯ ОПЛАТА" GroupName="PayMode" Checked="Mode_Changed" FontSize="14" Foreground="White" Margin="4"/>
+    </UniformGrid>
+    <TextBlock Text="СПОСОБЫ ОПЛАТЫ · ВЫБЕРИТЕ ОДИН ИЛИ НЕСКОЛЬКО" Foreground="#FFBFAFB3" TextWrapping="Wrap" Margin="0,0,0,10"/>
+    <Border Background="#FF211719" CornerRadius="10" Padding="12" Margin="0,0,0,8"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions><CheckBox x:Name="CashCheck" Content="Наличные" VerticalAlignment="Center" Checked="Method_Changed" Unchecked="Method_Changed" Foreground="White"/><TextBox x:Name="CashAmount" Grid.Column="2" Text="0" IsEnabled="False" FontSize="18" VerticalContentAlignment="Center"/></Grid></Border>
+    <Border Background="#FF211719" CornerRadius="10" Padding="12" Margin="0,0,0,8"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions><CheckBox x:Name="TransferCheck" Content="Перевод" VerticalAlignment="Center" Checked="Method_Changed" Unchecked="Method_Changed" Foreground="White"/><TextBox x:Name="TransferAmount" Grid.Column="2" Text="0" IsEnabled="False" FontSize="18" VerticalContentAlignment="Center"/></Grid></Border>
+    <Border Background="#FF211719" CornerRadius="10" Padding="12" Margin="0,0,0,16"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="150"/></Grid.ColumnDefinitions><CheckBox x:Name="CardCheck" Content="Банковская карта" VerticalAlignment="Center" Checked="Method_Changed" Unchecked="Method_Changed" Foreground="White"/><TextBox x:Name="CardAmount" Grid.Column="2" Text="0" IsEnabled="False" FontSize="18" VerticalContentAlignment="Center"/></Grid></Border>
+    <TextBlock Text="ВВЕДЕНО" Foreground="#FFBFAFB3"/><TextBlock x:Name="EnteredText" FontSize="25" FontWeight="Bold" Margin="0,4,0,10"/>
+    <TextBlock Text="НУЖНО ДЛЯ ПОЛНОЙ ОПЛАТЫ" Foreground="#FFBFAFB3"/><TextBlock x:Name="NeedText" FontSize="21" Margin="0,4,0,10"/>
+    <TextBlock x:Name="ChangeText" Foreground="#FFFFC36A" FontSize="18" TextWrapping="Wrap" Margin="0,0,0,12"/>
+    <TextBlock x:Name="FeedbackText" Foreground="#FF9BE39B" TextWrapping="Wrap" Margin="0,0,0,12"/>
+    <Button x:Name="RegisterButton" Content="ОПЛАТИТЬ" Click="Register_Click" Height="60" FontSize="20" FontWeight="Bold" Background="#FF9D1428" Foreground="White"/>
+    <TextBlock Text="История платежей" FontSize="18" FontWeight="Bold" Margin="0,18,0,8"/>
+    <ItemsControl x:Name="PaymentsList"/>
+   </StackPanel></ScrollViewer>
+  </Border>
+ </Grid>
+</Window>

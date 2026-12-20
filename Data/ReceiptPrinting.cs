@@ -1,0 +1,329 @@
+using System.IO;
+using System.Globalization;
+using System.Printing;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace FeniksBagan.Data;
+
+public sealed record ReceiptPrinterSetting(string ReceiptType, string PrinterName, int PaperWidthMm,
+    int Copies, bool IsEnabled, double FontSize, string TextAlignment, string? LogoPath);
+public sealed record ReceiptPrintJob(long Id, long? OrderId, long? PaymentId, string ReceiptType,
+    string Status, string PrinterName, string? ErrorMessage, DateTimeOffset CreatedAt, DateTimeOffset? PrintedAt)
+{
+    public string Display => $"{ReceiptType switch { "Kitchen" => "Кухонный", "Client" => "Клиентский", "Payment" => "Оплата", _ => "Тестовый" }} · {(Status == "Printed" ? "Отправлен" : "Ошибка")} · {CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm:ss}" + (string.IsNullOrWhiteSpace(ErrorMessage) ? "" : " · " + ErrorMessage);
+}
+public sealed record ReceiptPrintResult(bool Success, string Message);
+
+/// <summary>Настройки и журнал печати. Ошибка печати никогда не отменяет заказ или платёж.</summary>
+public static class ReceiptPrintingRepository
+{
+    public static IReadOnlyList<string> GetStartupWarnings()
+    {
+        try
+        {
+            var installed = GetInstalledPrinters();
+            return GetSettings().Where(s => s.IsEnabled).SelectMany(s =>
+            {
+                var names = SelectedPrinters(s);
+                var label = s.ReceiptType == "Kitchen" ? "Кухонный" : "Клиентский";
+                if (names.Length == 0) return new[] { label + " принтер не назначен." };
+                return names.Where(p => !installed.Contains(p, StringComparer.OrdinalIgnoreCase)).Select(p => label + " принтер не найден: " + p);
+            }).ToArray();
+        }
+        catch (Exception ex) { return new[] { "Не удалось проверить принтеры: " + ex.Message }; }
+    }
+
+    public static IReadOnlyList<string> GetInstalledPrinters()
+    {
+        using var server = new LocalPrintServer();
+        return server.GetPrintQueues().Select(q => q.Name).OrderBy(n => n).ToArray();
+    }
+
+    public static IReadOnlyList<ReceiptPrinterSetting> GetSettings()
+    {
+        var result = new List<ReceiptPrinterSetting>();
+        using var c = new Microsoft.Data.Sqlite.SqliteConnection(Database.ConnectionString); c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = "SELECT ReceiptType,PrinterName,PaperWidthMm,Copies,IsEnabled,FontSize,TextAlignment,LogoPath FROM ReceiptPrinterSettings ORDER BY ReceiptType";
+        using var r = q.ExecuteReader();
+        while (r.Read()) result.Add(new(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3), r.GetInt32(4) == 1,
+            r.GetDouble(5), r.GetString(6), r.IsDBNull(7) ? null : r.GetString(7)));
+        return result;
+    }
+
+    public static void SaveSettings(AppUser actor, ReceiptPrinterSetting setting)
+    {
+        RequireAdmin(actor);
+        if (setting.ReceiptType is not ("Kitchen" or "Client")) throw new ArgumentException("Неизвестный тип чека.");
+        if (setting.PaperWidthMm is not (58 or 80) || setting.Copies is < 1 or > 5 || setting.FontSize is < 7 or > 18)
+            throw new ArgumentException("Проверьте ширину бумаги, количество копий и размер шрифта.");
+        if (setting.TextAlignment is not ("Left" or "Center" or "Right")) throw new ArgumentException("Некорректное выравнивание.");
+        using var c = new Microsoft.Data.Sqlite.SqliteConnection(Database.ConnectionString); c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = @"INSERT INTO ReceiptPrinterSettings(ReceiptType,PrinterName,PaperWidthMm,Copies,IsEnabled,FontSize,TextAlignment,LogoPath)
+VALUES($type,$printer,$width,$copies,$enabled,$font,$align,$logo)
+ON CONFLICT(ReceiptType) DO UPDATE SET PrinterName=excluded.PrinterName,PaperWidthMm=excluded.PaperWidthMm,
+Copies=excluded.Copies,IsEnabled=excluded.IsEnabled,FontSize=excluded.FontSize,TextAlignment=excluded.TextAlignment,LogoPath=excluded.LogoPath";
+        q.Parameters.AddWithValue("$type", setting.ReceiptType); q.Parameters.AddWithValue("$printer", setting.PrinterName);
+        q.Parameters.AddWithValue("$width", setting.PaperWidthMm); q.Parameters.AddWithValue("$copies", setting.Copies);
+        q.Parameters.AddWithValue("$enabled", setting.IsEnabled ? 1 : 0); q.Parameters.AddWithValue("$font", setting.FontSize);
+        q.Parameters.AddWithValue("$align", setting.TextAlignment); q.Parameters.AddWithValue("$logo", (object?)setting.LogoPath ?? DBNull.Value);
+        q.ExecuteNonQuery();
+    }
+
+    public static IReadOnlyList<ReceiptPrintJob> GetHistory(AppUser actor, long orderId)
+    {
+        RequireCashier(actor);
+        var list = new List<ReceiptPrintJob>();
+        using var c = new Microsoft.Data.Sqlite.SqliteConnection(Database.ConnectionString); c.Open();
+        using var q = c.CreateCommand(); q.CommandText = "SELECT Id,OrderId,PaymentId,ReceiptType,Status,PrinterName,ErrorMessage,CreatedAt,PrintedAt FROM ReceiptPrintJobs WHERE OrderId=$id ORDER BY Id DESC";
+        q.Parameters.AddWithValue("$id", orderId); using var r = q.ExecuteReader();
+        while (r.Read()) list.Add(new(r.GetInt64(0), r.IsDBNull(1) ? null : r.GetInt64(1), r.IsDBNull(2) ? null : r.GetInt64(2), r.GetString(3), r.GetString(4),
+            r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6), DateTimeOffset.Parse(r.GetString(7), CultureInfo.InvariantCulture),
+            r.IsDBNull(8) ? null : DateTimeOffset.Parse(r.GetString(8), CultureInfo.InvariantCulture)));
+        return list;
+    }
+
+    public static ReceiptPrintResult PrintOrder(AppUser actor, long orderId, string receiptType)
+    {
+        if (receiptType == "Kitchen") RoleAccess.Require(actor, "Administrator", "Cashier", "Cook");
+        if (receiptType == "Client") RequireCashier(actor);
+        if (receiptType is not ("Kitchen" or "Client")) throw new ArgumentException("Неизвестный тип чека.");
+        try
+        {
+            var order = OrderManagementRepository.Get(actor, orderId) ?? throw new InvalidOperationException("Заказ не найден.");
+            return PrintCore(order, receiptType, null);
+        }
+        catch (Exception ex) { return new(false, "Не удалось подготовить чек. Заказ не изменён.\n" + ex.Message); }
+    }
+
+    public static ReceiptPrintResult PrintPayment(AppUser actor, long orderId, long paymentId)
+    {
+        RequireCashier(actor);
+        try
+        {
+            var order = OrderManagementRepository.Get(actor, orderId) ?? throw new InvalidOperationException("Заказ не найден.");
+            var payment = PaymentRepository.GetPaymentHistory(actor, orderId).FirstOrDefault(p => p.Id == paymentId)
+                ?? throw new InvalidOperationException("Платёж не найден.");
+            return PrintCore(order, "Payment", payment);
+        }
+        catch (Exception ex) { return new(false, "Не удалось подготовить чек оплаты. Платёж сохранён.\n" + ex.Message); }
+    }
+
+    public static ReceiptPrintResult PrintRefund(AppUser actor, long orderId, long refundId)
+    {
+        RequireCashier(actor);
+        try
+        {
+            var refund = RefundRepository.GetHistory(actor, orderId).FirstOrDefault(x => x.Id == refundId)
+                ?? throw new InvalidOperationException("Возврат не найден.");
+            var order = OrderManagementRepository.Get(actor, orderId) ?? throw new InvalidOperationException("Заказ не найден.");
+            var setting = GetSettings().First(s => s.ReceiptType == "Client");
+            var printers = SelectedPrinters(setting);
+            if (!setting.IsEnabled || printers.Length == 0) return new(false, "Клиентский принтер не настроен или отключён. Возврат сохранён.");
+            var doc = NewDocument(setting);
+            AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
+            AddLine(doc, "ЧЕК ВОЗВРАТА", true, setting);
+            AddLine(doc, $"Заказ № {order.Number}", true, setting);
+            AddLine(doc, $"Дата: {refund.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm:ss}", false, setting);
+            AddLine(doc, $"Возвращено: {refund.Amount:0.00} ₽", true, setting);
+            AddLine(doc, "Способ: " + refund.Method, false, setting);
+            foreach (var split in refund.Splits) AddLine(doc, $"  {split.Method}: {split.Amount:0.00} ₽", false, setting);
+            if (!string.IsNullOrWhiteSpace(refund.Reason)) AddLine(doc, "Причина: " + refund.Reason, false, setting);
+            AddLine(doc, "Спасибо!", false, setting);
+            var errors = new List<string>();
+            foreach (var printer in printers)
+            {
+                try
+                {
+                    SendToPrinter(setting with { PrinterName = printer }, doc);
+                    LogRefundPrint(refundId, "Printed", printer, null);
+                }
+                catch (Exception ex) { errors.Add(printer + ": " + ex.Message); LogRefundPrint(refundId, "Failed", printer, ex.Message); }
+            }
+            return errors.Count == 0 ? new(true, "Чек возврата отправлен в очередь печати.")
+                : new(false, "Возврат сохранён, но печать не удалась: " + string.Join("; ", errors));
+        }
+        catch (Exception ex) { return new(false, "Возврат сохранён. Не удалось подготовить чек: " + ex.Message); }
+    }
+
+    private static void LogRefundPrint(long refundId, string status, string printer, string? error)
+    {
+        using var c = new Microsoft.Data.Sqlite.SqliteConnection(Database.ConnectionString); c.Open();
+        using var q = c.CreateCommand(); q.CommandText = @"INSERT INTO RefundPrintJobs(RefundId,Status,PrinterName,ErrorMessage,CreatedAt,PrintedAt)
+VALUES($id,$status,$printer,$error,$at,$printed)";
+        q.Parameters.AddWithValue("$id", refundId); q.Parameters.AddWithValue("$status", status); q.Parameters.AddWithValue("$printer", printer);
+        q.Parameters.AddWithValue("$error", (object?)error ?? DBNull.Value); q.Parameters.AddWithValue("$at", DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture));
+        q.Parameters.AddWithValue("$printed", status == "Printed" ? DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture) : DBNull.Value); q.ExecuteNonQuery();
+    }
+
+    public static ReceiptPrintResult PrintTest(AppUser actor, string receiptType)
+    {
+        RequireAdmin(actor);
+        if (receiptType is not ("Kitchen" or "Client")) throw new ArgumentException("Неизвестный тип чека.");
+        try
+        {
+            var setting = GetSettings().First(s => s.ReceiptType == receiptType);
+            var printers = SelectedPrinters(setting);
+            if (!setting.IsEnabled || printers.Length == 0) return new(false, "Принтер не настроен или отключён.");
+            var errors = new List<string>();
+            foreach (var printer in printers)
+            {
+                try { SendToPrinter(setting with { PrinterName = printer }, BuildTestDocument(setting)); TryLog(null, null, "Test", "Printed", printer, null); }
+                catch (Exception ex) { errors.Add(printer + ": " + ex.Message); TryLog(null, null, "Test", "Failed", printer, ex.Message); }
+            }
+            return errors.Count == 0 ? new(true, "Тестовые чеки отправлены на все выбранные принтеры.") : new(false, "Ошибки печати: " + string.Join("; ", errors));
+        }
+        catch (Exception ex)
+        {
+            return new(false, "Не удалось напечатать тестовый чек: " + ex.Message);
+        }
+    }
+
+    private static ReceiptPrintResult PrintCore(OrderDetails order, string type, PaymentEntry? payment)
+    {
+        var settingType = type == "Kitchen" ? "Kitchen" : "Client";
+        var setting = GetSettings().First(s => s.ReceiptType == settingType);
+        var printers = SelectedPrinters(setting);
+        if (!setting.IsEnabled || printers.Length == 0)
+        {
+            TryLog(order.Id, payment?.Id, type, "Failed", setting.PrinterName, "Принтер не настроен или автоматическая печать отключена.");
+            return new(false, "Печать не настроена: проверьте назначение принтеров в настройках.");
+        }
+        if (type == "Client" && order.PaymentStatus != "Paid") return new(false, "Клиентский чек доступен после полной оплаты.");
+        if (type == "Payment" && payment is null) return new(false, "Не указан платёж для чека.");
+        try
+        {
+            var errors = new List<string>();
+            foreach (var printer in printers)
+            {
+                try { SendToPrinter(setting with { PrinterName = printer }, BuildOrderDocument(order, setting, type, payment)); TryLog(order.Id, payment?.Id, type, "Printed", printer, null); }
+                catch (Exception ex) { errors.Add(printer + ": " + ex.Message); TryLog(order.Id, payment?.Id, type, "Failed", printer, ex.Message); }
+            }
+            return errors.Count == 0 ? new(true, "Документ отправлен на все выбранные принтеры.") : new(false, "Не все принтеры приняли чек.\n" + string.Join("\n", errors) + "\nЗаказ и оплата сохранены; повторите печать из карточки заказа.");
+        }
+        catch (Exception ex)
+        {
+            TryLog(order.Id, payment?.Id, type, "Failed", setting.PrinterName, ex.Message);
+            return new(false, "Печать не удалась. Заказ и оплата сохранены. Можно повторить печать из карточки заказа.\n" + ex.Message);
+        }
+    }
+
+    private static FlowDocument BuildTestDocument(ReceiptPrinterSetting setting)
+    {
+        var doc = NewDocument(setting);
+        AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
+        AddLine(doc, "ТЕСТ ПРИНТЕРА", true, setting);
+        AddLine(doc, DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss"), false, setting);
+        AddLine(doc, "Печать работает", false, setting);
+        AddLine(doc, "------------------------------", false, setting);
+        return doc;
+    }
+
+    private static FlowDocument BuildOrderDocument(OrderDetails o, ReceiptPrinterSetting setting, string type, PaymentEntry? payment)
+    {
+        var doc = NewDocument(setting);
+        if (!string.IsNullOrWhiteSpace(setting.LogoPath) && System.IO.File.Exists(setting.LogoPath))
+        {
+            try
+            {
+                var image = new BitmapImage(new Uri(System.IO.Path.GetFullPath(setting.LogoPath)));
+                var paragraph = new Paragraph { TextAlignment = Align(setting.TextAlignment), Margin = new Thickness(0, 0, 0, 5) };
+                paragraph.Inlines.Add(new InlineUIContainer(new Image { Source = image, MaxHeight = 65, MaxWidth = setting.PaperWidthMm == 58 ? 130 : 190, Stretch = Stretch.Uniform }));
+                doc.Blocks.Add(paragraph);
+            }
+            catch { /* Ошибка логотипа не должна блокировать печать текста. */ }
+        }
+        AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
+        AddLine(doc, type switch { "Kitchen" => "КУХОННЫЙ ЧЕК", "Payment" => "ЧЕК ОПЛАТЫ", _ => "КЛИЕНТСКИЙ ЧЕК" }, true, setting);
+        AddLine(doc, $"Заказ № {o.Number}", true, setting);
+        AddLine(doc, $"Создан: {o.CreatedAt}", false, setting);
+        AddLine(doc, $"Выдача: {o.PickupDate} · {o.PickupTime}", false, setting);
+        AddLine(doc, o.PickupDisplay, false, setting);
+        if (!string.IsNullOrWhiteSpace(o.DeliveryAddress)) AddLine(doc, "Адрес: " + o.DeliveryAddress, false, setting);
+        AddLine(doc, "Гость: " + o.Guest, false, setting);
+        if (type != "Kitchen") AddLine(doc, "Телефон: " + o.Phone, false, setting);
+        AddLine(doc, "--------------------------------", false, setting);
+        foreach (var item in o.Items)
+        {
+            AddLine(doc, $"{item.Name}  x{item.Quantity}", true, setting);
+            if (!string.IsNullOrWhiteSpace(item.Weight)) AddLine(doc, item.Weight, false, setting);
+            if (!string.IsNullOrWhiteSpace(item.ModifierText)) AddLine(doc, "+ " + item.ModifierText, false, setting);
+            if (type != "Kitchen") AddLine(doc, $"{item.LineTotal:0.00} ₽", false, setting);
+        }
+        AddLine(doc, "--------------------------------", false, setting);
+        if (type != "Kitchen")
+        {
+            AddLine(doc, $"Блюда: {o.Subtotal:0.00} ₽", false, setting);
+            AddLine(doc, $"Скидка: -{o.Discount:0.00} ₽", false, setting);
+            AddLine(doc, $"Доставка: {o.DeliveryFee:0.00} ₽", false, setting);
+            AddLine(doc, $"ИТОГО: {o.Total:0.00} ₽", true, setting);
+            if (payment is not null)
+            {
+                AddLine(doc, $"Платёж: {payment.Amount:0.00} ₽", true, setting);
+                AddLine(doc, "Способ: " + payment.MethodDisplay, false, setting);
+                AddLine(doc, "Дата: " + payment.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"), false, setting);
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(o.Comment)) { AddLine(doc, "Комментарий:", true, setting); AddLine(doc, o.Comment, false, setting); }
+        AddLine(doc, "Спасибо за заказ!", true, setting);
+        return doc;
+    }
+
+    private static FlowDocument NewDocument(ReceiptPrinterSetting s)
+    {
+        var width = s.PaperWidthMm * 96d / 25.4d;
+        return new FlowDocument { PageWidth = width, PageHeight = 1800, ColumnWidth = width - 18,
+            PagePadding = new Thickness(7), FontFamily = new FontFamily("Consolas"), FontSize = s.FontSize,
+            Foreground = Brushes.Black };
+    }
+    private static void AddLine(FlowDocument d, string text, bool bold, ReceiptPrinterSetting s)
+    {
+        d.Blocks.Add(new Paragraph(new Run(text)) { FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            Margin = new Thickness(0, 1, 0, 2), TextAlignment = Align(s.TextAlignment), KeepTogether = true });
+    }
+    private static TextAlignment Align(string a) => a switch { "Center" => TextAlignment.Center, "Right" => TextAlignment.Right, _ => TextAlignment.Left };
+
+    private static string[] SelectedPrinters(ReceiptPrinterSetting setting) => setting.PrinterName
+        .Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    private static void SendToPrinter(ReceiptPrinterSetting setting, FlowDocument document)
+    {
+        using var server = new LocalPrintServer();
+        var queue = server.GetPrintQueues().FirstOrDefault(q => string.Equals(q.Name, setting.PrinterName, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException("Выбранный принтер не найден в Windows.");
+        queue.Refresh();
+        if (queue.IsOffline || queue.IsNotAvailable) throw new InvalidOperationException("Принтер отключён или недоступен.");
+        var ticket = queue.DefaultPrintTicket;
+        try { ticket.PageMediaSize = new PageMediaSize(setting.PaperWidthMm * 96d / 25.4d, 1800); } catch { /* Драйвер может не поддерживать пользовательский формат. */ }
+        var dialog = new PrintDialog { PrintQueue = queue, PrintTicket = ticket };
+        var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+        paginator.PageSize = new Size(setting.PaperWidthMm * 96d / 25.4d, 1800);
+        for (var i = 0; i < setting.Copies; i++) dialog.PrintDocument(paginator, "Феникс-Баган — чек");
+    }
+
+    private static void TryLog(long? orderId, long? paymentId, string type, string status, string printer, string? error)
+    {
+        try { Log(orderId, paymentId, type, status, printer, error); } catch { /* Журнал печати не влияет на заказ и оплату. */ }
+    }
+
+    private static void Log(long? orderId, long? paymentId, string type, string status, string printer, string? error)
+    {
+        using var c = new Microsoft.Data.Sqlite.SqliteConnection(Database.ConnectionString); c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = @"INSERT INTO ReceiptPrintJobs(OrderId,PaymentId,ReceiptType,Status,PrinterName,ErrorMessage,CreatedAt,PrintedAt)
+VALUES($order,$payment,$type,$status,$printer,$error,$created,$printed)";
+        q.Parameters.AddWithValue("$order", (object?)orderId ?? DBNull.Value); q.Parameters.AddWithValue("$payment", (object?)paymentId ?? DBNull.Value);
+        q.Parameters.AddWithValue("$type", type); q.Parameters.AddWithValue("$status", status); q.Parameters.AddWithValue("$printer", printer);
+        q.Parameters.AddWithValue("$error", (object?)error ?? DBNull.Value); q.Parameters.AddWithValue("$created", DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture));
+        q.Parameters.AddWithValue("$printed", status == "Printed" ? DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture) : DBNull.Value);
+        q.ExecuteNonQuery();
+    }
+
+    private static void RequireAdmin(AppUser actor) => RoleAccess.Require(actor, "Administrator");
+    private static void RequireCashier(AppUser actor) => RoleAccess.Require(actor, "Administrator", "Cashier");
+}

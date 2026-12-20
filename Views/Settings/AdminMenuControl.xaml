@@ -1,0 +1,43 @@
+<UserControl x:Class="FeniksBagan.Views.Settings.AdminMenuControl"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Foreground="White">
+ <Grid Margin="8">
+  <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <TabControl x:Name="MenuTabs" Background="#FF171717" Foreground="White">
+   <TabItem Header="КАТЕГОРИИ"><Grid Margin="14">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+    <ListBox x:Name="CategoriesList" DisplayMemberPath="DisplayName" SelectionChanged="Category_Changed" Background="#FF101010" Foreground="White" MinHeight="300"/>
+    <StackPanel Grid.Column="1" Margin="18,0,0,0">
+     <TextBlock Text="Управление категориями" FontSize="21" FontWeight="Bold" Margin="0,0,0,12"/>
+     <WrapPanel><Button Content="＋ Создать" Click="NewCategory_Click"/><Button Content="Изменить" Click="EditCategory_Click"/><Button Content="Удалить" Click="DeleteCategory_Click"/></WrapPanel>
+     <TextBlock x:Name="CategoryDetails" Margin="8" Foreground="#FFBBBBBB" TextWrapping="Wrap"/>
+     <TextBlock Text="Удаление требует пароль администратора. Категорию с активными блюдами сначала необходимо очистить." Margin="8" Foreground="#FFFFC36A" TextWrapping="Wrap"/>
+    </StackPanel>
+   </Grid></TabItem>
+   <TabItem Header="БЛЮДА"><Grid Margin="14">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+    <ListBox x:Name="DishCategoriesList" DisplayMemberPath="DisplayName" SelectionChanged="DishCategory_Changed" Background="#FF101010" Foreground="White" MinHeight="300"/>
+    <ListBox x:Name="DishesList" Grid.Column="1" DisplayMemberPath="Name" SelectionChanged="Dish_Changed" Margin="12,0" Background="#FF101010" Foreground="White" MinHeight="300"/>
+    <StackPanel Grid.Column="2" Margin="12,0">
+     <TextBlock Text="Карточка блюда" FontSize="21" FontWeight="Bold"/>
+     <TextBlock x:Name="DishDetails" Margin="8" Foreground="#FFBBBBBB" TextWrapping="Wrap"/>
+     <WrapPanel><Button Content="＋ Создать" Click="NewDish_Click"/><Button Content="Изменить" Click="EditDish_Click"/><Button Content="Удалить" Click="DeleteDish_Click"/></WrapPanel>
+     <Button Content="Настроить модификаторы блюда" Click="AssignModifiers_Click" HorizontalAlignment="Left"/>
+     <TextBlock Text="Цены и вес сохраняются в карточке блюда. Удаление требует пароль администратора." Margin="8" Foreground="#FFFFC36A" TextWrapping="Wrap"/>
+    </StackPanel>
+   </Grid></TabItem>
+   <TabItem Header="МОДИФИКАТОРЫ"><Grid Margin="14">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+    <ListBox x:Name="ModifiersList" DisplayMemberPath="Name" SelectionChanged="Modifier_Changed" Background="#FF101010" Foreground="White" MinHeight="300"/>
+    <StackPanel Grid.Column="1" Margin="18,0,0,0">
+     <TextBlock Text="Общий каталог модификаторов" FontSize="21" FontWeight="Bold"/>
+     <TextBlock x:Name="ModifierDetails" Margin="8" Foreground="#FFBBBBBB" TextWrapping="Wrap"/>
+     <WrapPanel><Button Content="＋ Создать" Click="NewModifier_Click"/><Button Content="Изменить цену / название" Click="EditModifier_Click"/><Button Content="Удалить" Click="DeleteModifier_Click"/></WrapPanel>
+     <TextBlock Text="Модификатор можно назначать нескольким блюдам. Для каждого блюда сохраняется собственный набор." Margin="8" Foreground="#FFBBBBBB" TextWrapping="Wrap"/>
+    </StackPanel>
+   </Grid></TabItem>
+  </TabControl>
+  <TextBlock Grid.Row="1" Text="Исторические позиции заказов сохраняются: удаление выполняется архивированием записи меню." Foreground="#FFAAAAAA" Margin="4,12"/>
+ </Grid>
+</UserControl>

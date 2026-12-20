@@ -1,0 +1,11 @@
+<Window x:Class="FeniksBagan.Views.FirstRunWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Первый запуск" WindowState="Maximized" WindowStyle="None" Background="{StaticResource BgBrush}" Foreground="White">
+<Grid><Border Background="#FF151515" Padding="24" VerticalAlignment="Top"><TextBlock Text="ФЕНИКС-БАГАН / ПЕРВЫЙ ЗАПУСК" FontSize="28" FontWeight="Bold"/></Border>
+<Border Background="{StaticResource DarkMetalBrush}" BorderBrush="#FFB32A38" BorderThickness="1.5" CornerRadius="18" Padding="30" Width="540" HorizontalAlignment="Center" VerticalAlignment="Center"><StackPanel>
+<TextBlock Text="Создание администратора" FontSize="26" FontWeight="Bold" Margin="5,0,5,12"/>
+<TextBlock Text="Имя администратора"/><TextBox x:Name="DisplayNameBox"/>
+<TextBlock Text="Логин для входа"/><TextBox x:Name="LoginBox"/>
+<TextBlock Text="Пароль (не менее 10 символов)"/><PasswordBox x:Name="PasswordBox" Margin="5" Padding="10" FontSize="16"/>
+<TextBlock Text="Повторите пароль"/><PasswordBox x:Name="ConfirmPasswordBox" Margin="5" Padding="10" FontSize="16"/>
+<TextBlock x:Name="StatusText" Foreground="#FFFF7777" TextWrapping="Wrap" Margin="5"/>
+<Button Content="СОЗДАТЬ АДМИНИСТРАТОРА" Click="Create_Click" Height="50"/>
+</StackPanel></Border></Grid></Window>

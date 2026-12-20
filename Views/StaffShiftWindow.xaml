@@ -1,0 +1,90 @@
+<Window x:Class="FeniksBagan.Views.StaffShiftWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Сотрудники и смены" WindowState="Maximized" WindowStyle="None"
+ Background="{StaticResource BgBrush}" Foreground="White">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#FF351017"/><Setter Property="Foreground" Value="#FFFFE8E8"/>
+   <Setter Property="BorderBrush" Value="#FFB51B2B"/><Setter Property="BorderThickness" Value="1.5"/>
+   <Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="4"/><Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+   <Setter Property="Background" Value="#FF100D0E"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="BorderBrush" Value="#FF7D2631"/><Setter Property="BorderThickness" Value="1.2"/>
+   <Setter Property="Padding" Value="8,6"/><Setter Property="CaretBrush" Value="#FFFF7777"/>
+  </Style>
+  <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+   <Setter Property="Background" Value="#FF171112"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="BorderBrush" Value="#FF8D2631"/><Setter Property="Padding" Value="7,5"/><Setter Property="Margin" Value="3"/>
+  </Style>
+  <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+   <Setter Property="Background" Value="#FF100D0E"/><Setter Property="Foreground" Value="#FFFFEEEE"/>
+   <Setter Property="BorderBrush" Value="#FF70202A"/><Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+   <Setter Property="Background" Value="#FF100D0E"/><Setter Property="Foreground" Value="#FFFFEEEE"/>
+   <Setter Property="BorderBrush" Value="#FF8D2631"/><Setter Property="GridLinesVisibility" Value="Horizontal"/>
+   <Setter Property="HorizontalGridLinesBrush" Value="#FF482027"/><Setter Property="RowBackground" Value="#FF171214"/>
+   <Setter Property="AlternatingRowBackground" Value="#FF211519"/><Setter Property="HeadersVisibility" Value="Column"/>
+  </Style>
+  <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+   <Setter Property="Background" Value="#FF130F10"/><Setter Property="Foreground" Value="#FFFFE8E8"/>
+   <Setter Property="BorderBrush" Value="#FF8D2631"/>
+  </Style>
+  <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+   <Setter Property="Foreground" Value="#FFFFDADA"/><Setter Property="Padding" Value="14,8"/>
+  </Style>
+ </Window.Resources>
+
+ <Grid Margin="22">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Border Background="#FF171012" BorderBrush="#FFB51B2B" BorderThickness="1.5" CornerRadius="14" Padding="18">
+   <DockPanel><TextBlock Text="ФЕНИКС-БАГАН  /  СОТРУДНИКИ И СМЕНЫ" FontSize="26" FontWeight="Bold" Foreground="#FFFFE8E8"/><Button DockPanel.Dock="Right" Content="✕  Закрыть" Click="Close_Click"/></DockPanel>
+  </Border>
+  <Grid Grid.Row="1" Margin="0,16">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="1.4*"/></Grid.ColumnDefinitions>
+   <Border Background="#FF130F10" BorderBrush="#FF70202A" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,10,0">
+    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <TextBlock Text="СОТРУДНИКИ" FontSize="21" FontWeight="Bold" Foreground="#FFFF7777" Margin="0,0,0,12"/>
+     <DataGrid x:Name="StaffGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single">
+      <DataGrid.Columns><DataGridTextColumn Header="Имя" Binding="{Binding Name}" Width="*"/><DataGridTextColumn Header="Роль" Binding="{Binding Role}" Width="110"/><DataGridTextColumn Header="Статус" Binding="{Binding ActiveText}" Width="100"/></DataGrid.Columns>
+     </DataGrid>
+     <StackPanel Grid.Row="2" Margin="0,14,0,0">
+      <TextBlock Text="Добавить сотрудника" FontSize="17" FontWeight="Bold"/>
+      <TextBox x:Name="NameBox" Margin="0,8,0,4" ToolTip="Имя сотрудника"/>
+      <ComboBox x:Name="RoleBox" SelectedIndex="0" Margin="0,4"><ComboBoxItem Content="Кассир" Tag="Cashier"/><ComboBoxItem Content="Повар" Tag="Cook"/></ComboBox>
+      <PasswordBox x:Name="PinBox" Margin="0,4" MaxLength="4" ToolTip="PIN из четырёх цифр"/>
+      <Button Content="＋  СОЗДАТЬ СОТРУДНИКА" Click="CreateStaff_Click" Height="48"/>
+     </StackPanel>
+     <Button Grid.Row="3" Content="Включить / отключить выбранного сотрудника" Click="ToggleStaff_Click" Height="44" Margin="0,10,0,0"/>
+    </Grid>
+   </Border>
+   <Border Grid.Column="1" Background="#FF130F10" BorderBrush="#FF70202A" BorderThickness="1" CornerRadius="14" Padding="16" Margin="10,0,0,0">
+    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <TextBlock Text="УПРАВЛЕНИЕ СМЕНОЙ" FontSize="21" FontWeight="Bold" Foreground="#FFFF7777" Margin="0,0,0,12"/>
+     <StackPanel Grid.Row="1">
+      <TextBlock Text="Основной повар при открытии смены"/>
+      <ComboBox x:Name="PrimaryCookBox" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,5,0,10"/>
+      <TextBlock Text="Начальный размен, ₽" Margin="0,4,0,2"/>
+       <TextBox x:Name="OpeningCashBox" Margin="0,0,0,10" ToolTip="Введите сумму; для нулевого размена потребуется подтверждение"/>
+      <WrapPanel>
+       <Button Content="ОТКРЫТЬ СМЕНУ" Click="OpenShift_Click" Height="48"/>
+       <Button Content="ДОБАВИТЬ ПОВАРА" Click="AddCook_Click" Height="48"/>
+       <Button Content="ЗАВЕРШИТЬ УЧАСТИЕ" Click="EndCook_Click" Height="48"/>
+      </WrapPanel>
+     </StackPanel>
+     <DataGrid x:Name="ShiftCooksGrid" Grid.Row="2" Margin="0,12,0,12" AutoGenerateColumns="False" IsReadOnly="True">
+      <DataGrid.Columns><DataGridTextColumn Header="Повар" Binding="{Binding Name}" Width="*"/><DataGridTextColumn Header="Начало" Binding="{Binding StartedText}" Width="150"/><DataGridTextColumn Header="Окончание" Binding="{Binding EndedText}" Width="150"/><DataGridTextColumn Header="Роль" Binding="{Binding TypeText}" Width="130"/></DataGrid.Columns>
+     </DataGrid>
+     <StackPanel Grid.Row="3">
+      <TextBlock x:Name="ShiftStatusText" Text="Смена не открыта" FontSize="16" Foreground="#FFFFB1B1" TextWrapping="Wrap" Margin="0,0,0,8"/>
+      <Button Content="ЗАКРЫТЬ СМЕНУ И РАССЧИТАТЬ ЗАРПЛАТУ" Click="CloseShift_Click" Height="58" FontSize="16"/>
+      <TextBlock x:Name="PayrollText" TextWrapping="Wrap" Foreground="#FFB9FFB9" Margin="0,8,0,0"/>
+     </StackPanel>
+    </Grid>
+   </Border>
+  </Grid>
+  <TextBlock Grid.Row="2" Text="Чёрно-красная тема • PIN кассира — 4 цифры • Фиксированная часть: 1 000 ₽ на повара • Процент: 7% от чистой оплаченной выручки" Foreground="#FFB9A6A8" HorizontalAlignment="Center"/>
+ </Grid>
+</Window>

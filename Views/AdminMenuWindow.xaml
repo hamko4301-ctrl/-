@@ -1,0 +1,12 @@
+<Window x:Class="FeniksBagan.Views.AdminMenuWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:settings="clr-namespace:FeniksBagan.Views.Settings"
+ Title="Администрирование меню" WindowState="Maximized" WindowStyle="None"
+ Background="{StaticResource BgBrush}" Foreground="White">
+ <Grid Margin="20">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,12"><Button DockPanel.Dock="Right" Content="ЗАКРЫТЬ" Click="Close_Click"/><StackPanel><TextBlock Text="АДМИНИСТРИРОВАНИЕ МЕНЮ" FontSize="28" FontWeight="Bold"/><TextBlock Text="Категории · блюда · модификаторы · импорт" Foreground="#FFBBBBBB"/></StackPanel></DockPanel>
+  <settings:AdminMenuControl Grid.Row="1" x:Name="AdminMenu"/>
+ </Grid>
+</Window>

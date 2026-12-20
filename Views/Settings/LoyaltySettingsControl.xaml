@@ -1,0 +1,45 @@
+<UserControl x:Class="FeniksBagan.Views.Settings.LoyaltySettingsControl"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Foreground="White">
+ <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="22" MaxWidth="980" HorizontalAlignment="Left">
+  <TextBlock Text="Система лояльности" FontSize="22" Foreground="#FFFF8994" FontWeight="Bold"/>
+  <TextBlock Text="Параметры влияют только на новые расчёты и будущие заказы. Сохранённые исторические скидки не пересчитываются." TextWrapping="Wrap" Foreground="#FFE4DADD" Margin="0,8,0,14"/>
+  <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
+   <CheckBox x:Name="SystemEnabledBox" Content="Система лояльности включена" FontSize="17" MinHeight="44"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
+   <CheckBox x:Name="WelcomeEnabledBox" Content="Приветственная скидка включена" FontSize="17" MinHeight="44"/>
+   <TextBlock Text="Процент приветственной скидки" Margin="5,6,5,2"/><TextBox x:Name="WelcomePercentBox" Text="5" MinHeight="46" FontSize="18"/>
+   <TextBlock Text="Применяется один раз для новой применённой скидки гостя." Foreground="#FFB9AEB0" TextWrapping="Wrap" Margin="5,4,5,0"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
+   <CheckBox x:Name="LoyaltyEnabledBox" Content="Накопительная скидка включена" FontSize="17" MinHeight="44"/>
+   <TextBlock Text="Минимальный порог расходов, ₽" Margin="5,8,5,2"/><TextBox x:Name="LoyaltyThresholdBox" Text="5000" MinHeight="46" FontSize="18"/>
+   <TextBlock Text="Начальная скидка, %" Margin="5,8,5,2"/><TextBox x:Name="LoyaltyInitialPercentBox" Text="1" MinHeight="46" FontSize="18"/>
+   <TextBlock Text="Шаг расходов, ₽" Margin="5,8,5,2"/><TextBox x:Name="LoyaltyStepSpendBox" Text="2000" MinHeight="46" FontSize="18"/>
+   <TextBlock Text="Процент за шаг" Margin="5,8,5,2"/><TextBox x:Name="LoyaltyStepPercentBox" Text="1" MinHeight="46" FontSize="18"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
+   <CheckBox x:Name="BirthdayEnabledBox" Content="Скидка на день рождения включена" FontSize="17" MinHeight="44"/>
+   <TextBlock Text="Скидка на день рождения, %" Margin="5,8,5,2"/><TextBox x:Name="BirthdayPercentBox" Text="5" MinHeight="46" FontSize="18"/>
+   <TextBlock Text="Период до и после дня рождения, дней" Margin="5,8,5,2"/><TextBox x:Name="BirthdayWindowDaysBox" Text="3" MinHeight="46" FontSize="18"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
+   <TextBlock Text="Общие параметры" FontSize="19" Foreground="#FFFFC5CA" FontWeight="Bold" Margin="5,5,5,10"/>
+   <TextBlock Text="Скользящий период, дней" Margin="5,2,5,2"/><TextBox x:Name="RollingDaysBox" Text="30" MinHeight="46" FontSize="18"/>
+   <TextBlock Text="Максимальная общая скидка, %" Margin="5,8,5,2"/><TextBox x:Name="MaximumPercentBox" Text="15" MinHeight="46" FontSize="18"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
+   <TextBlock Text="Предварительный просмотр" FontSize="19" Foreground="#FFFFC5CA" FontWeight="Bold" Margin="5,5,5,10"/>
+   <WrapPanel>
+    <StackPanel Width="260"><TextBlock Text="Расходы за период, ₽" Margin="5,2,5,2"/><TextBox x:Name="PreviewSpendBox" Text="5000" MinHeight="46" FontSize="18"/></StackPanel>
+    <StackPanel Width="260"><TextBlock Text="Сумма заказа, ₽" Margin="5,2,5,2"/><TextBox x:Name="PreviewSubtotalBox" Text="1000" MinHeight="46" FontSize="18"/></StackPanel>
+   </WrapPanel>
+   <WrapPanel Margin="0,8,0,0"><CheckBox x:Name="PreviewWelcomeBox" Content="Приветственная доступна" IsChecked="True" MinHeight="44"/><CheckBox x:Name="PreviewBirthdayBox" Content="Активен день рождения" MinHeight="44"/></WrapPanel>
+   <Button Content="РАССЧИТАТЬ ПРЕДВАРИТЕЛЬНО" Click="Preview_Click" HorizontalAlignment="Left" Width="360" MinHeight="50"/>
+   <TextBlock x:Name="PreviewText" Text="Нажмите «РАССЧИТАТЬ ПРЕДВАРИТЕЛЬНО»." Foreground="#FFB9AEB0" TextWrapping="Wrap" Margin="5,10,5,5"/>
+  </StackPanel></Border>
+  <Button Content="СОХРАНИТЬ ПАРАМЕТРЫ ЛОЯЛЬНОСТИ" Click="Save_Click" Width="420" MinHeight="52" HorizontalAlignment="Left"/>
+ </StackPanel></ScrollViewer>
+</UserControl>

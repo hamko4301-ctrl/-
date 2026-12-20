@@ -1,0 +1,33 @@
+<UserControl x:Class="FeniksBagan.Views.Settings.DeliverySettingsControl"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Foreground="White">
+ <Grid Margin="8">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <TextBlock Text="ТАРИФЫ ДОСТАВКИ" FontSize="24" FontWeight="Bold" Foreground="#FFFF8994" Margin="4,0,4,14"/>
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+   <Border Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="16" Margin="0,0,8,0">
+    <StackPanel>
+     <TextBlock Text="ТАРИФ ПО БАГАНУ" FontWeight="Bold" FontSize="18" Foreground="#FFFFC5CA" Margin="4"/>
+     <TextBox x:Name="TownTariffBox" FontSize="20" Padding="10" MinHeight="46"/>
+     <Button Content="СОХРАНИТЬ ТАРИФ" Click="SaveTown_Click" Margin="4,10" MinHeight="48"/>
+     <TextBlock Text="ДЕРЕВНИ И ТАРИФЫ" FontWeight="Bold" FontSize="18" Foreground="#FFFFC5CA" Margin="4,20,4,8"/>
+     <ListBox x:Name="VillagesList" DisplayMemberPath="Name" SelectionChanged="Village_SelectionChanged" MinHeight="240" Background="#FF111111" Foreground="White" BorderBrush="#FF6B101B"/>
+    </StackPanel>
+   </Border>
+   <Border Grid.Column="1" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="16" Margin="8,0,0,0">
+    <StackPanel>
+     <TextBlock Text="КАРТОЧКА ДЕРЕВНИ" FontWeight="Bold" FontSize="18" Foreground="#FFFFC5CA" Margin="4"/>
+     <TextBlock Text="Название" Margin="4,12,4,4"/><TextBox x:Name="VillageNameBox" FontSize="17" Padding="10" MinHeight="44"/>
+     <TextBlock Text="Тариф, ₽" Margin="4,12,4,4"/><TextBox x:Name="VillageTariffBox" FontSize="17" Padding="10" MinHeight="44"/>
+     <Button Content="ДОБАВИТЬ / СОХРАНИТЬ" Click="SaveVillage_Click" Margin="4,18,4,5" MinHeight="48"/>
+     <Button Content="АРХИВИРОВАТЬ ДЕРЕВНЮ" Click="DeactivateVillage_Click" Margin="4,5" MinHeight="48"/>
+     <Button Content="НОВАЯ ДЕРЕВНЯ" Click="NewVillage_Click" Margin="4,5" MinHeight="48"/>
+     <TextBlock x:Name="ErrorText" Foreground="#FFFF7777" TextWrapping="Wrap" Margin="4,12" FontSize="15"/>
+    </StackPanel>
+   </Border>
+  </Grid>
+  <TextBlock Grid.Row="2" Text="Изменения применяются сразу после успешного сохранения. Архивирование сохраняет существующие адреса и заказы." Foreground="#FFB9AEB0" TextWrapping="Wrap" Margin="4,14,4,0"/>
+ </Grid>
+</UserControl>

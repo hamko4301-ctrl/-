@@ -1,0 +1,47 @@
+<Window x:Class="FeniksBagan.Views.ReportsWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Отчётность — Феникс-Баган" WindowState="Maximized" WindowStyle="None"
+ Background="{StaticResource BgBrush}" Foreground="White">
+ <Window.Resources>
+  <Style TargetType="Button"><Setter Property="Margin" Value="4"/><Setter Property="Padding" Value="13,9"/><Setter Property="Background" Value="#FF741827"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#FFE23A50"/><Setter Property="BorderThickness" Value="1"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/></Style>
+  <Style TargetType="DatePicker" BasedOn="{StaticResource {x:Type DatePicker}}"><Setter Property="Margin" Value="4"/><Setter Property="Height" Value="34"/><Setter Property="Background" Value="#FF160D10"/><Setter Property="Foreground" Value="White"/></Style>
+  <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}"><Setter Property="Padding" Value="18,10"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#FFFFDDE1"/></Style>
+  <Style x:Key="ReportCard" TargetType="Border"><Setter Property="Background" Value="{StaticResource DarkMetalBrush}"/><Setter Property="BorderBrush" Value="#FF8F2634"/><Setter Property="BorderThickness" Value="1.2"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="16"/><Setter Property="Margin" Value="5"/></Style>
+  <Style x:Key="ReportValue" TargetType="TextBlock"><Setter Property="FontSize" Value="27"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Foreground" Value="#FFFF3545"/><Setter Property="Margin" Value="0,8,0,0"/></Style>
+  <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}"><Setter Property="Background" Value="#FF100B0D"/><Setter Property="Foreground" Value="White"/><Setter Property="RowBackground" Value="#FF211619"/><Setter Property="AlternatingRowBackground" Value="#FF160F11"/><Setter Property="BorderBrush" Value="#FF8F2634"/><Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="AutoGenerateColumns" Value="True"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="Margin" Value="4"/><Setter Property="RowHeight" Value="34"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="AlternationCount" Value="2"/></Style>
+ </Window.Resources>
+ <Grid Margin="18">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Border Background="{StaticResource DarkMetalBrush}" BorderBrush="#FFB32A38" BorderThickness="1.5" CornerRadius="14" Padding="16">
+   <DockPanel><StackPanel><TextBlock Text="ОТЧЁТНОСТЬ" FontSize="27" FontWeight="Bold"/><TextBlock Text="ФЕНИКС-БАГАН  ·  АНАЛИТИКА ПРОДАЖ И СМЕН" Foreground="#FFFF737D"/></StackPanel><TextBlock DockPanel.Dock="Right" Text="ЧЁРНЫЙ МЕТАЛЛ  /  КРАСНЫЙ НЕОН" VerticalAlignment="Center" Foreground="#FFDD9BA0"/></DockPanel>
+  </Border>
+  <Border Grid.Row="1" Margin="0,12" Padding="10" CornerRadius="12" Background="{StaticResource PanelBrush}" BorderBrush="#FF7C1A28" BorderThickness="1">
+   <WrapPanel VerticalAlignment="Center">
+    <TextBlock Text="С:" VerticalAlignment="Center" Margin="8"/><DatePicker x:Name="FromDate" Width="145" Margin="4"/>
+    <TextBlock Text="По:" VerticalAlignment="Center" Margin="8"/><DatePicker x:Name="ToDate" Width="145" Margin="4"/>
+    <Button Content="Сегодня" Click="Today_Click"/><Button Content="Вчера" Click="Yesterday_Click"/><Button Content="7 дней" Click="Week_Click"/><Button Content="30 дней" Click="Month_Click"/><Button Content="Сформировать" Click="Build_Click" Padding="22,10"/>
+   </WrapPanel>
+  </Border>
+  <TabControl Grid.Row="2" Background="#FF100B0D" Foreground="White" BorderBrush="#FF8B1D2B">
+   <TabItem Header="Сводка"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
+    <UniformGrid Columns="4" Rows="2" Margin="0,0,0,12">
+     <Border Style="{StaticResource ReportCard}"><StackPanel><TextBlock Text="ОПЛАЧЕНО"/><TextBlock x:Name="GrossText" Style="{StaticResource ReportValue}"/></StackPanel></Border>
+     <Border Style="{StaticResource ReportCard}"><StackPanel><TextBlock Text="ВОЗВРАТЫ"/><TextBlock x:Name="RefundText" Style="{StaticResource ReportValue}"/></StackPanel></Border>
+     <Border Style="{StaticResource ReportCard}"><StackPanel><TextBlock Text="ЧИСТАЯ ВЫРУЧКА"/><TextBlock x:Name="NetText" Style="{StaticResource ReportValue}"/></StackPanel></Border>
+     <Border Style="{StaticResource ReportCard}"><StackPanel><TextBlock Text="ЗАКАЗЫ"/><TextBlock x:Name="OrdersText" Style="{StaticResource ReportValue}"/></StackPanel></Border>
+     <Border Style="{StaticResource ReportCard}"><StackPanel><TextBlock Text="СКИДКИ"/><TextBlock x:Name="DiscountText" Style="{StaticResource ReportValue}"/></StackPanel></Border>
+     <Border Style="{StaticResource ReportCard}"><StackPanel><TextBlock Text="СРЕДНИЙ ЧЕК"/><TextBlock x:Name="AverageText" Style="{StaticResource ReportValue}"/></StackPanel></Border>
+     <Border Style="{StaticResource ReportCard}"><StackPanel><TextBlock Text="УНИКАЛЬНЫЕ ГОСТИ"/><TextBlock x:Name="GuestsText" Style="{StaticResource ReportValue}"/></StackPanel></Border>
+     <Border Style="{StaticResource ReportCard}"><StackPanel><TextBlock Text="НОВЫЕ / ПОСТОЯННЫЕ"/><TextBlock x:Name="GuestSplitText" Style="{StaticResource ReportValue}"/></StackPanel></Border>
+    </UniformGrid>
+    <TextBlock Text="Продажи по часам создания заказов" FontSize="19" FontWeight="Bold" Margin="4,8"/>
+    <DataGrid x:Name="HoursGrid" Height="340"/>
+   </StackPanel></ScrollViewer></TabItem>
+   <TabItem Header="Блюда"><Grid Margin="10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="Продажи по блюдам" FontSize="19" Margin="4"/><DataGrid x:Name="DishesGrid"/></StackPanel><StackPanel Grid.Column="1"><TextBlock Text="Возвраты по блюдам" FontSize="19" Margin="4"/><DataGrid x:Name="ReturnsGrid"/></StackPanel></Grid></TabItem>
+   <TabItem Header="Кассиры и оплата"><Grid Margin="10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="Статистика кассиров" FontSize="19" Margin="4"/><DataGrid x:Name="CashiersGrid"/></StackPanel><StackPanel Grid.Column="1"><TextBlock Text="Способы оплаты" FontSize="19" Margin="4"/><DataGrid x:Name="MethodsGrid"/></StackPanel></Grid></TabItem>
+   <TabItem Header="Повара и зарплата"><StackPanel Margin="10"><TextBlock Text="Начисления по закрытым сменам" FontSize="19" Margin="4"/><DataGrid x:Name="PayrollGrid"/></StackPanel></TabItem>
+  </TabControl>
+  <DockPanel Grid.Row="3" Margin="0,12,0,0"><TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="#FFFF8A92"/><Button DockPanel.Dock="Right" Content="ЗАКРЫТЬ" Width="180" Click="Close_Click"/></DockPanel>
+ </Grid>
+</Window>
