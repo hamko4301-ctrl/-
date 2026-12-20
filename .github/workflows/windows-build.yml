@@ -1,6 +1,6 @@
 name: Windows build and smoke tests
 concurrency:
-  group: windows-build-\${{ github.workflow }}-\${{ github.ref }}
+  group: windows-build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 on:
@@ -54,15 +54,15 @@ jobs:
       - name: Build Windows installer
         shell: pwsh
         run: |
-          $iscc = "\${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
           & $iscc installer/FeniksBagan.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
       - name: Sign all Windows binaries and installer (By Hamko)
         shell: pwsh
         env:
-          SIGNING_CERTIFICATE_PFX_BASE64: \${{ secrets.SIGNING_CERTIFICATE_PFX_BASE64 }}
-          SIGNING_CERTIFICATE_PASSWORD: \${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+          SIGNING_CERTIFICATE_PFX_BASE64: ${{ secrets.SIGNING_CERTIFICATE_PFX_BASE64 }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PASSWORD)) {
             Write-Warning "Code-signing secrets are not configured. Windows binaries and Setup.exe will remain unsigned."
@@ -84,7 +84,7 @@ jobs:
           Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\CurrentUser\Root" | Out-Null
           Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\CurrentUser\TrustedPublisher" | Out-Null
 
-          $sdkRoot = Join-Path \${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
           $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction Stop |
             Where-Object { $_.DirectoryName.EndsWith('\x64') } |
             Sort-Object FullName -Descending |
@@ -124,7 +124,7 @@ jobs:
           path: artifacts/FeniksBagan-Data-Reset-win-x64/
           if-no-files-found: error
       - name: Upload public signing certificate
-        if: \${{ hashFiles('artifacts/By-Hamko-CodeSigning.cer') != '' }}
+        if: ${{ hashFiles('artifacts/By-Hamko-CodeSigning.cer') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: By-Hamko-CodeSigning-Certificate
