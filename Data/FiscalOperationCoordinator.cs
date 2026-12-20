@@ -24,29 +24,52 @@ public static class FiscalOperationCoordinator
         }
     }
 
+    public static void ValidateProviderShiftForOpening()
+    {
+        var provider = CurrentProvider();
+        if (provider is not IFiscalShiftProvider shiftProvider) return;
+        if (!provider.IsAvailable)
+            throw new InvalidOperationException("АТОЛ недоступен. Общая смена не открыта.");
+        var status = shiftProvider.GetShiftStatus();
+        var state = FiscalShiftReconciliation.Evaluate(false, status);
+        if (state != FiscalShiftReconciliationState.BothClosed || !string.IsNullOrWhiteSpace(status.Error))
+            throw new InvalidOperationException(FiscalShiftReconciliation.GetUserMessage(state) +
+                (string.IsNullOrWhiteSpace(status.Error) ? "" : " " + status.Error));
+    }
+
     public static void EnsureProviderShiftOpen(long internalShiftId)
     {
         var provider = CurrentProvider();
-        if (provider is not IFiscalShiftProvider shiftProvider || !provider.IsAvailable) return;
+        if (provider is not IFiscalShiftProvider shiftProvider) return;
+        if (!provider.IsAvailable)
+            throw new InvalidOperationException("АТОЛ недоступен. Фискальная смена не открыта.");
 
         var status = shiftProvider.GetShiftStatus();
         if (!status.IsAvailable || status.IsOpen is null)
             throw new InvalidOperationException("Не удалось подтвердить состояние смены АТОЛ: " + (status.Error ?? "неизвестная ошибка"));
-
-        if (status.IsOpen == true && string.Equals(status.Error, "expired", StringComparison.OrdinalIgnoreCase))
-        {
-            var closedExpired = shiftProvider.CloseShift();
-            if (!closedExpired.Confirmed)
-                throw new InvalidOperationException("Не удалось закрыть просроченную смену АТОЛ: " + (closedExpired.Error ?? "результат неизвестен"));
-            status = closedExpired.Status;
-        }
-
         if (!string.IsNullOrWhiteSpace(status.Error))
-            throw new InvalidOperationException("ККТ не готова к фискализации: " + status.Error);
+            throw new InvalidOperationException("ККТ не готова к открытию смены: " + status.Error);
         if (status.IsOpen == true) return;
+
         var opened = shiftProvider.OpenShift();
         if (!opened.Confirmed)
             throw new InvalidOperationException("Не удалось открыть смену АТОЛ: " + (opened.Error ?? "результат неизвестен"));
+        var after = shiftProvider.GetShiftStatus();
+        if (!after.IsAvailable || after.IsOpen != true || !string.IsNullOrWhiteSpace(after.Error))
+            throw new InvalidOperationException("После команды открытия состояние смены АТОЛ не подтверждено.");
+    }
+
+    public static void EnsureProviderShiftSynchronized(long internalShiftId)
+    {
+        var provider = CurrentProvider();
+        if (provider is not IFiscalShiftProvider shiftProvider) return;
+        if (!provider.IsAvailable)
+            throw new InvalidOperationException("АТОЛ недоступен. Оплата и возврат заблокированы.");
+        var status = shiftProvider.GetShiftStatus();
+        var state = FiscalShiftReconciliation.Evaluate(true, status);
+        if (state != FiscalShiftReconciliationState.SynchronizedOpen || !string.IsNullOrWhiteSpace(status.Error))
+            throw new InvalidOperationException(FiscalShiftReconciliation.GetUserMessage(state) +
+                (string.IsNullOrWhiteSpace(status.Error) ? "" : " " + status.Error));
     }
 
     public static void CloseProviderShift(long internalShiftId)
@@ -57,11 +80,11 @@ public static class FiscalOperationCoordinator
             throw new InvalidOperationException("ККТ недоступна. Внутренняя смена не закрыта, чтобы не оставить фискальную смену АТОЛ в неизвестном состоянии.");
 
         var status = shiftProvider.GetShiftStatus();
-        if (!status.IsAvailable || status.IsOpen is null)
-            throw new InvalidOperationException("Не удалось подтвердить состояние смены АТОЛ: " + (status.Error ?? "неизвестная ошибка"));
-        if (status.IsOpen == false) return;
-        if (!string.IsNullOrWhiteSpace(status.Error) && status.Error != "expired")
-            throw new InvalidOperationException("ККТ не готова к закрытию смены: " + status.Error);
+        var state = FiscalShiftReconciliation.Evaluate(true, status);
+        if (state != FiscalShiftReconciliationState.SynchronizedOpen ||
+            (!string.IsNullOrWhiteSpace(status.Error) && status.Error != "expired"))
+            throw new InvalidOperationException(FiscalShiftReconciliation.GetUserMessage(state) +
+                (string.IsNullOrWhiteSpace(status.Error) ? "" : " " + status.Error));
         var closed = shiftProvider.CloseShift();
         if (!closed.Confirmed)
             throw new InvalidOperationException("Не удалось закрыть смену АТОЛ: " + (closed.Error ?? "результат неизвестен"));
@@ -106,7 +129,7 @@ public static class FiscalOperationCoordinator
         }
 
         var shiftId = StaffShiftRepository.GetFinancialShiftId(connection, null);
-        EnsureProviderShiftOpen(shiftId);
+        EnsureProviderShiftSynchronized(shiftId);
     }
 
     public static void ProcessCreatedOperation(long fiscalOperationId)
