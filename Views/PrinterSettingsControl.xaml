@@ -1,0 +1,44 @@
+<UserControl x:Class="FeniksBagan.Views.PrinterSettingsControl" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="{StaticResource BgBrush}" Foreground="White">
+ <UserControl.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#FF351017"/><Setter Property="Foreground" Value="#FFFFE8E8"/>
+   <Setter Property="BorderBrush" Value="#FFB51B2B"/><Setter Property="BorderThickness" Value="1.5"/>
+   <Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="4"/><Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+   <Setter Property="Background" Value="#FF100D0E"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="BorderBrush" Value="#FF7D2631"/><Setter Property="BorderThickness" Value="1.2"/>
+   <Setter Property="Padding" Value="8,6"/><Setter Property="CaretBrush" Value="#FFFF7777"/>
+  </Style>
+  <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+   <Setter Property="Background" Value="#FF171112"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="BorderBrush" Value="#FF8D2631"/><Setter Property="Padding" Value="7,5"/><Setter Property="Margin" Value="3"/>
+  </Style>
+  <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+   <Setter Property="Background" Value="#FF100D0E"/><Setter Property="Foreground" Value="#FFFFEEEE"/>
+   <Setter Property="BorderBrush" Value="#FF70202A"/><Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+   <Setter Property="Background" Value="#FF100D0E"/><Setter Property="Foreground" Value="#FFFFEEEE"/>
+   <Setter Property="BorderBrush" Value="#FF8D2631"/><Setter Property="GridLinesVisibility" Value="Horizontal"/>
+   <Setter Property="HorizontalGridLinesBrush" Value="#FF482027"/><Setter Property="RowBackground" Value="#FF171214"/>
+   <Setter Property="AlternatingRowBackground" Value="#FF211519"/><Setter Property="HeadersVisibility" Value="Column"/>
+  </Style>
+  <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+   <Setter Property="Background" Value="#FF130F10"/><Setter Property="Foreground" Value="#FFFFE8E8"/>
+   <Setter Property="BorderBrush" Value="#FF8D2631"/>
+  </Style>
+  <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+   <Setter Property="Foreground" Value="#FFFFDADA"/><Setter Property="Padding" Value="14,8"/>
+  </Style>
+ </UserControl.Resources>
+
+ <Grid Margin="28"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel><TextBlock Text="НАСТРОЙКА ПРИНТЕРОВ" FontSize="32" FontWeight="Bold" Foreground="#FFFF5555"/><TextBlock Text="КУХОННЫЕ И КЛИЕНТСКИЕ ЧЕКИ · 58 / 80 ММ" Foreground="#FFCCCCCC"/></StackPanel>
+  <TabControl Grid.Row="1" Margin="0,18" x:Name="SettingsTabs" Background="#FF171011" Foreground="White">
+   <TabItem Header="КУХОННЫЙ ПРИНТЕР"><Grid Margin="20"><Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="Принтер Windows"/><ListBox x:Name="KitchenPrinter" SelectionMode="Extended" Height="115" Background="#FF171313" Foreground="White" BorderBrush="#FF8D2631"/><TextBlock Text="Ширина бумаги"/><ComboBox x:Name="KitchenWidth"><ComboBoxItem Content="58 мм" Tag="58"/><ComboBoxItem Content="80 мм" Tag="80"/></ComboBox><TextBlock Text="Количество копий"/><ComboBox x:Name="KitchenCopies"><ComboBoxItem Content="1"/><ComboBoxItem Content="2"/><ComboBoxItem Content="3"/><ComboBoxItem Content="4"/><ComboBoxItem Content="5"/></ComboBox><TextBlock Text="Размер шрифта"/><ComboBox x:Name="KitchenFont"><ComboBoxItem Content="8"/><ComboBoxItem Content="9"/><ComboBoxItem Content="10"/><ComboBoxItem Content="11"/><ComboBoxItem Content="12"/><ComboBoxItem Content="14"/><ComboBoxItem Content="16"/></ComboBox><TextBlock Text="Выравнивание"/><ComboBox x:Name="KitchenAlign"><ComboBoxItem Content="Слева" Tag="Left"/><ComboBoxItem Content="По центру" Tag="Center"/><ComboBoxItem Content="Справа" Tag="Right"/></ComboBox><CheckBox x:Name="KitchenEnabled" Content="Автоматическая печать включена" Margin="5,15"/><TextBlock Text="Путь к логотипу (необязательно)"/><DockPanel><Button DockPanel.Dock="Right" Content="ОБЗОР" Click="KitchenLogoBrowse_Click"/><TextBox x:Name="KitchenLogo"/></DockPanel></StackPanel><Border Grid.Column="1" Margin="35,0,0,0" BorderBrush="#FF8E2632" BorderThickness="1" CornerRadius="14" Padding="24" Background="#FF120D0F"><StackPanel VerticalAlignment="Center"><TextBlock Text="КУХНЯ" FontSize="30" Foreground="#FFFF5555"/><TextBlock Text="После оформления заказа программа отправит состав блюд, модификаторы, количество, время выдачи и комментарий." TextWrapping="Wrap" FontSize="20" Margin="0,15"/><Button Content="ПЕЧАТЬ ТЕСТОВОГО ЧЕКА" Click="KitchenTest_Click"/></StackPanel></Border></Grid></TabItem>
+   <TabItem Header="КЛИЕНТСКИЙ ПРИНТЕР"><Grid Margin="20"><Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="Принтер Windows"/><ListBox x:Name="ClientPrinter" SelectionMode="Extended" Height="115" Background="#FF171313" Foreground="White" BorderBrush="#FF8D2631"/><TextBlock Text="Ширина бумаги"/><ComboBox x:Name="ClientWidth"><ComboBoxItem Content="58 мм" Tag="58"/><ComboBoxItem Content="80 мм" Tag="80"/></ComboBox><TextBlock Text="Количество копий"/><ComboBox x:Name="ClientCopies"><ComboBoxItem Content="1"/><ComboBoxItem Content="2"/><ComboBoxItem Content="3"/><ComboBoxItem Content="4"/><ComboBoxItem Content="5"/></ComboBox><TextBlock Text="Размер шрифта"/><ComboBox x:Name="ClientFont"><ComboBoxItem Content="8"/><ComboBoxItem Content="9"/><ComboBoxItem Content="10"/><ComboBoxItem Content="11"/><ComboBoxItem Content="12"/><ComboBoxItem Content="14"/><ComboBoxItem Content="16"/></ComboBox><TextBlock Text="Выравнивание"/><ComboBox x:Name="ClientAlign"><ComboBoxItem Content="Слева" Tag="Left"/><ComboBoxItem Content="По центру" Tag="Center"/><ComboBoxItem Content="Справа" Tag="Right"/></ComboBox><CheckBox x:Name="ClientEnabled" Content="Автоматическая печать включена" Margin="5,15"/><TextBlock Text="Путь к логотипу (необязательно)"/><DockPanel><Button DockPanel.Dock="Right" Content="ОБЗОР" Click="ClientLogoBrowse_Click"/><TextBox x:Name="ClientLogo"/></DockPanel></StackPanel><Border Grid.Column="1" Margin="35,0,0,0" BorderBrush="#FF8E2632" BorderThickness="1" CornerRadius="14" Padding="24" Background="#FF120D0F"><StackPanel VerticalAlignment="Center"><TextBlock Text="ГОСТЮ" FontSize="30" Foreground="#FFFF5555"/><TextBlock Text="Клиентский чек после полной оплаты и отдельный чек после каждого зарегистрированного платежа." TextWrapping="Wrap" FontSize="20" Margin="0,15"/><Button Content="ПЕЧАТЬ ТЕСТОВОГО ЧЕКА" Click="ClientTest_Click"/></StackPanel></Border></Grid></TabItem>
+  </TabControl>
+  <DockPanel Grid.Row="2"><TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="#FFFF8888"/><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button Content="ОБНОВИТЬ СПИСОК" Click="RefreshPrinters_Click"/><Button Content="СОХРАНИТЬ" Click="Save_Click"/></StackPanel></DockPanel>
+ </Grid>
+</UserControl>
