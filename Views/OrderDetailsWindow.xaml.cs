@@ -78,8 +78,25 @@ public partial class OrderDetailsWindow : Window
     private void Ready_Click(object sender,RoutedEventArgs e){try{OrderManagementRepository.MarkReady(_user,_orderId);LoadDetails();}catch(Exception ex){MessageBox.Show(ex.Message,"Статус заказа");}}
     private void Issue_Click(object sender,RoutedEventArgs e)
     {
-        if(MessageBox.Show("Подтвердить выдачу заказа? После выдачи он попадёт в архив.","Выдача заказа",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-        try{OrderManagementRepository.MarkIssued(_user,_orderId);LoadDetails();}catch(Exception ex){MessageBox.Show(ex.Message,"Выдача запрещена",MessageBoxButton.OK,MessageBoxImage.Warning);}
+        if(MessageBox.Show("Подтвердить выдачу заказа? При наличии остатка сначала будет выполнен окончательный расчёт. После подтверждения чеков заказ попадёт в архив.",
+            "Выдача заказа",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        try
+        {
+            var payment = PaymentRepository.GetOrder(_user, _orderId);
+            if (payment is null) throw new InvalidOperationException("Заказ не найден.");
+            if (payment.Remaining > 0m)
+            {
+                var finalPayment = new PaymentWindow(_user, _orderId, isFinalSettlement: true) { Owner = this };
+                if (finalPayment.ShowDialog() != true) return;
+            }
+            OrderManagementRepository.MarkIssued(_user,_orderId);
+            LoadDetails();
+        }
+        catch(Exception ex)
+        {
+            MessageBox.Show(ex.Message,"Выдача запрещена",MessageBoxButton.OK,MessageBoxImage.Warning);
+            LoadDetails();
+        }
     }
     private void Restore_Click(object sender,RoutedEventArgs e)
     {
