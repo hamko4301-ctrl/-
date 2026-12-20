@@ -19,7 +19,8 @@ public partial class GuestDirectoryControl : UserControl
         public Guest Guest { get; init; } = null!;
         public string FullName { get; init; } = "";
         public string Phone { get; init; } = "";
-        public string Summary { get; init; } = "";
+        public int OrdersCount { get; init; }
+        public string TotalSpent { get; init; } = "";
         public bool IsExpanded { get; set; }
         public List<GuestOrderCard> Orders { get; init; } = new();
     }
@@ -35,7 +36,7 @@ public partial class GuestDirectoryControl : UserControl
 
     private void RefreshGuests(long? selectedId = null)
     {
-        var expanded = (GuestsList.ItemsSource as IEnumerable<GuestCard>)?
+        var expanded = (GuestsGrid.ItemsSource as IEnumerable<GuestCard>)?
             .Where(x => x.IsExpanded).Select(x => x.Id).ToHashSet() ?? new HashSet<long>();
         var rows = new List<GuestCard>();
         foreach (var guest in GuestRepository.Search(""))
@@ -51,21 +52,20 @@ public partial class GuestDirectoryControl : UserControl
                 }).ToList();
             rows.Add(new GuestCard
             {
-                Id = guest.Id, Guest = guest, FullName = guest.FullName, Phone = guest.Phone,
-                Summary = $"Заказов: {stats.OrdersCount}    Общая сумма: {stats.TotalSpent:0.00} ₽",
+                Id = guest.Id, Guest = guest, FullName = guest.FullName, Phone = guest.Phone, OrdersCount = stats.OrdersCount, TotalSpent = stats.TotalSpent.ToString("0.00") + " ₽",
                 IsExpanded = expanded.Contains(guest.Id), Orders = orders
             });
         }
-        GuestsList.ItemsSource = rows;
+        GuestsGrid.ItemsSource = rows;
         if (selectedId.HasValue)
-            GuestsList.SelectedItem = rows.FirstOrDefault(x => x.Id == selectedId.Value);
+            GuestsGrid.SelectedItem = rows.FirstOrDefault(x => x.Id == selectedId.Value);
     }
 
     private void ToggleDetails_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: GuestCard row }) return;
         row.IsExpanded = !row.IsExpanded;
-        GuestsList.Items.Refresh();
+        GuestsGrid.Items.Refresh();
     }
 
     private void Create_Click(object sender, RoutedEventArgs e)
@@ -76,7 +76,7 @@ public partial class GuestDirectoryControl : UserControl
 
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
-        if (GuestsList.SelectedItem is not GuestCard row)
+        if (GuestsGrid.SelectedItem is not GuestCard row)
         {
             MessageBox.Show("Сначала выберите гостя.", "Редактирование гостя", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
