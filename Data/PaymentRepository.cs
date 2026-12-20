@@ -135,7 +135,7 @@ public static class PaymentRepository
     }
 
     public static PaymentBatchResult RegisterMixedPayment(AppUser actor, long orderId,
-        IReadOnlyList<PaymentPart> parts, string batchKey)
+        IReadOnlyList<PaymentPart> parts, string batchKey, bool isFinalSettlement = false)
     {
         RequireCashier(actor);
         if (parts is null || parts.Count == 0)
@@ -263,6 +263,8 @@ public static class PaymentRepository
             if (current.Remaining <= 0m) throw new InvalidOperationException("Заказ уже оплачен полностью.");
             if (batchTotal > current.Remaining)
                 throw new InvalidOperationException($"Сумма оплаты превышает остаток к оплате ({current.Remaining:0.00} ₽).");
+            if (isFinalSettlement && batchTotal != current.Remaining)
+                throw new InvalidOperationException($"Для окончательного расчёта при выдаче необходимо внести весь остаток: {current.Remaining:0.00} ₽.");
 
             var shiftId = StaffShiftRepository.GetFinancialShiftId(c, null);
             var now = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture);
@@ -312,8 +314,10 @@ public static class PaymentRepository
 
             long? fiscalOperationId = actor.IsTestMode
                 ? null
-                : FiscalRepository.CreatePaymentOperation(c, null, actor, orderId, shiftId, batchKey, normalized,
-                    finalPaymentIds, batchTotal);
+                : isFinalSettlement
+                    ? FiscalRepository.CreateBalanceOperation(c, null, actor, orderId, shiftId, finalPaymentIds, batchKey)
+                    : FiscalRepository.CreatePaymentOperation(c, null, actor, orderId, shiftId, batchKey, normalized,
+                        finalPaymentIds, batchTotal);
 
             using (var commit = c.CreateCommand()) { commit.CommandText = "COMMIT"; commit.ExecuteNonQuery(); }
             if (fiscalOperationId is long operationId)
