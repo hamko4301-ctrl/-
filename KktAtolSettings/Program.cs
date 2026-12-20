@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http;
+using System.IO;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -132,18 +133,18 @@ internal sealed class MainWindow : Window
 
         var body = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var stack = new StackPanel();
-        stack.Children.Add(Panel("ПОИСК И ПОДКЛЮЧЕНИЕ", Grid(
+        stack.Children.Add(Panel("ПОИСК И ПОДКЛЮЧЕНИЕ", MakeGrid(
             ("Компьютер / IP службы WebRequests", _host), ("Порт службы", _port),
             ("Идентификатор устройства (Device ID)", _deviceId), ("Модель ККТ", _model),
             ("Локальные USB/COM-порты Windows", new TextBox { Text = ReadComPorts(), IsReadOnly = true, MinHeight = 54, TextWrapping = TextWrapping.Wrap }))));
-        stack.Children.Add(Panel("ДАННЫЕ КАССИРА И НАЛОГОВЫЕ НАСТРОЙКИ", Grid(
+        stack.Children.Add(Panel("ДАННЫЕ КАССИРА И НАЛОГОВЫЕ НАСТРОЙКИ", MakeGrid(
             ("Имя кассира", _cashier), ("ИНН кассира (если требуется)", _inn),
             ("Система налогообложения (проверить по патенту)", _tax), ("НДС (не выбирается автоматически)", _vat),
             ("Предмет расчёта (по фактической деятельности)", _subject))));
-        stack.Children.Add(Panel("РЕКВИЗИТЫ МЕСТА РАСЧЁТА", Grid(
+        stack.Children.Add(Panel("РЕКВИЗИТЫ МЕСТА РАСЧЁТА", MakeGrid(
             ("Адрес места расчёта", _address), ("Место расчёта / торговый объект", _place),
             ("E-mail для электронных чеков", _email), ("Телефон для электронных чеков", _phone))));
-        stack.Children.Add(Panel("АВТОРИЗАЦИЯ WEBREQUESTS (ЕСЛИ ВКЛЮЧЕНА)", Grid(
+        stack.Children.Add(Panel("АВТОРИЗАЦИЯ WEBREQUESTS (ЕСЛИ ВКЛЮЧЕНА)", MakeGrid(
             ("Логин WebRequests", _login), ("Пароль WebRequests", _password))));
         stack.Children.Add(new TextBlock { Text = "ДИАГНОСТИКА", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brush("#FF8994"), Margin = new Thickness(4, 12, 4, 6) });
         stack.Children.Add(_status); stack.Children.Add(_details);
@@ -152,7 +153,7 @@ internal sealed class MainWindow : Window
         return root;
     }
 
-    private static UIElement Grid(params (string Label, Control Control)[] fields)
+    private static UIElement MakeGrid(params (string Label, Control Control)[] fields)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
