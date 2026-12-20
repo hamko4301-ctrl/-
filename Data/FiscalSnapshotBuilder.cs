@@ -178,6 +178,9 @@ internal static class FiscalSnapshotBuilder
         return (payload, FiscalRepository.ComputeSnapshotHash(payload), document);
     }
 
+    public static FiscalTaxAttributesSnapshot ReadTaxAttributesForPreflight(SqliteConnection connection) =>
+        ReadTaxAttributes(connection, null);
+
     private static FiscalTaxAttributesSnapshot ReadTaxAttributes(
         SqliteConnection connection, SqliteTransaction? transaction, string? paymentMethod = null)
     {
