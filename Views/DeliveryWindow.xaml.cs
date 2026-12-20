@@ -46,6 +46,17 @@ public partial class DeliveryWindow : Window
         }
         _loading = false;
         FilterAddresses();
+        if (saved is null && AddressCombo.SelectedItem is not GuestDeliveryAddress)
+        {
+            _loading = true;
+            AddressCombo.SelectedItem = (AddressCombo.Items.Cast<object>().FirstOrDefault() as GuestDeliveryAddress);
+            _loading = false;
+        }
+        if (saved is null && AddressCombo.SelectedItem is GuestDeliveryAddress initialAddress)
+        {
+            _selectedAddressId = initialAddress.Id;
+            AddressBox.Text = initialAddress.Address;
+        }
         RefreshQuote();
         if (saved != null) FeeBox.Text = saved.Fee.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture);
     }
@@ -55,6 +66,7 @@ public partial class DeliveryWindow : Window
     {
         if (_loading) return;
         _selectedAddressId = null;
+        AddressBox.Clear();
         FilterAddresses();
         RefreshQuote();
     }
@@ -62,7 +74,11 @@ public partial class DeliveryWindow : Window
     private void Village_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
-        if (Area == "Village") _selectedAddressId = null;
+        if (Area == "Village")
+        {
+            _selectedAddressId = null;
+            AddressBox.Clear();
+        }
         FilterAddresses();
         RefreshQuote();
     }
