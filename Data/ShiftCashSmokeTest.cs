@@ -51,9 +51,22 @@ public static class ShiftCashSmokeTest
             PaymentRepository.RegisterMixedPayment(operatorUser, partialOrder, new[]
             {
                 new PaymentPart("Cash", 200m, 250m, 200m, 50m),
-                new PaymentPart("Card", 100m, 0m, 0m, 0m),
-                new PaymentPart("Transfer", 50m, 0m, 0m, 0m)
+                new PaymentPart("Card", 100m, 0m, 0m, 0m)
             }, "shift-cash-mixed");
+
+            // Seed a legacy Transfer row directly. New transfers are blocked; historical ones
+            // remain visible and refundable without rewriting their original payment method.
+            using (var legacyTransfer = connection.CreateCommand())
+            {
+                legacyTransfer.CommandText = @"INSERT INTO Payments(OrderId,Method,Amount,CreatedAt,IsVoided,PaymentKey,CreatedByUserId,ShiftId,
+CashReceivedAmount,CashAppliedAmount,ChangeAmount)
+VALUES($order,'Transfer','50.00',$created,0,'legacy-shift-transfer',$user,$shift,'0','0','0')";
+                legacyTransfer.Parameters.AddWithValue("$order", partialOrder);
+                legacyTransfer.Parameters.AddWithValue("$created", stamp);
+                legacyTransfer.Parameters.AddWithValue("$user", cashier);
+                legacyTransfer.Parameters.AddWithValue("$shift", positiveShift);
+                legacyTransfer.ExecuteNonQuery();
+            }
             var cashRefund = RefundRepository.CreateRefund(operatorUser, partialOrder, 50m, "Mixed", "shift-cash-refund", "Smoke", new[]
             {
                 new RefundSplitEntry("Cash", 30m), new RefundSplitEntry("Card", 20m)
