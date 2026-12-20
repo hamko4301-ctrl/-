@@ -126,4 +126,10 @@ jobs:
         run: |
           $env:FENIKSBAGAN_REPORTING_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
-          if ($LASTEXITCODE -ne 0) { throw "Reporting smoke test failed: $LASTEXITCODE" }
+          $runExitCode = $LASTEXITCODE
+          $report = Join-Path (Join-Path $env:TEMP "FeniksBaganReportingSmokeTest") "reporting-smoke-result.txt"
+          if (Test-Path $report) {
+            Get-Content $report
+            if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Reporting smoke test reported FAIL" }
+          } else { throw "Reporting smoke report was not created: $report" }
+          if ($runExitCode -ne 0) { throw "Reporting smoke test failed: $runExitCode" }
