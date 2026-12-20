@@ -24,6 +24,22 @@ public static class FiscalOperationCoordinator
         }
     }
 
+    public static void EnsureProviderShiftOpen(long internalShiftId)
+    {
+        var provider = CurrentProvider();
+        if (provider is IFiscalShiftProvider shiftProvider && provider.IsAvailable)
+            shiftProvider.EnsureShiftOpen(internalShiftId);
+    }
+
+    public static void CloseProviderShift(long internalShiftId)
+    {
+        var provider = CurrentProvider();
+        if (provider is not IFiscalShiftProvider shiftProvider) return;
+        if (!provider.IsAvailable)
+            throw new InvalidOperationException("ККТ недоступна. Внутренняя смена не закрыта, чтобы не оставить фискальную смену АТОЛ в неизвестном состоянии.");
+        shiftProvider.CloseShift(internalShiftId);
+    }
+
     internal static IDisposable UseProviderForTesting(IFiscalProvider provider)
     {
 #if !DEBUG
@@ -62,7 +78,9 @@ public static class FiscalOperationCoordinator
                 throw new InvalidOperationException("Есть фискальная операция с неизвестным результатом или требующая ручной проверки. Новые оплаты и возвраты заблокированы до её разрешения.");
         }
 
-        _ = StaffShiftRepository.GetFinancialShiftId(connection, null);
+        var shiftId = StaffShiftRepository.GetFinancialShiftId(connection, null);
+        if (provider is IFiscalShiftProvider shiftProvider)
+            shiftProvider.EnsureShiftOpen(shiftId);
     }
 
     public static void ProcessCreatedOperation(long fiscalOperationId)
