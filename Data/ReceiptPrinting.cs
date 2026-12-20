@@ -292,11 +292,12 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             TryLog(order.Id, payment?.Id, type, "Failed", setting.PrinterName, "Принтер не настроен или автоматическая печать отключена.");
             return new(false, "Печать не настроена: проверьте назначение принтеров в настройках.");
         }
-        if (type == "Client" && order.PaymentStatus != "Paid") return new(false, "Клиентский чек доступен после полной оплаты.");
         if (type == "Payment" && payment is null) return new(false, "Не указан платёж для чека.");
         try
         {
             var paymentSummary = type == "Client" ? PaymentRepository.GetOrder(actor, order.Id) : null;
+            if (type == "Client" && (paymentSummary is null || paymentSummary.Paid <= 0m))
+                return new(false, "Гостевой чек доступен после внесения предоплаты или полной оплаты.");
             var clientLayout = type == "Client" ? GetClientLayout() : null;
             var errors = new List<string>();
             foreach (var printer in printers)
