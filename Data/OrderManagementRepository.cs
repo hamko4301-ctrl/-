@@ -16,8 +16,17 @@ public sealed record OrderDetails(long Id, string Number, string Guest, string P
 {
     public string? DeliveryArea { get; init; }
     public string? DeliveryVillageName { get; init; }
-    public string DeliveryAddressDisplay => PickupType != "Delivery" ? "Самовывоз" :
-        $"{(DeliveryArea == "Village" ? (string.IsNullOrWhiteSpace(DeliveryVillageName) ? "Деревня" : DeliveryVillageName) : "Баган")}, {DeliveryAddress}";
+    public string DeliveryAddressDisplay
+    {
+        get
+        {
+            if (PickupType != "Delivery") return "Самовывоз";
+            var territory = DeliveryArea == "Village"
+                ? (string.IsNullOrWhiteSpace(DeliveryVillageName) ? "Деревня" : DeliveryVillageName)
+                : "Баган";
+            return territory + ", " + (string.IsNullOrWhiteSpace(DeliveryAddress) ? "адрес не указан" : DeliveryAddress);
+        }
+    }
     public string PickupDisplay => PickupType == "Delivery" ? "Доставка" : "Самовывоз";
     public string CookingDisplay => CookingStatus == "Ready" ? "Готов" : "Готовится";
     public string HandoverDisplay => HandoverStatus == "Issued" ? "Выдан" : "Не выдан";
