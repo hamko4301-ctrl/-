@@ -592,7 +592,6 @@ FROM FiscalOperations WHERE Id=$id";
     private static bool IsDocumentForProvider(IFiscalProvider provider, FiscalDocumentResult document) =>
         !string.IsNullOrWhiteSpace(document.FiscalDocumentNumber) &&
         !string.IsNullOrWhiteSpace(document.FiscalSign) &&
-        !string.IsNullOrWhiteSpace(document.ReceiptNumber) &&
         (provider.IsTestProvider ? document.IsTestDocument : !document.IsTestDocument);
 
     private sealed record OperationData(long Id, string OperationKey, string OperationType, long? OrderId,
