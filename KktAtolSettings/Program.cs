@@ -321,13 +321,13 @@ internal sealed class MainWindow : Window
             uuid = requestId,
             request = new[]
             {
-                new { type = "queryDeviceInfo" },
-                new { type = "queryDeviceStatus" },
-                new { type = "queryShiftStatus" },
-                new { type = "queryShiftTotals" },
-                new { type = "queryFnInfo" },
-                new { type = "queryFnStatus" },
-                new { type = "queryOfdExchangeStatus" }
+                new { type = "getDeviceInfo" },
+                new { type = "getDeviceStatus" },
+                new { type = "getShiftStatus" },
+                new { type = "getShiftTotals" },
+                new { type = "getFnInfo" },
+                new { type = "getFnStatus" },
+                new { type = "ofdExchangeStatus" }
             }
         });
 
