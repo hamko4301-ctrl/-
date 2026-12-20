@@ -65,7 +65,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             var provider = new MockFiscalProvider();
             using var providerScope = FiscalOperationCoordinator.UseProviderForTesting(provider);
             FiscalOperationCoordinator.EnsureReadyForFinancialOperation();
-            Add(lines, "Миграция v20 и безопасное тестовое окружение", ReadLong(connection, "PRAGMA user_version") == 20);
+            Add(lines, "Миграция v22 и безопасное тестовое окружение", ReadLong(connection, "PRAGMA user_version") == 22);
 
             var ordinaryOrder = InsertOrder(connection, guestId, "FC-ORDINARY", 100m, 100m, 0m, 0m, "Pickup", now);
             var ordinaryPayment = PaymentRepository.RegisterPayment(cashier, ordinaryOrder, "Card", 100m, "fc-ordinary-payment");
@@ -114,7 +114,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             {
                 PaymentRepository.RegisterMixedPayment(cashier, mixedOrder, new[]
                 {
-                    new PaymentPart("Cash", 299m, 349m, 299m, 50m), mixedParts[1], mixedParts[2]
+                    new PaymentPart("Cash", 299m, 349m, 299m, 50m), mixedParts[1]
                 }, "fc-mixed-payment");
             }
             catch (InvalidOperationException) { changedKeyRejected = true; }
@@ -310,7 +310,7 @@ BEGIN SELECT RAISE(ABORT,'Fiscal operation snapshots are immutable.'); END");
                 !FiscalRepository.GetUserStatusText(ordinaryKey).Contains("реальной ККТ", StringComparison.OrdinalIgnoreCase));
             Add(lines, "Повторное выполнение одного финансового ключа не создаёт дубликаты операций",
                 ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperations WHERE FiscalOperationKey=$key", mixedKey) == 1 &&
-                ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperationPayments fp JOIN FiscalOperations f ON f.Id=fp.FiscalOperationId WHERE f.FiscalOperationKey=$key", mixedKey) == 3);
+                ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperationPayments fp JOIN FiscalOperations f ON f.Id=fp.FiscalOperationId WHERE f.FiscalOperationKey=$key", mixedKey) == 2);
 
             var hashTestPreview = StaffShiftRepository.GetShiftCloseSummary(admin, hashTestShift);
             StaffShiftRepository.CloseShift(admin, hashTestPreview.ExpectedCash, hashTestPreview);
