@@ -123,6 +123,15 @@ TotalAmount,Comment) VALUES('FB-FISCAL-1',$guest,'Fiscal Guest','+79990000001','
                 Add(lines, "Восстановление незавершённой операции после рестарта", Convert.ToString(q.ExecuteScalar()) == "Unknown");
             }
             FiscalOperationCoordinator.RecoverUnknownOperations();
+            var unresolvedCloseBlocked = false;
+            try
+            {
+                var unresolvedPreview = StaffShiftRepository.GetShiftCloseSummary(admin, openId!.Value);
+                StaffShiftRepository.CloseShift(admin, unresolvedPreview.ExpectedCash, unresolvedPreview);
+            }
+            catch (InvalidOperationException) { unresolvedCloseBlocked = true; }
+            Add(lines, "Запрет закрытия смены при неизвестном фискальном результате", unresolvedCloseBlocked);
+
             FiscalRepository.ManuallyConfirm(admin, fiscalId, "Сверка с журналом mock-драйвера",
                 "FD-MANUAL-1", "FP-MANUAL-1", "RCPT-1", 1000m, "Cash/Card", openId!.Value.ToString(),
                 "Нет повторной отправки; подтверждено вручную", "AtolJournal");
