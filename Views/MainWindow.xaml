@@ -62,7 +62,7 @@
       </Border>
       <Border Grid.Column="1" Width="1" Height="38" Background="#FF71303B"/>
       <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="10,0,2,0">
-       <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"><Ellipse Width="9" Height="9" Fill="#FF38E45E" Margin="0,0,7,0"/><TextBlock Text="СМЕНА ОТКРЫТА" FontSize="11" FontWeight="Bold" Foreground="#FF55F178"/></StackPanel>
+       <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"><Ellipse x:Name="ShiftStatusDot" Width="9" Height="9" Fill="#FF777777" Margin="0,0,7,0"/><TextBlock x:Name="ShiftStatusText" Text="СМЕНА: ПРОВЕРКА" FontSize="11" FontWeight="Bold" Foreground="#FFB9AEB0"/></StackPanel>
        <TextBlock x:Name="UserText" FontSize="12" Foreground="#FFFFE9EC" Margin="0,4,0,0"/>
       </StackPanel>
      </Grid>
