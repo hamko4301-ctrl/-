@@ -11,7 +11,7 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\FeniksBagan
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
-OutputDir=artifacts\installer
+OutputDir=..\artifacts\installer
 OutputBaseFilename=FeniksBagan-Setup-win-x64
 Compression=lzma2
 SolidCompression=yes
@@ -29,7 +29,7 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
 
 [Files]
-Source: "artifacts\FeniksBagan-win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\artifacts\FeniksBagan-win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
