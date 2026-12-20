@@ -188,6 +188,9 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IDisposable
     {
         using var response = _client.GetAsync(new Uri(_apiBase, "requests/" + Uri.EscapeDataString(uuid))).GetAwaiter().GetResult();
         var body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
+                ErrorCode: "ATOL_IN_PROGRESS", ErrorMessage: "Задание ещё не появилось в очереди результатов.", ResponsePayload: body);
         if (!response.IsSuccessStatusCode)
             return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
                 ErrorCode: "ATOL_RESULT_HTTP_" + (int)response.StatusCode,
