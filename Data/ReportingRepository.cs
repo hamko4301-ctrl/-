@@ -121,7 +121,7 @@ COALESCE(SUM(
   THEN CAST(COALESCE(NULLIF(p.CashAppliedAmount,'0'),p.Amount) AS NUMERIC)
   ELSE CAST(p.Amount AS NUMERIC) END)
   FROM Payments p WHERE p.OrderId=o.Id AND p.IsVoided=0),0)
- -COALESCE((SELECT SUM(CAST(r.Amount AS NUMERIC)) FROM Refunds r WHERE r.OrderId=o.Id),0)),0)
+ -COALESCE((SELECT SUM(CAST(r.Amount AS NUMERIC)) FROM Refunds r WHERE r.OrderId=o.Id AND datetime(r.CreatedAt)>=datetime($from) AND datetime(r.CreatedAt)<datetime($to)),0)),0)
 FROM Orders o
 WHERE o.IsCancelled=0 AND o.PaymentStatus IN ('Paid','PartiallyPaid')
  AND datetime(o.CreatedAt)>=datetime($from) AND datetime(o.CreatedAt)<datetime($to)
