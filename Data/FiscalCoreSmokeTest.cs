@@ -154,6 +154,13 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
                 handoverRefundSnapshot.SourcePayments.All(x => x.FiscalOperationId is not null && x.FiscalStatus == "Confirmed") &&
                 FiscalRepository.GetOperationStatus(handoverRefundId) == "Confirmed");
 
+            var paymentsAfterIssuedRefund = ReadLong(connection, "SELECT COUNT(*) FROM Payments WHERE OrderId=$id", atHandoverOrder);
+            var postIssuePaymentBlocked = false;
+            try { PaymentRepository.RegisterPayment(cashier, atHandoverOrder, "Card", 10m, "fc-post-issue-payment"); }
+            catch (InvalidOperationException ex) { postIssuePaymentBlocked = ex.Message.Contains("Выданный заказ", StringComparison.OrdinalIgnoreCase); }
+            Add(lines, "После выдачи нельзя принимать новую оплату даже после частичного возврата",
+                postIssuePaymentBlocked && ReadLong(connection, "SELECT COUNT(*) FROM Payments WHERE OrderId=$id", atHandoverOrder) == paymentsAfterIssuedRefund);
+
             var operationsBeforeReplay = ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperations");
             var attemptsBeforeReplay = ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperationAttempts WHERE FiscalOperationId=$id", mixedId);
             var replay = PaymentRepository.RegisterMixedPayment(cashier, mixedOrder, mixedParts, "fc-mixed-payment");
