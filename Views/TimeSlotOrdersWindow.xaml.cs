@@ -31,13 +31,20 @@ public partial class TimeSlotOrdersWindow : Window
                 var detailActor = _expandedAdminActors.TryGetValue(x.Id, out var authorizedActor) ? authorizedActor : _user;
                 var d=OrderManagementRepository.Get(detailActor,x.Id);
                 if(d is null) continue;
-                var status=x.PaymentStatus switch {"Paid"=>"ОПЛАЧЕН · "+x.StatusDisplay,"PartiallyPaid"=>"ЧАСТИЧНО ОПЛАЧЕН · "+x.StatusDisplay,_=>"НЕ ОПЛАЧЕН · "+x.StatusDisplay};
+                var status = _user.Role == "Cook" ? x.StatusDisplay : x.PaymentStatus switch
+                {
+                    "Paid" => "ОПЛАЧЕН · " + x.StatusDisplay,
+                    "PartiallyPaid" => "ЧАСТИЧНО ОПЛАЧЕН · " + x.StatusDisplay,
+                    _ => "НЕ ОПЛАЧЕН · " + x.StatusDisplay
+                };
                 var detailType = d.PickupType == "Delivery" ? "ДОСТАВКА" : "САМОВЫВОЗ";
                 var detailAddress = d.PickupType == "Delivery" ? d.DeliveryAddressDisplay : "Самовывоз";
                 var detailItems = d.Items.Count == 0 ? "Состав заказа не найден." : string.Join(Environment.NewLine, d.Items.Select(item => item.Name + " × " + item.Quantity));
                 var detailStatus = d.IsCancelled ? "Отменён" : d.HandoverStatus == "Issued" ? "Выдан" : d.CookingStatus == "Ready" ? "Готов" : "Готовится";
-                view.Add(new OrderRow(x.Id,x.Number,x.Guest,
-                    $"{d.Phone}  ·  {x.PickupDisplay}  ·  {d.Total:0.00} ₽  ·  Создан: {d.CreatedAt}",status,x.PaymentStatus,true,
+                var info = detailActor.Role == "Cook"
+                    ? $"{x.PickupDisplay}  ·  Создан: {d.CreatedAt}"
+                    : $"{d.Phone}  ·  {x.PickupDisplay}  ·  {d.Total:0.00} ₽  ·  Создан: {d.CreatedAt}";
+                view.Add(new OrderRow(x.Id,x.Number,x.Guest,info,status,x.PaymentStatus,true,
                     detailType,detailAddress,detailItems,"СУММА ЗАКАЗА: " + d.Total.ToString("0.00") + " ₽","СТАТУС: " + detailStatus,_expandedOrderIds.Contains(x.Id)));
             }
             OrdersList.ItemsSource=view;
