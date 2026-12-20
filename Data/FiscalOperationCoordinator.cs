@@ -80,11 +80,17 @@ public static class FiscalOperationCoordinator
             throw new InvalidOperationException("ККТ недоступна. Внутренняя смена не закрыта, чтобы не оставить фискальную смену АТОЛ в неизвестном состоянии.");
 
         var status = shiftProvider.GetShiftStatus();
-        var state = FiscalShiftReconciliation.Evaluate(true, status);
-        if (state != FiscalShiftReconciliationState.SynchronizedOpen ||
-            (!string.IsNullOrWhiteSpace(status.Error) && status.Error != "expired"))
-            throw new InvalidOperationException(FiscalShiftReconciliation.GetUserMessage(state) +
+        if (!status.IsAvailable || status.IsOpen is null)
+            throw new InvalidOperationException(FiscalShiftReconciliation.GetUserMessage(FiscalShiftReconciliationState.AtolStateUnknown) +
                 (string.IsNullOrWhiteSpace(status.Error) ? "" : " " + status.Error));
+        if (status.IsOpen == false)
+        {
+            SystemDiagnosticsRepository.WriteEvent("WARN", "ATOLShift",
+                "Внутренняя смена закрывается после сверки: фискальная смена АТОЛ уже была закрыта.");
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(status.Error) && status.Error != "expired")
+            throw new InvalidOperationException("ККТ не готова к закрытию смены: " + status.Error);
         var closed = shiftProvider.CloseShift();
         if (!closed.Confirmed)
             throw new InvalidOperationException("Не удалось закрыть смену АТОЛ: " + (closed.Error ?? "результат неизвестен"));
