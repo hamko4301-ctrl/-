@@ -59,6 +59,7 @@ public static class RefundRepository
         string method, string refundKey, string reason, IReadOnlyList<RefundSplitEntry>? splits = null)
     {
         RequireRefundRole(actor);
+        reason ??= string.Empty;
         if (items.Count == 0) throw new ArgumentException("Выберите хотя бы одну позицию для возврата.");
 
         using (var c = new SqliteConnection(Database.ConnectionString))
