@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -41,12 +42,20 @@ public partial class SettingsWindow : Window
         NotifyNewCheck.IsChecked=Get(d,"NotifyNewOrder","1")=="1";NotifyBeforeCheck.IsChecked=Get(d,"NotifyBeforeDue","1")=="1";NotifyDueCheck.IsChecked=Get(d,"NotifyDue","1")=="1";
         NotifyBeforeMinutesBox.Text=Get(d,"NotifyBeforeMinutes","10");NotifyRepeatMinutesBox.Text=Get(d,"NotifyRepeatMinutes","5");
         AutoBackupCheck.IsChecked=Get(d,"AutoBackupEnabled","1")=="1";
+        AtolHostBox.Text=Get(d,"AtolHost","127.0.0.1"); AtolPortBox.Text=Get(d,"AtolPort","16732"); AtolDeviceIdBox.Text=Get(d,"AtolDeviceId","");
+        SelectTag(AtolModelBox,Get(d,"AtolModel","ATOL_77F")); SelectTag(AtolConnectionBox,Get(d,"AtolConnection","WebRequests"));
+        AtolConnectionStatusText.Text=string.IsNullOrWhiteSpace(AtolDeviceIdBox.Text)?"Укажите Device ID из настроек WebRequests.":"Сохранённая конфигурация загружена; проверка подключения не выполнялась.";
     }
     private static string Get(Dictionary<string,string>d,string k,string fallback)=>d.TryGetValue(k,out var v)?v:fallback;
     private static void SelectTag(ComboBox c,string tag){foreach(ComboBoxItem i in c.Items)if((string?)i.Tag==tag){c.SelectedItem=i;return;}c.SelectedIndex=0;}
     private static void SelectText(ComboBox c,string value){foreach(ComboBoxItem i in c.Items)if((string?)i.Content==value){c.SelectedItem=i;return;}c.SelectedIndex=0;}
     private void Save_Click(object sender,RoutedEventArgs e)
     {
+        if (_currentSubsection == "Fiscal")
+        {
+            SaveAtolSettings();
+            return;
+        }
         if (_currentSubsection == "Loyalty")
         {
             LoyaltySettings.TrySave();
@@ -86,6 +95,64 @@ public partial class SettingsWindow : Window
             return false;
         }
          }
+
+    private void SaveAtolSettings()
+    {
+        try
+        {
+            RoleAccess.Require(_user, "Administrator");
+            var host = AtolHostBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(host) || host.Contains('/') || host.Contains('\\'))
+                throw new InvalidOperationException("Укажите имя компьютера или IP-адрес службы WebRequests.");
+            if (!int.TryParse(AtolPortBox.Text.Trim(), out var port) || port is < 1 or > 65535)
+                throw new InvalidOperationException("Порт должен быть числом от 1 до 65535.");
+            var deviceId = AtolDeviceIdBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(deviceId))
+                throw new InvalidOperationException("Укажите Device ID кассы из настроек АТОЛ WebRequests.");
+            SettingsRepository.Save(new Dictionary<string, string>
+            {
+                ["AtolModel"] = (AtolModelBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ATOL_77F",
+                ["AtolConnection"] = (AtolConnectionBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "WebRequests",
+                ["AtolHost"] = host,
+                ["AtolPort"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["AtolDeviceId"] = deviceId
+            });
+            AtolConnectionStatusText.Text = "Настройки кассы сохранены. Реальный фискальный адаптер ещё не подключён.";
+            StatusText.Text = "Параметры АТОЛ сохранены";
+        }
+        catch (Exception ex)
+        {
+            AtolConnectionStatusText.Text = "Не удалось сохранить: " + ex.Message;
+            StatusText.Text = "Ошибка настроек АТОЛ";
+        }
+    }
+
+    private async void AtolTestConnection_Click(object sender, RoutedEventArgs e)
+    {
+        var host = AtolHostBox.Text.Trim();
+        if (!int.TryParse(AtolPortBox.Text.Trim(), out var port) || port is < 1 or > 65535)
+        {
+            AtolConnectionStatusText.Text = "Укажите корректный порт от 1 до 65535.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            AtolConnectionStatusText.Text = "Укажите адрес компьютера, на котором запущен WebRequests.";
+            return;
+        }
+        AtolConnectionStatusText.Text = "Проверка доступности службы…";
+        try
+        {
+            using var client = new TcpClient();
+            await client.ConnectAsync(host, port).WaitAsync(TimeSpan.FromSeconds(4));
+            AtolConnectionStatusText.Text = $"Служба отвечает по адресу {host}:{port}. Это ещё не подтверждает доступность ККТ или готовность фискализации.";
+        }
+        catch (Exception ex)
+        {
+            AtolConnectionStatusText.Text = $"Нет соединения с {host}:{port}. Проверьте WebRequests, адрес, порт и сетевой доступ. Подробности: {ex.Message}";
+        }
+    }
+
     private void BrowseLogo_Click(object s,RoutedEventArgs e)=>LogoPathBox.Text=PickImage();
     private void BrowseBackground_Click(object s,RoutedEventArgs e)=>BackgroundPathBox.Text=PickImage();
     private static string PickImage(){var d=new OpenFileDialog{Filter="Изображения|*.png;*.jpg;*.jpeg;*.bmp"};return d.ShowDialog()==true?d.FileName:"";}
