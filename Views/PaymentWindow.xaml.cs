@@ -128,14 +128,16 @@ public partial class PaymentWindow : Window
         }
 
         var current = target.Text ?? "0";
-        if (key == "⌫")
-            target.Text = current.Length <= 1 ? "0" : current[..^1];
-        else if (key == ",")
+        if (key == "ВСЯ СУММА")
         {
-            var separator = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
-            if (!current.Contains(separator, StringComparison.Ordinal))
-                target.Text = current + separator;
+            var otherAmount = ReferenceEquals(target, CashAmount)
+                ? (CardCheck.IsChecked == true && TryMoney(CardAmount, out var cardValue) ? cardValue : 0m)
+                : (CashCheck.IsChecked == true && TryMoney(CashAmount, out var cashValue) ? cashValue : 0m);
+            var amountToFill = Math.Max(0m, (_order?.Remaining ?? 0m) - otherAmount);
+            target.Text = amountToFill.ToString("0.00", CultureInfo.CurrentCulture);
         }
+        else if (key == "⌫")
+            target.Text = current.Length <= 1 ? "0" : current[..^1];
         else
             target.Text = current == "0" ? key : current + key;
 
