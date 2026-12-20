@@ -325,6 +325,9 @@ if (row.Action == MenuImportAction.Update && row.ExistingValues is null)
                     ?? throw new InvalidOperationException($"Строка {row.RowNumber}: отсутствуют исходные значения для поиска существующего блюда.");
                 var existing = FindUniqueDish(state, source, row.RowNumber);
                 EnsureMatchesPreview(existing, row, row.RowNumber);
+                if (state.DishesByKey.TryGetValue(BuildKey(values.Category, values.Dish), out var targetMatches) &&
+                    targetMatches.Any(x => x.Id != existing.Id))
+                    throw new InvalidOperationException($"Строка {row.RowNumber}: в целевой категории уже есть другое блюдо с таким названием.");
                 plan.Add(new ImportPlanItem(row, existing, category));
                 continue;
             }
