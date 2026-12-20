@@ -4,12 +4,14 @@ using FeniksBagan.Data;
 
 namespace FeniksBagan.Views;
 
-public partial class PrinterSettingsWindow : Window
+public partial class PrinterSettingsControl : UserControl
 {
-    private readonly AppUser _user;
-    public PrinterSettingsWindow(AppUser user)
+    private AppUser? _user;
+    public PrinterSettingsControl() => InitializeComponent();
+
+    public void InitializeForUser(AppUser user)
     {
-        InitializeComponent(); _user = user;
+        _user = user ?? throw new ArgumentNullException(nameof(user));
         RoleAccess.Require(user, "Administrator");
         RefreshPrinters(); LoadSettings();
     }
@@ -35,7 +37,7 @@ public partial class PrinterSettingsWindow : Window
         {
             foreach (var s in ReceiptPrintingRepository.GetSettings())
             {
-                if (s.ReceiptType == "Kitchen") Set(KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo, s);
+                if (s.ReceiptType == "Kitchen") Set(KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo, s with { PaperWidthMm = 80, FontSize = s.FontSize >= 15 ? 16 : s.FontSize >= 13 ? 14 : 12, TextAlignment = "Left", LogoPath = null });
                 else Set(ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo, s);
             }
         }
@@ -64,8 +66,9 @@ public partial class PrinterSettingsWindow : Window
     {
         try
         {
-            ReceiptPrintingRepository.SaveSettings(_user, Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo));
-            ReceiptPrintingRepository.SaveSettings(_user, Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo));
+            var user = _user ?? throw new InvalidOperationException("Пользователь не инициализирован.");
+            ReceiptPrintingRepository.SaveSettings(user, Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo));
+            ReceiptPrintingRepository.SaveSettings(user, Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo));
             StatusText.Text = "Настройки сохранены.";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Настройки печати", MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -82,8 +85,7 @@ public partial class PrinterSettingsWindow : Window
     private void ClientTest_Click(object sender, RoutedEventArgs e) => ShowTest("Client");
     private void ShowTest(string type)
     {
-        try { var result = ReceiptPrintingRepository.PrintTest(_user, type); StatusText.Text = result.Message; MessageBox.Show(result.Message, "Тестовая печать", MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning); }
+        try { var result = ReceiptPrintingRepository.PrintTest(_user ?? throw new InvalidOperationException("Пользователь не инициализирован."), type); StatusText.Text = result.Message; MessageBox.Show(result.Message, "Тестовая печать", MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning); }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Тестовая печать", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
-    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }

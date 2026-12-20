@@ -229,9 +229,7 @@ public static class MenuImportService
             {
                 if (row.SourceValues is null || row.NewValues is null)
                     errors.Add($"Строка {row.RowNumber}: отсутствуют значения для применения.");
-                else if (row.SourceValues != row.NewValues)
-                    errors.Add($"Строка {row.RowNumber}: исходные и новые значения preview не совпадают.");
-                if (row.Action == MenuImportAction.Update && row.ExistingValues is null)
+if (row.Action == MenuImportAction.Update && row.ExistingValues is null)
                     errors.Add($"Строка {row.RowNumber}: отсутствуют исходные значения для проверки конфликта.");
             }
         }
@@ -323,8 +321,15 @@ public static class MenuImportService
             }
             else
             {
-                var existing = FindUniqueDish(state, values, row.RowNumber);
+                var source = row.SourceValues
+                    ?? throw new InvalidOperationException($"Строка {row.RowNumber}: отсутствуют исходные значения для поиска существующего блюда.");
+                var existing = FindUniqueDish(state, source, row.RowNumber);
                 EnsureMatchesPreview(existing, row, row.RowNumber);
+                if (category is not null && !category.IsActive)
+                    throw new InvalidOperationException($"Строка {row.RowNumber}: целевая категория «{values.Category}» неактивна.");
+                if (state.DishesByKey.TryGetValue(BuildKey(values.Category, values.Dish), out var targetMatches) &&
+                    targetMatches.Any(x => x.Id != existing.Id))
+                    throw new InvalidOperationException($"Строка {row.RowNumber}: в целевой категории уже есть другое блюдо с таким названием.");
                 plan.Add(new ImportPlanItem(row, existing, category));
                 continue;
             }
@@ -343,7 +348,7 @@ public static class MenuImportService
                 ? x.Value[0]
                 : throw new InvalidOperationException($"Категория «{x.Key}» неоднозначна."),
             StringComparer.Ordinal);
-        foreach (var item in plan.Where(x => x.Action == MenuImportAction.Create && x.Category is null))
+        foreach (var item in plan.Where(x => (x.Action is MenuImportAction.Create or MenuImportAction.Update) && x.Category is null))
         {
             var values = item.Row.NewValues!;
             if (categories.ContainsKey(NormalizeValue(values.Category)))
@@ -378,7 +383,9 @@ public static class MenuImportService
             {
                 using var dishUpdate = connection.CreateCommand();
                 dishUpdate.Transaction = transaction;
-                dishUpdate.CommandText = "UPDATE MenuDishes SET Price=$price,Weight=$weight WHERE Id=$id";
+                dishUpdate.CommandText = "UPDATE MenuDishes SET CategoryId=$category,Name=$name,Price=$price,Weight=$weight WHERE Id=$id";
+                dishUpdate.Parameters.AddWithValue("$category", category.Id);
+                dishUpdate.Parameters.AddWithValue("$name", values.Dish.Trim());
                 dishUpdate.Parameters.AddWithValue("$price", values.Price.ToString(CultureInfo.InvariantCulture));
                 dishUpdate.Parameters.AddWithValue("$weight", values.Weight.Trim());
                 dishUpdate.Parameters.AddWithValue("$id", item.Dish!.Id);

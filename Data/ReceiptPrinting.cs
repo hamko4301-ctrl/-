@@ -95,7 +95,7 @@ Copies=excluded.Copies,IsEnabled=excluded.IsEnabled,FontSize=excluded.FontSize,T
         if (receiptType is not ("Kitchen" or "Client")) throw new ArgumentException("Неизвестный тип чека.");
         try
         {
-            var order = OrderManagementRepository.Get(actor, orderId) ?? throw new InvalidOperationException("Заказ не найден.");
+            var order = OrderManagementRepository.Get(actor, orderId, includeGuestPhone: receiptType == "Kitchen") ?? throw new InvalidOperationException("Заказ не найден.");
             return PrintCore(order, receiptType, null);
         }
         catch (Exception ex) { return new(false, "Не удалось подготовить чек. Заказ не изменён.\n" + ex.Message); }
@@ -168,6 +168,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         try
         {
             var setting = GetSettings().First(s => s.ReceiptType == receiptType);
+            if (receiptType == "Kitchen") setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
             var printers = SelectedPrinters(setting);
             if (!setting.IsEnabled || printers.Length == 0) return new(false, "Принтер не настроен или отключён.");
             var errors = new List<string>();
@@ -188,6 +189,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     {
         var settingType = type == "Kitchen" ? "Kitchen" : "Client";
         var setting = GetSettings().First(s => s.ReceiptType == settingType);
+        if (type == "Kitchen") setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
         var printers = SelectedPrinters(setting);
         if (!setting.IsEnabled || printers.Length == 0)
         {
@@ -216,6 +218,22 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     private static FlowDocument BuildTestDocument(ReceiptPrinterSetting setting)
     {
         var doc = NewDocument(setting);
+        if (setting.ReceiptType == "Kitchen")
+        {
+            AddLine(doc, "ФЕНИКС-БАГАН · КУХНЯ", true, setting, 13);
+            AddLine(doc, "ЗАКАЗ № ТЕСТ-001", true, setting, 19);
+            AddLine(doc, "САМОВЫВОЗ", true, setting, 14);
+            AddLine(doc, "ВЫДАЧА: 20.12.2026 · 20:45", true, setting, 17);
+            AddLine(doc, "Создан: 20.12.2026 20:10", false, setting);
+            AddLine(doc, "Гость: Тестовый гость", true, setting, 13);
+            AddLine(doc, "Телефон: +7 900 000-00-00", true, setting, 12);
+            AddKitchenItemCard(doc, "ТЕСТОВОЕ БЛЮДО", 2, "без лука", setting);
+            AddLine(doc, "--------------------------------", false, setting, 9);
+            AddLine(doc, "Комментарий:", true, setting);
+            AddLine(doc, "Соус отдельно", false, setting);
+            AddLine(doc, "КОНЕЦ ЗАКАЗА", true, setting, 12);
+            return doc;
+        }
         AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
         AddLine(doc, "ТЕСТ ПРИНТЕРА", true, setting);
         AddLine(doc, DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss"), false, setting);
@@ -226,8 +244,10 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
 
     private static FlowDocument BuildOrderDocument(OrderDetails o, ReceiptPrinterSetting setting, string type, PaymentEntry? payment)
     {
+        var isKitchen = type == "Kitchen";
+        if (isKitchen) setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
         var doc = NewDocument(setting);
-        if (!string.IsNullOrWhiteSpace(setting.LogoPath) && System.IO.File.Exists(setting.LogoPath))
+        if (!isKitchen && !string.IsNullOrWhiteSpace(setting.LogoPath) && System.IO.File.Exists(setting.LogoPath))
         {
             try
             {
@@ -238,24 +258,48 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             }
             catch { /* Ошибка логотипа не должна блокировать печать текста. */ }
         }
-        AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
-        AddLine(doc, type switch { "Kitchen" => "КУХОННЫЙ ЧЕК", "Payment" => "ЧЕК ОПЛАТЫ", _ => "КЛИЕНТСКИЙ ЧЕК" }, true, setting);
-        AddLine(doc, $"Заказ № {o.Number}", true, setting);
-        AddLine(doc, $"Создан: {o.CreatedAt}", false, setting);
-        AddLine(doc, $"Выдача: {o.PickupDate} · {o.PickupTime}", false, setting);
-        AddLine(doc, o.PickupDisplay, false, setting);
-        if (!string.IsNullOrWhiteSpace(o.DeliveryAddress)) AddLine(doc, "Адрес: " + o.DeliveryAddress, false, setting);
-        AddLine(doc, "Гость: " + o.Guest, false, setting);
-        if (type != "Kitchen") AddLine(doc, "Телефон: " + o.Phone, false, setting);
-        AddLine(doc, "--------------------------------", false, setting);
+        if (isKitchen)
+        {
+            AddLine(doc, "ФЕНИКС-БАГАН · КУХНЯ", true, setting, 13);
+            AddLine(doc, $"ЗАКАЗ № {o.Number}", true, setting, 19);
+            AddLine(doc, o.PickupDisplay.ToUpperInvariant(), true, setting, 14);
+            AddLine(doc, $"ВЫДАЧА: {FormatPickupDate(o.PickupDate)} · {o.PickupTime}", true, setting, 17);
+            AddLine(doc, $"Создан: {FormatReceiptDate(o.CreatedAt)}", false, setting);
+            AddLine(doc, $"Гость: {o.Guest}", true, setting, 13);
+            if (!string.IsNullOrWhiteSpace(o.Phone)) AddLine(doc, $"Телефон: {o.Phone}", true, setting, 12);
+            if (!string.IsNullOrWhiteSpace(o.DeliveryAddress)) AddLine(doc, "Адрес: " + o.DeliveryAddress, true, setting);
+            AddLine(doc, "--------------------------------", false, setting, 9);
+        }
+        else
+        {
+            AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
+            AddLine(doc, type switch { "Payment" => "ЧЕК ОПЛАТЫ", _ => "КЛИЕНТСКИЙ ЧЕК" }, true, setting);
+            AddLine(doc, $"Заказ № {o.Number}", true, setting);
+            AddLine(doc, $"Создан: {o.CreatedAt}", false, setting);
+            AddLine(doc, $"Выдача: {o.PickupDate} · {o.PickupTime}", false, setting);
+            AddLine(doc, o.PickupDisplay, false, setting);
+            if (!string.IsNullOrWhiteSpace(o.DeliveryAddress)) AddLine(doc, "Адрес: " + o.DeliveryAddress, false, setting);
+            AddLine(doc, "Гость: " + o.Guest, false, setting);
+            AddLine(doc, "Телефон: " + o.Phone, false, setting);
+            AddLine(doc, "--------------------------------", false, setting);
+        }
+        if (!isKitchen) AddLine(doc, "--------------------------------", false, setting);
         foreach (var item in o.Items)
         {
-            AddLine(doc, $"{item.Name}  x{item.Quantity}", true, setting);
-            if (!string.IsNullOrWhiteSpace(item.Weight)) AddLine(doc, item.Weight, false, setting);
-            if (!string.IsNullOrWhiteSpace(item.ModifierText)) AddLine(doc, "+ " + item.ModifierText, false, setting);
-            if (type != "Kitchen") AddLine(doc, $"{item.LineTotal:0.00} ₽", false, setting);
+            if (isKitchen)
+            {
+                var details = string.Join(" · ", new[] { item.Weight, item.ModifierText }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                AddKitchenItemCard(doc, item.Name, item.Quantity, details, setting);
+            }
+            else
+            {
+                AddLine(doc, $"{item.Name}  x{item.Quantity}", true, setting);
+                if (!string.IsNullOrWhiteSpace(item.Weight)) AddLine(doc, item.Weight, false, setting);
+                if (!string.IsNullOrWhiteSpace(item.ModifierText)) AddLine(doc, "+ " + item.ModifierText, false, setting);
+                AddLine(doc, $"{item.LineTotal:0.00} ₽", false, setting);
+            }
         }
-        AddLine(doc, "--------------------------------", false, setting);
+        if (!isKitchen) AddLine(doc, "--------------------------------", false, setting);
         if (type != "Kitchen")
         {
             AddLine(doc, $"Блюда: {o.Subtotal:0.00} ₽", false, setting);
@@ -270,8 +314,61 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             }
         }
         if (!string.IsNullOrWhiteSpace(o.Comment)) { AddLine(doc, "Комментарий:", true, setting); AddLine(doc, o.Comment, false, setting); }
-        AddLine(doc, "Спасибо за заказ!", true, setting);
+        if (isKitchen) AddLine(doc, "КОНЕЦ ЗАКАЗА", true, setting, 12);
+        else AddLine(doc, "Спасибо за заказ!", true, setting);
         return doc;
+    }
+
+    private static void AddKitchenItemCard(FlowDocument document, string name, int quantity, string details, ReceiptPrinterSetting setting)
+    {
+        var titleSize = Math.Max(17, setting.FontSize + 5);
+        var quantitySize = Math.Max(22, setting.FontSize + 10);
+        var detailSize = Math.Max(9, setting.FontSize - 3);
+        var table = new Table
+        {
+            CellSpacing = 0,
+            BorderBrush = Brushes.Black,
+            BorderThickness = new Thickness(1.8),
+            TextAlignment = TextAlignment.Left
+        };
+        table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+        table.Columns.Add(new TableColumn { Width = GridLength.Auto });
+        var group = new TableRowGroup();
+        var row = new TableRow();
+        var content = new TableCell { BorderThickness = new Thickness(0), Padding = new Thickness(2, 1, 4, 1) };
+        content.Blocks.Add(new Paragraph(new Run(name))
+        {
+            FontSize = titleSize, FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 0, 0, 1), KeepTogether = true
+        });
+        if (!string.IsNullOrWhiteSpace(details))
+            content.Blocks.Add(new Paragraph(new Run(details))
+            {
+                FontSize = detailSize, Margin = new Thickness(0), KeepTogether = true
+            });
+        var count = new TableCell(new Paragraph(new Run("× " + quantity.ToString(CultureInfo.InvariantCulture)))
+        {
+            FontSize = quantitySize, FontWeight = FontWeights.Bold,
+            TextAlignment = TextAlignment.Right, Margin = new Thickness(0), KeepTogether = true
+        }) { BorderThickness = new Thickness(0), Padding = new Thickness(2), TextAlignment = TextAlignment.Right };
+        row.Cells.Add(content);
+        row.Cells.Add(count);
+        group.Rows.Add(row);
+        table.RowGroups.Add(group);
+        document.Blocks.Add(table);
+        document.Blocks.Add(new Paragraph { Margin = new Thickness(0, 0, 0, 5) });
+    }
+
+    private static string FormatReceiptDate(string value)
+    {
+        return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var parsed)
+            ? parsed.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : value;
+    }
+
+    private static string FormatPickupDate(string value)
+    {
+        return DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            ? parsed.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : value;
     }
 
     private static FlowDocument NewDocument(ReceiptPrinterSetting s)
@@ -281,9 +378,9 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             PagePadding = new Thickness(7), FontFamily = new FontFamily("Consolas"), FontSize = s.FontSize,
             Foreground = Brushes.Black };
     }
-    private static void AddLine(FlowDocument d, string text, bool bold, ReceiptPrinterSetting s)
+    private static void AddLine(FlowDocument d, string text, bool bold, ReceiptPrinterSetting s, double? fontSize = null)
     {
-        d.Blocks.Add(new Paragraph(new Run(text)) { FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+        d.Blocks.Add(new Paragraph(new Run(text)) { FontSize = fontSize ?? d.FontSize, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
             Margin = new Thickness(0, 1, 0, 2), TextAlignment = Align(s.TextAlignment), KeepTogether = true });
     }
     private static TextAlignment Align(string a) => a switch { "Center" => TextAlignment.Center, "Right" => TextAlignment.Right, _ => TextAlignment.Left };
@@ -318,12 +415,3 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         q.CommandText = @"INSERT INTO ReceiptPrintJobs(OrderId,PaymentId,ReceiptType,Status,PrinterName,ErrorMessage,CreatedAt,PrintedAt)
 VALUES($order,$payment,$type,$status,$printer,$error,$created,$printed)";
         q.Parameters.AddWithValue("$order", (object?)orderId ?? DBNull.Value); q.Parameters.AddWithValue("$payment", (object?)paymentId ?? DBNull.Value);
-        q.Parameters.AddWithValue("$type", type); q.Parameters.AddWithValue("$status", status); q.Parameters.AddWithValue("$printer", printer);
-        q.Parameters.AddWithValue("$error", (object?)error ?? DBNull.Value); q.Parameters.AddWithValue("$created", DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture));
-        q.Parameters.AddWithValue("$printed", status == "Printed" ? DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture) : DBNull.Value);
-        q.ExecuteNonQuery();
-    }
-
-    private static void RequireAdmin(AppUser actor) => RoleAccess.Require(actor, "Administrator");
-    private static void RequireCashier(AppUser actor) => RoleAccess.Require(actor, "Administrator", "Cashier");
-}
