@@ -119,6 +119,19 @@ AND ($active=1 OR NOT EXISTS(SELECT 1 FROM ShiftCookAssignments a JOIN Shifts s 
         var value = q.ExecuteScalar(); return value is null || value is DBNull ? null : Convert.ToInt64(value);
     }
 
+    public static (bool IsOpen, bool IsExpired, DateTimeOffset? ExpiresAt) GetDashboardShiftStatus()
+    {
+        using var c = new SqliteConnection(Database.ConnectionString);
+        c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = "SELECT ExpiresAt,OpenedAt FROM Shifts WHERE Status='Open' ORDER BY Id DESC LIMIT 1";
+        using var r = q.ExecuteReader();
+        if (!r.Read()) return (false, false, null);
+        var opened = DateTimeOffset.Parse(r.GetString(1), CultureInfo.InvariantCulture);
+        var expires = r.IsDBNull(0) ? opened.AddHours(20) : DateTimeOffset.Parse(r.GetString(0), CultureInfo.InvariantCulture);
+        return (true, DateTimeOffset.Now >= expires, expires);
+    }
+
     public static void OpenShift(AppUser actor, long primaryCookId, decimal openingCash, bool zeroCashConfirmed)
     {
         RequireAdmin(actor);
