@@ -194,51 +194,120 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
         }
     }
 
-    public void EnsureShiftOpen(long internalShiftId)
+    public AtolShiftStatus GetShiftStatus()
     {
         lock (_shiftSync)
         {
-            var deviceJson = ExecuteAuxiliaryTask("getDeviceStatus", internalShiftId);
-            EnsureDeviceReady(deviceJson);
-            var stateJson = ExecuteAuxiliaryTask("getShiftStatus", internalShiftId);
-            var state = ReadShiftState(stateJson);
-            if (state == "opened") return;
-            if (state == "expired")
+            try
             {
-                var closed = ExecuteAuxiliaryTask("closeShift", internalShiftId);
-                EnsureShiftFiscalDocument(closed, "закрытие просроченной смены");
-                SystemDiagnosticsRepository.WriteEvent("WARN", "ATOLShift",
-                    "Просроченная смена АТОЛ закрыта перед открытием новой.");
+                var deviceJson = ExecuteAuxiliaryTask("getDeviceStatus", "atol-device-status:" + Guid.NewGuid().ToString("N"));
+                var deviceError = GetDeviceReadinessError(deviceJson);
+                var shiftJson = ExecuteAuxiliaryTask("getShiftStatus", "atol-shift-status:" + Guid.NewGuid().ToString("N"));
+                var state = ReadShiftState(shiftJson);
+                var shiftNumber = ReadShiftNumber(shiftJson);
+                bool? isOpen = state switch
+                {
+                    "opened" or "expired" => true,
+                    "closed" => false,
+                    _ => null
+                };
+                var error = state == "expired" ? "expired" : deviceError;
+                return new AtolShiftStatus(true, isOpen, ProviderName, _deviceId,
+                    shiftNumber, Error: error);
             }
-            else if (state != "closed")
-                throw new InvalidOperationException("Не удалось достоверно определить состояние фискальной смены АТОЛ: " + state);
-
-            var opened = ExecuteAuxiliaryTask("openShift", internalShiftId);
-            EnsureShiftFiscalDocument(opened, "открытие смены");
-            SystemDiagnosticsRepository.WriteEvent("INFO", "ATOLShift",
-                "Фискальная смена АТОЛ открыта для внутренней смены №" + internalShiftId.ToString(CultureInfo.InvariantCulture));
+            catch (Exception ex)
+            {
+                return new AtolShiftStatus(false, null, ProviderName, _deviceId, Error: ex.Message);
+            }
         }
     }
 
-    public void CloseShift(long internalShiftId)
+    public FiscalShiftCommandResult OpenShift()
     {
         lock (_shiftSync)
         {
-            var deviceJson = ExecuteAuxiliaryTask("getDeviceStatus", internalShiftId);
-            EnsureDeviceReady(deviceJson);
-            var stateJson = ExecuteAuxiliaryTask("getShiftStatus", internalShiftId);
-            var state = ReadShiftState(stateJson);
-            if (state == "closed") return;
-            if (state is not ("opened" or "expired"))
-                throw new InvalidOperationException("Нельзя закрыть внутреннюю смену: состояние смены АТОЛ неизвестно (" + state + ").");
-            var closed = ExecuteAuxiliaryTask("closeShift", internalShiftId);
-            EnsureShiftFiscalDocument(closed, "закрытие смены");
-            SystemDiagnosticsRepository.WriteEvent("INFO", "ATOLShift",
-                "Фискальная смена АТОЛ закрыта для внутренней смены №" + internalShiftId.ToString(CultureInfo.InvariantCulture));
+            var status = GetShiftStatus();
+            if (!status.IsAvailable || status.IsOpen is null)
+                return new FiscalShiftCommandResult(false, status, Error: status.Error ?? "Состояние смены неизвестно.");
+            if (status.IsOpen == true && status.Error != "expired")
+                return new FiscalShiftCommandResult(true, status);
+            if (status.IsOpen == true && status.Error == "expired")
+            {
+                var expiredClose = CloseShift();
+                if (!expiredClose.Confirmed)
+                    return new FiscalShiftCommandResult(false, expiredClose.Status,
+                        Error: expiredClose.Error ?? "Не удалось закрыть просроченную смену.");
+                status = expiredClose.Status;
+            }
+
+            try
+            {
+                var deviceJson = ExecuteAuxiliaryTask("getDeviceStatus", "atol-device-preopen:" + Guid.NewGuid().ToString("N"));
+                var deviceError = GetDeviceReadinessError(deviceJson);
+                if (deviceError is not null)
+                    return new FiscalShiftCommandResult(false, status, Error: deviceError);
+
+                var nextNumber = 1;
+                if (int.TryParse(status.ShiftNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out var previousNumber))
+                    nextNumber = previousNumber + 1;
+                var openedJson = ExecuteAuxiliaryTask("openShift",
+                    "atol-shift-open:" + _deviceId + ":" + nextNumber.ToString(CultureInfo.InvariantCulture));
+                var (documentNumber, fiscalSign) = ReadShiftFiscalDocument(openedJson, "открытие смены");
+                var after = GetShiftStatus();
+                var confirmed = after.IsAvailable && after.IsOpen == true && after.Error is null;
+                if (confirmed)
+                    SystemDiagnosticsRepository.WriteEvent("INFO", "ATOLShift",
+                        "Фискальная смена АТОЛ открыта. № смены " + (after.ShiftNumber ?? "не определён") +
+                        ", ФД " + documentNumber + ".");
+                return new FiscalShiftCommandResult(confirmed, after, documentNumber, fiscalSign,
+                    confirmed ? null : "АТОЛ не подтвердил открытое состояние смены после команды.");
+            }
+            catch (Exception ex)
+            {
+                return new FiscalShiftCommandResult(false, GetShiftStatus(), Error: ex.Message);
+            }
         }
     }
 
-    private string ExecuteAuxiliaryTask(string taskType, long internalShiftId)
+    public FiscalShiftCommandResult CloseShift()
+    {
+        lock (_shiftSync)
+        {
+            var status = GetShiftStatus();
+            if (!status.IsAvailable || status.IsOpen is null)
+                return new FiscalShiftCommandResult(false, status, Error: status.Error ?? "Состояние смены неизвестно.");
+            if (status.IsOpen == false)
+                return new FiscalShiftCommandResult(true, status);
+            if (status.Error is not null && status.Error != "expired")
+                return new FiscalShiftCommandResult(false, status, Error: status.Error);
+
+            try
+            {
+                var deviceJson = ExecuteAuxiliaryTask("getDeviceStatus", "atol-device-preclose:" + Guid.NewGuid().ToString("N"));
+                var deviceError = GetDeviceReadinessError(deviceJson);
+                if (deviceError is not null)
+                    return new FiscalShiftCommandResult(false, status, Error: deviceError);
+
+                var shiftNumber = status.ShiftNumber ?? "unknown";
+                var closedJson = ExecuteAuxiliaryTask("closeShift",
+                    "atol-shift-close:" + _deviceId + ":" + shiftNumber);
+                var (documentNumber, fiscalSign) = ReadShiftFiscalDocument(closedJson, "закрытие смены");
+                var after = GetShiftStatus();
+                var confirmed = after.IsAvailable && after.IsOpen == false;
+                if (confirmed)
+                    SystemDiagnosticsRepository.WriteEvent("INFO", "ATOLShift",
+                        "Фискальная смена АТОЛ закрыта. № смены " + shiftNumber + ", ФД " + documentNumber + ".");
+                return new FiscalShiftCommandResult(confirmed, after, documentNumber, fiscalSign,
+                    confirmed ? null : "АТОЛ не подтвердил закрытое состояние смены после команды.");
+            }
+            catch (Exception ex)
+            {
+                return new FiscalShiftCommandResult(false, GetShiftStatus(), Error: ex.Message);
+            }
+        }
+    }
+
+    private string ExecuteAuxiliaryTask(string taskType, string operationKey)
     {
         var task = new Dictionary<string, object?>
         {
@@ -246,10 +315,7 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
             ["operator"] = new { name = _operatorName, vatin = _operatorInn }
         };
         var taskJson = JsonSerializer.Serialize(task);
-        var key = taskType == "getShiftStatus"
-            ? "atol-shift-status:" + internalShiftId.ToString(CultureInfo.InvariantCulture) + ":" + Guid.NewGuid().ToString("N")
-            : "atol-shift:" + internalShiftId.ToString(CultureInfo.InvariantCulture) + ":" + taskType;
-        var uuid = CreateStableUuid(key, FiscalRepository.ComputeSnapshotHash(taskJson));
+        var uuid = CreateStableUuid(operationKey, FiscalRepository.ComputeSnapshotHash(taskJson));
         var envelope = JsonSerializer.Serialize(new
         {
             deviceID = _deviceId,
@@ -308,18 +374,19 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
         throw new InvalidOperationException("АТОЛ вернул пустой результат задания.");
     }
 
-    private static void EnsureDeviceReady(string resultJson)
+    private static string? GetDeviceReadinessError(string resultJson)
     {
         using var json = JsonDocument.Parse(resultJson);
         if (!json.RootElement.TryGetProperty("deviceStatus", out var status))
-            throw new InvalidOperationException("АТОЛ не вернул состояние устройства ККТ.");
+            return "АТОЛ не вернул состояние устройства ККТ.";
         if (GetBoolean(status, "blocked") != false)
-            throw new InvalidOperationException("ККТ заблокирована либо не удалось проверить признак блокировки.");
+            return "ККТ заблокирована либо не удалось проверить признак блокировки.";
         if (GetBoolean(status, "fiscal") != true || GetBoolean(status, "fnFiscal") != true ||
             GetBoolean(status, "fnPresent") != true)
-            throw new InvalidOperationException("ККТ или фискальный накопитель не находятся в рабочем фискальном режиме.");
+            return "ККТ или фискальный накопитель не находятся в рабочем фискальном режиме.";
         if (GetBoolean(status, "paperPresent") != true)
-            throw new InvalidOperationException("В ККТ отсутствует чековая лента. Фискальные операции заблокированы.");
+            return "В ККТ отсутствует чековая лента. Фискальные операции заблокированы.";
+        return null;
     }
 
     private static bool? GetBoolean(JsonElement element, string property)
@@ -337,7 +404,14 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
         return GetString(shiftStatus, "state") ?? GetString(shiftStatus, "status") ?? "unknown";
     }
 
-    private static void EnsureShiftFiscalDocument(string resultJson, string action)
+    private static string? ReadShiftNumber(string resultJson)
+    {
+        using var json = JsonDocument.Parse(resultJson);
+        return json.RootElement.TryGetProperty("shiftStatus", out var shiftStatus)
+            ? GetString(shiftStatus, "number") : null;
+    }
+
+    private static (string DocumentNumber, string FiscalSign) ReadShiftFiscalDocument(string resultJson, string action)
     {
         using var json = JsonDocument.Parse(resultJson);
         var root = json.RootElement;
@@ -347,6 +421,7 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
         if (string.IsNullOrWhiteSpace(fd) || string.IsNullOrWhiteSpace(sign))
             throw new InvalidOperationException("АТОЛ не вернул фискальные реквизиты при операции: " + action +
                 ". Требуется сверка по журналу ККТ; дальнейшие финансовые операции будут заблокированы.");
+        return (fd, sign);
     }
 
     private readonly object _shiftSync = new();
