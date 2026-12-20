@@ -32,7 +32,6 @@ public partial class MainWindow : Window
         UserText.Text = user.IsTestMode
             ? $"ТЕСТОВЫЙ РЕЖИМ · {user.DisplayName} · {RoleName(user.Role)}"
             : $"Кассир: {user.DisplayName} · {RoleName(user.Role)}";
-        if (_user.Role == "Cook") NewOrderButton.Visibility = Visibility.Collapsed;
         _runtimeSettings = SettingsRepository.GetAll();
         RefreshScreen();
         _lastSeenOrderId = NotificationRepository.GetLatestOrderId();
@@ -186,29 +185,32 @@ public partial class MainWindow : Window
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
         var pressed = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (MatchesHotkey("HotkeyNewOrder", "F1", pressed)) { if (_user.Role is "Administrator" or "Cashier") NewOrder_Click(this, new RoutedEventArgs()); e.Handled = true; return; }
+        if (MatchesHotkey("HotkeyNewOrder", "F1", pressed)) { NewOrder_Click(this, new RoutedEventArgs()); e.Handled = true; return; }
         if (MatchesHotkey("HotkeyCalendar", "F2", pressed)) { DateCalendar.SelectedDate = _selectedDate; DatePopup.IsOpen = true; e.Handled = true; return; }
         if (MatchesHotkey("HotkeyOrders", "F3", pressed)) { OpenOrders("Заказы"); e.Handled = true; return; }
-        if (MatchesHotkey("HotkeyPayment", "F4", pressed)) { if (_user.Role is "Administrator" or "Cashier") OpenOrders("Оплата"); e.Handled = true; return; }
+        if (MatchesHotkey("HotkeyPayment", "F4", pressed)) { OpenOrders("Оплата"); e.Handled = true; return; }
     }
     private bool MatchesHotkey(string setting, string fallback, Key pressed) => Enum.TryParse<Key>(GetSetting(setting, fallback), true, out var key) && key == pressed;
     private void OpenOrders(string mode)
     {
         if (_user.Role is not ("Administrator" or "Cashier" or "Cook")) return;
-        new OrdersWindow(_user) { Owner = this, Title = mode + " — Феникс-Баган" }.ShowDialog();
+        var actor = mode == "Оплата" && _user.Role == "Cook" ? RequestAdministrator() : _user;
+        if (actor is null) return;
+        new OrdersWindow(actor) { Owner = this, Title = mode + " — Феникс-Баган" }.ShowDialog();
         BuildTimeTiles();
     }
     private static string RoleName(string role) => role switch { "Administrator" => "Администратор", "Cashier" => "Кассир", "Cook" => "Повар", _ => role };
 
     private void NewOrder_Click(object sender, RoutedEventArgs e)
     {
-        if (_user.Role is not ("Administrator" or "Cashier")) { MessageBox.Show("Создавать заказы может администратор или кассир.", "Доступ запрещён"); return; }
+        var actor = _user.Role is "Administrator" or "Cashier" ? _user : RequestAdministrator();
+        if (actor is null) return;
         if (_openingNewOrder) return;
 
         _openingNewOrder = true;
         try
         {
-            var existing = DraftRepository.GetActive(_user.Id);
+            var existing = DraftRepository.GetActive(actor.Id);
             long draftId;
 
             if (existing != null)
@@ -222,15 +224,15 @@ public partial class MainWindow : Window
                 }
                 else
                 {
-                    draftId = DraftRepository.ReplaceActive(_user.Id, existing.Id);
+                    draftId = DraftRepository.ReplaceActive(actor.Id, existing.Id);
                 }
             }
             else
             {
-                draftId = DraftRepository.CreateNew(_user.Id);
+                draftId = DraftRepository.CreateNew(actor.Id);
             }
 
-            new NewOrderWindow(_user, draftId) { Owner = this }.ShowDialog();
+            new NewOrderWindow(actor, draftId) { Owner = this }.ShowDialog();
             BuildTimeTiles();
         }
         catch (InvalidOperationException ex)
