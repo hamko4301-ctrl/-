@@ -196,8 +196,8 @@ public partial class PaymentWindow : Window
             var remaining = _order.Remaining;
             if (FullMode.IsChecked == true && entered < remaining)
                 throw new InvalidOperationException($"Для полной оплаты не хватает {(remaining - entered):0.00} ₽.");
-            if (_isFinalSettlement && entered != remaining)
-                throw new InvalidOperationException($"Для окончательного расчёта при выдаче необходимо внести ровно {remaining:0.00} ₽.");
+            if (_isFinalSettlement && entered < remaining)
+                throw new InvalidOperationException($"Для окончательного расчёта при выдаче необходимо внести не менее {remaining:0.00} ₽ с учётом сдачи.");
 
             var cashPart = selected.FirstOrDefault(item => item.Method == "Cash").Amount;
             var nonCashEntered = selected.Where(item => item.Method != "Cash").Sum(item => item.Amount);
