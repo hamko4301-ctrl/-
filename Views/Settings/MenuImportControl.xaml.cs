@@ -52,7 +52,9 @@ public partial class MenuImportControl : UserControl
             var preview = await Task.Run(() => MenuImportService.Analyze(filePath));
             if (!string.Equals(_selectedFilePath, filePath, StringComparison.Ordinal)) return;
             _preview = preview; RenderPreview(preview);
-            var status = preview.Summary.ErrorCount == 0 ? "Проверка завершена. Перед записью нажмите «ИМПОРТИРОВАТЬ» и подтвердите операцию." : "Проверка завершена с ошибками. Исправьте файл и выполните проверку повторно.";
+            var status = preview.Summary.ErrorCount == 0
+                ? "Проверка завершена. Корректные строки готовы к импорту."
+                : $"Проверка завершена: корректные строки готовы к импорту, ошибочные будут пропущены ({preview.Summary.ErrorCount}).";
             StatusText.Text = status; StatusChanged?.Invoke(this, new MenuImportStatusEventArgs(status, preview.Summary.ErrorCount == 0));
         }
         catch (Exception exception) { ResetPreview(); ShowError("Не удалось проверить Excel-файл", exception); StatusChanged?.Invoke(this, new MenuImportStatusEventArgs(exception.Message, false)); }
@@ -61,8 +63,8 @@ public partial class MenuImportControl : UserControl
 
     private async void Import_Click(object sender, RoutedEventArgs e)
     {
-        if (_operationInProgress) return; PreviewGrid.CommitEdit(DataGridEditingUnit.Cell, true); PreviewGrid.CommitEdit(DataGridEditingUnit.Row, true); RebuildEditedPreview(); if (_preview is not { CanImport: true } preview) { ShowInfo("Сначала выберите файл и выполните успешную проверку без ошибок."); return; }
-        var confirmation = MessageBox.Show($"Изменения будут записаны в меню.\n\nНовых категорий: {CountNewCategories(preview)}\nНовых блюд: {preview.Summary.CreateCount}\nОбновляемых блюд: {preview.Summary.UpdateCount}\nПропускаемых строк: {preview.Summary.SkipCount}\n\nПродолжить?", "Подтверждение импорта", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (_operationInProgress) return; PreviewGrid.CommitEdit(DataGridEditingUnit.Cell, true); PreviewGrid.CommitEdit(DataGridEditingUnit.Row, true); RebuildEditedPreview(); if (_preview is not { CanImport: true } preview) { ShowInfo("Сначала выберите файл и выполните проверку. Для импорта должна быть хотя бы одна корректная новая или изменённая позиция."); return; }
+        var confirmation = MessageBox.Show($"Изменения будут записаны в меню.\n\nНовых категорий: {CountNewCategories(preview)}\nНовых блюд: {preview.Summary.CreateCount}\nОбновляемых блюд: {preview.Summary.UpdateCount}\nПропускаемых строк без изменений: {preview.Summary.SkipCount}\nОшибочных строк (будут пропущены): {preview.Summary.ErrorCount}\n\nПродолжить импорт корректных строк?", "Подтверждение импорта", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirmation != MessageBoxResult.Yes) return;
         SetOperationState(true, "Импорт выполняется в транзакции…");
         try
@@ -75,7 +77,7 @@ public partial class MenuImportControl : UserControl
                 ShowError("Импорт отменён", result.Errors.Count == 0 ? new InvalidOperationException("Операция завершилась без сообщения об ошибке.") : new InvalidOperationException(string.Join(Environment.NewLine, result.Errors)));
                 StatusChanged?.Invoke(this, new MenuImportStatusEventArgs(StatusText.Text, false)); return;
             }
-            StatusText.Text = $"Импорт успешно завершён. Создано блюд: {result.CreatedCount}; обновлено блюд: {result.UpdatedCount}; пропущено строк: {result.SkippedCount}.";
+            StatusText.Text = $"Импорт завершён. Создано блюд: {result.CreatedCount}; обновлено блюд: {result.UpdatedCount}; пропущено строк (включая ошибки): {result.SkippedCount}.";
             StatusChanged?.Invoke(this, new MenuImportStatusEventArgs(StatusText.Text, true));
         }
         catch (Exception exception) { StatusText.Text = "Импорт не выполнен. Проверьте сообщение об ошибке и повторите проверку."; ShowError("Ошибка импорта", exception); StatusChanged?.Invoke(this, new MenuImportStatusEventArgs(exception.Message, false)); }
