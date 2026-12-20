@@ -124,9 +124,19 @@ VALUES($key,$root,$operationType,1,$order,$payment,$batch,$shift,$user,$amount,$
 
     public static long CreateBalanceOperation(AppUser actor, long orderId)
     {
-        FiscalOperationCoordinator.EnsureReadyForFinancialOperation();
         using var connection = new SqliteConnection(Database.ConnectionString);
         connection.Open();
+        var key = "fiscal:balance:" + orderId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        using (var existing = connection.CreateCommand())
+        {
+            existing.CommandText = "SELECT Id FROM FiscalOperations WHERE FiscalOperationKey=$key";
+            existing.Parameters.AddWithValue("$key", key);
+            var value = existing.ExecuteScalar();
+            if (value is not null && value != DBNull.Value)
+                return Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        FiscalOperationCoordinator.EnsureReadyForFinancialOperation();
         using var transaction = connection.BeginTransaction(deferred: false);
         var shiftId = StaffShiftRepository.GetFinancialShiftId(connection, transaction);
         var id = CreateBalanceOperation(connection, transaction, actor, orderId, shiftId,
