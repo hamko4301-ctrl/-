@@ -305,7 +305,7 @@ public static class PaymentAtomicitySmokeTest
 
             return new PaymentSmokeTestResult(true,
                 "Payment smoke test passed: atomicity, replay protection, cash/change, prepayment, prepayment offset, final balance and handover.");
-            return new PaymentSmokeTestResult(true, "Payment smoke test passed: rollback, success, replay, changed key and cash/change fields.");
+
         }
         catch (Exception ex)
         {
