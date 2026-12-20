@@ -283,32 +283,49 @@ public partial class MainWindow : Window
         if (MessageBox.Show("Вернуться к окну авторизации?", "Смена пользователя", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         var login = new LoginWindow(); Application.Current.MainWindow = login; login.Show(); Close();
     }
+    private AppUser? RequestAdministrator()
+    {
+        var prompt = new AdminPasswordWindow { Owner = this };
+        return prompt.ShowDialog() == true ? prompt.Administrator : null;
+    }
+
     private void AdminMenu_Click(object sender, RoutedEventArgs e)
-    { if (_user.Role != "Administrator") { MessageBox.Show("Редактор меню доступен только администратору.", "Доступ запрещён"); return; } new AdminMenuWindow(_user) { Owner = this }.ShowDialog(); }
+    {
+        var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
+        if (actor is null) return;
+        new AdminMenuWindow(actor) { Owner = this }.ShowDialog();
+    }
     private void Orders_Click(object sender, RoutedEventArgs e) => OpenOrders("Заказы");
     private void Staff_Click(object sender, RoutedEventArgs e)
-    { if (_user.Role != "Administrator") { MessageBox.Show("Управление персоналом доступно только администратору.", "Доступ запрещён"); return; } new StaffShiftWindow(_user) { Owner = this }.ShowDialog(); }
+    {
+        var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
+        if (actor is null) return;
+        new StaffShiftWindow(actor) { Owner = this }.ShowDialog();
+    }
     private void Reports_Click(object sender, RoutedEventArgs e)
-    { if (_user.Role != "Administrator") { MessageBox.Show("Отчётность доступна только администратору.", "Доступ запрещён"); return; } new ReportsWindow(_user) { Owner = this }.ShowDialog(); }
+    {
+        var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
+        if (actor is null) return;
+        new ReportsWindow(actor) { Owner = this }.ShowDialog();
+    }
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        if (_user.Role != "Administrator")
-        {
-            MessageBox.Show("Общие настройки доступны только администратору.", "Доступ запрещён");
-            return;
-        }
-
-        try
-        {
-            new SettingsWindow(_user) { Owner = this }.ShowDialog();
-        }
-        finally
-        {
-            _runtimeSettings = SettingsRepository.GetAll();
-        }
+        var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
+        if (actor is null) return;
+        try { new SettingsWindow(actor) { Owner = this }.ShowDialog(); }
+        finally { _runtimeSettings = SettingsRepository.GetAll(); }
     }
     private void Printers_Click(object sender, RoutedEventArgs e)
-    { if (_user.Role != "Administrator") { MessageBox.Show("Настраивать принтеры может только администратор.", "Доступ запрещён"); return; } new SettingsWindow(_user, "Printing") { Owner = this }.ShowDialog(); }
+    {
+        var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
+        if (actor is null) return;
+        new SettingsWindow(actor, "Printing") { Owner = this }.ShowDialog();
+    }
     private void Exit_Click(object sender, RoutedEventArgs e)
-    { if (_user.Role != "Administrator") { MessageBox.Show("Закрыть программу может только администратор.", "Доступ запрещён"); return; } if (MessageBox.Show("Закрыть программу?", "Выход", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) Application.Current.Shutdown(); }
+    {
+        var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
+        if (actor is null) return;
+        if (MessageBox.Show("Закрыть программу?", "Выход", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            Application.Current.Shutdown();
+    }
 }
