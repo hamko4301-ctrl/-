@@ -33,6 +33,7 @@
   </LinearGradientBrush>
   <Style TargetType="Window">
    <Setter Property="Background" Value="{StaticResource BgBrush}"/>
+   <Setter Property="Icon" Value="/Resources/phoenix.png"/>
    <Setter Property="Foreground" Value="#FFF5F0F1"/>
    <Setter Property="FontFamily" Value="Segoe UI"/>
    <Setter Property="FontSize" Value="15"/>
