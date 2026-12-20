@@ -311,12 +311,13 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             AddLine(doc, "--------------------------------", false, setting);
         }
         if (!isKitchen) AddLine(doc, "--------------------------------", false, setting);
+        var kitchenLayout = isKitchen ? ReceiptPrintingRepository.GetKitchenLayout() : null;
         foreach (var item in o.Items)
         {
             if (isKitchen)
             {
                 var details = string.Join(" · ", new[] { item.Weight, item.ModifierText }.Where(x => !string.IsNullOrWhiteSpace(x)));
-                AddKitchenItemCard(doc, item.Name, item.Quantity, details, setting, ReceiptPrintingRepository.GetKitchenLayout());
+                AddKitchenItemCard(doc, item.Name, item.Quantity, details, setting, kitchenLayout!);
             }
             else
             {
