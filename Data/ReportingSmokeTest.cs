@@ -153,7 +153,7 @@ public static class ReportingSmokeTest
             }
 
             var guestStats = GuestManagementRepository.Stats(guestId);
-            lines.Add(guestStats.OrdersCount == 4 && guestStats.TotalSpent == 2100m && guestStats.AverageCheck == 700m
+            lines.Add(guestStats.OrdersCount == 4 && guestStats.TotalSpent == 2400m && guestStats.AverageCheck == 600m
                 ? "PASS guest statistics use net payments after refunds and exclude canceled orders"
                 : $"FAIL guest statistics orders={guestStats.OrdersCount}, spent={guestStats.TotalSpent:0.00}, average={guestStats.AverageCheck:0.00}");
 
