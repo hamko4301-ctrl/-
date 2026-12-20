@@ -41,8 +41,8 @@
        <Button Style="{StaticResource ActionButton}" Content="▤" ToolTip="Подробности заказа" Tag="{Binding Id}" Click="Details_Click"/>
        <Button x:Name="EditAction" Style="{StaticResource ActionButton}" Content="⚙" ToolTip="Открыть заказ" Tag="{Binding Id}" Click="Edit_Click"/>
        <Button x:Name="DeleteAction" Content="✕" Background="#FF9E1426" ToolTip="Отменить заказ" Tag="{Binding Id}" Click="Delete_Click"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource ActionButton}"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding CanCancel}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
-       <Button x:Name="PayAction" Style="{StaticResource ActionButton}" Content="◉" ToolTip="Оплатить" Tag="{Binding Id}" Click="Pay_Click"/>
-       <Button x:Name="IssueAction" Style="{StaticResource ActionButton}" Content="ВЫДАТЬ" Tag="{Binding Id}" Click="Issue_Click"/>
+       <Button x:Name="PayAction" Style="{StaticResource ActionButton}" Content="◉" ToolTip="Внести предоплату" Tag="{Binding Id}" Click="Pay_Click"/>
+       <Button x:Name="IssueAction" Style="{StaticResource ActionButton}" Content="ВЫДАТЬ" ToolTip="Окончательный расчёт и выдача" Tag="{Binding Id}" Click="Issue_Click"/>
       </StackPanel>
      </Grid>
     </Border>
