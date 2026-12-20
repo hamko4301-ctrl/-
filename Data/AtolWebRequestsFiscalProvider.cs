@@ -198,11 +198,14 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IDisposable
 
         using var json = JsonDocument.Parse(body);
         var root = json.RootElement;
-        if (!root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0)
+        JsonElement first;
+        if (root.TryGetProperty("results", out var results) && results.ValueKind == JsonValueKind.Array && results.GetArrayLength() > 0)
+            first = results[0];
+        else if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("status", out _))
+            first = root;
+        else
             return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
-                ErrorCode: "ATOL_RESULT_EMPTY", ErrorMessage: "АТОЛ вернул пустой список результатов.", ResponsePayload: body);
-
-        var first = results[0];
+                ErrorCode: "ATOL_RESULT_EMPTY", ErrorMessage: "АТОЛ вернул пустой результат задания.", ResponsePayload: body);
         var status = GetString(first, "status");
         if (string.Equals(status, "inProgress", StringComparison.OrdinalIgnoreCase))
             return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
