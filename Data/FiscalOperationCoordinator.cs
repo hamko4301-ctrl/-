@@ -127,6 +127,8 @@ public static class FiscalOperationCoordinator
 
         using var connection = new SqliteConnection(Database.ConnectionString);
         connection.Open();
+        if (provider is IFiscalConfigurationValidator configurationValidator)
+            configurationValidator.ValidateConfiguration(FiscalSnapshotBuilder.ReadTaxAttributesForPreflight(connection));
         using (var pending = connection.CreateCommand())
         {
             pending.CommandText = "SELECT EXISTS(SELECT 1 FROM FiscalOperations WHERE Status IN ('Unknown','ManualReview'))";
