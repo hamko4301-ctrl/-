@@ -111,7 +111,8 @@ internal static class FiscalSnapshotBuilder
         var operatorInn = Read("AtolOperatorInn");
         var deviceId = Read("AtolDeviceId");
         var configured = !string.IsNullOrWhiteSpace(taxSystem) &&
-            !string.IsNullOrWhiteSpace(vatMode) && !string.IsNullOrWhiteSpace(subjectType);
+            !string.IsNullOrWhiteSpace(vatMode) && !string.IsNullOrWhiteSpace(subjectType) &&
+            !string.IsNullOrWhiteSpace(deviceId);
         return new FiscalTaxAttributesSnapshot(
             configured ? "Configured" : "NotConfigured",
             string.IsNullOrWhiteSpace(taxSystem) ? null : taxSystem,
