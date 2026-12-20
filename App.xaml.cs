@@ -20,6 +20,15 @@ public partial class App : Application
         };
 
 #if DEBUG
+        if (string.Equals(Environment.GetEnvironmentVariable("FENIKSBAGAN_FISCAL_SHIFT_RECONCILIATION_SMOKE_TEST"), "1", StringComparison.Ordinal))
+        {
+            var result = FiscalShiftReconciliationSmokeTest.Run();
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "feniksbagan-fiscal-shift-reconciliation-smoke-result.txt"),
+                (result.Success ? "PASS" : "FAIL") + Environment.NewLine + result.Report);
+            Shutdown(result.Success ? 0 : -1);
+            return;
+        }
+
         if (string.Equals(Environment.GetEnvironmentVariable("FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST"), "1", StringComparison.Ordinal))
         {
             var result = FiscalCoreSmokeTest.Run();
