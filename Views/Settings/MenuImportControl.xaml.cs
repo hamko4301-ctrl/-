@@ -112,7 +112,7 @@ public partial class MenuImportControl : UserControl
     private sealed class MenuImportPreviewRow
     {
         public MenuImportPreviewRow(MenuImportRowPreview row) { RowNumber = row.RowNumber; Action = row.Action.ToString().ToUpperInvariant(); Category = row.SourceValues?.Category ?? row.NewValues?.Category ?? "—"; Dish = row.SourceValues?.Dish ?? row.NewValues?.Dish ?? "—"; OldPrice = row.ExistingValues is null ? "—" : row.ExistingValues.Price.ToString("0.##"); NewPrice = row.NewValues is null ? "—" : row.NewValues.Price.ToString("0.##"); OldWeight = row.ExistingValues?.Weight ?? "—"; NewWeight = row.NewValues?.Weight ?? "—"; Error = row.Error ?? string.Empty; }
-        public int RowNumber { get; } public string Category { get; } public string Dish { get; } public string Action { get; } public string OldPrice { get; } public string NewPrice { get; } public string OldWeight { get; } public string NewWeight { get; } public string Error { get; }
+        public int RowNumber { get; } public string Category { get; } public string Dish { get; } public string Action { get; set; } public string OldPrice { get; } public string NewPrice { get; } public string OldWeight { get; } public string NewWeight { get; } public string Error { get; set; }
     }    private void PreviewGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
     {
         Dispatcher.BeginInvoke(new Action(RebuildEditedPreview), System.Windows.Threading.DispatcherPriority.Background);
@@ -160,6 +160,8 @@ public partial class MenuImportControl : UserControl
                   string.Equals(weight, original.ExistingValues.Weight.Trim(), StringComparison.Ordinal)
                     ? MenuImportAction.Skip : MenuImportAction.Update;
             rows.Add(original with { Action = action, NewValues = values, Error = action == MenuImportAction.Skip ? "Значения не изменились." : null });
+            item.Action = action.ToString().ToUpperInvariant();
+            item.Error = action == MenuImportAction.Skip ? "Значения не изменились." : "";
         }
 
         var summary = new MenuImportSummary(rows.Count,
