@@ -293,7 +293,7 @@ internal sealed class MainWindow : Window
             report.AppendLine(); report.AppendLine("READ-ONLY DEVICE / SHIFT / FN / OFD DIAGNOSTICS");
             report.AppendLine(await RunReadOnlyDiagnosticsAsync(client, root, deviceId));
             _details.Text = report.ToString();
-            _status.Text = "Связь, устройство и диагностические запросы проверены. Смена не открывалась, фискальные документы не отправлялись.";
+            _status.Text = "Диагностика завершена. Статус каждого запроса указан в отчёте; ошибки не считаются подтверждением готовности. Смена не открывалась, фискальные документы не отправлялись.";
             ApplyDeviceFacts(device);
         }
         catch (Exception ex) { _status.Text = "Проверка не пройдена: " + ex.Message; }
