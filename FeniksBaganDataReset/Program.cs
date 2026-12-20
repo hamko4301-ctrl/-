@@ -78,33 +78,33 @@ public sealed class ResetWindow : Window
         var backupDirectory = Path.Combine(directory, "ResetBackups");
         Directory.CreateDirectory(backupDirectory);
         var backupPath = Path.Combine(backupDirectory, "feniksbagan-before-reset-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".db");
+        var tempPath = dbPath + ".reset-" + Guid.NewGuid().ToString("N") + ".tmp";
 
-        if (File.Exists(dbPath))
+        try
         {
-            using (var source = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false, Mode = SqliteOpenMode.ReadWrite }.ToString()))
+            // Сначала делаем резервную копию. Исходная база до полной проверки новой не меняется.
+            if (File.Exists(dbPath))
             {
-                source.Open();
-                using (var checkpoint = source.CreateCommand()) { checkpoint.CommandText = "PRAGMA wal_checkpoint(FULL);"; checkpoint.ExecuteNonQuery(); }
-                using var destination = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = backupPath, Pooling = false }.ToString());
-                destination.Open();
-                source.BackupDatabase(destination);
+                using (var source = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false, Mode = SqliteOpenMode.ReadWrite }.ToString()))
+                {
+                    source.Open();
+                    using (var checkpoint = source.CreateCommand()) { checkpoint.CommandText = "PRAGMA wal_checkpoint(FULL);"; checkpoint.ExecuteNonQuery(); }
+                    using var destination = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = backupPath, Pooling = false }.ToString());
+                    destination.Open();
+                    source.BackupDatabase(destination);
+                }
+                if (!File.Exists(backupPath) || new FileInfo(backupPath).Length == 0)
+                    throw new IOException("Резервная копия не создана или пуста. Исходная база не изменялась.");
             }
-            if (!File.Exists(backupPath) || new FileInfo(backupPath).Length == 0) throw new IOException("Резервная копия не создана или пуста. Исходная база не удалялась.");
-        }
 
-        SqliteConnection.ClearAllPools();
-        foreach (var suffix in new[] { "", "-wal", "-shm" })
-        {
-            var path = dbPath + suffix;
-            if (File.Exists(path)) File.Delete(path);
-        }
-
-        var (salt, hash) = HashPassword(password);
-        using var fresh = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false, ForeignKeys = true }.ToString());
-        fresh.Open();
-        using var command = fresh.CreateCommand();
-        command.CommandText = @"PRAGMA journal_mode=WAL;
-CREATE TABLE Users(
+            var (salt, hash) = HashPassword(password);
+            using (var fresh = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = tempPath, Pooling = false, ForeignKeys = true }.ToString()))
+            {
+                fresh.Open();
+                using var transaction = fresh.BeginTransaction();
+                using var command = fresh.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandText = @"CREATE TABLE Users(
  Id INTEGER PRIMARY KEY AUTOINCREMENT, DisplayName TEXT NOT NULL,
  Login TEXT NOT NULL COLLATE NOCASE UNIQUE,
  Role TEXT NOT NULL CHECK(Role IN ('Administrator','Cashier','Cook')),
@@ -112,13 +112,49 @@ CREATE TABLE Users(
  IsActive INTEGER NOT NULL DEFAULT 1, CreatedAt TEXT NOT NULL);
 INSERT INTO Users(DisplayName,Login,Role,CredentialSalt,CredentialHash,IsActive,CreatedAt)
 VALUES($name,$login,'Administrator',$salt,$hash,1,$created);";
-        command.Parameters.AddWithValue("$name", name);
-        command.Parameters.AddWithValue("$login", login);
-        command.Parameters.AddWithValue("$salt", salt);
-        command.Parameters.AddWithValue("$hash", hash);
-        command.Parameters.AddWithValue("$created", DateTimeOffset.Now.ToString("O"));
-        command.ExecuteNonQuery();
-        return File.Exists(backupPath) ? backupPath : "Старая база отсутствовала; создана новая база.";
+                command.Parameters.AddWithValue("$name", name);
+                command.Parameters.AddWithValue("$login", login);
+                command.Parameters.AddWithValue("$salt", salt);
+                command.Parameters.AddWithValue("$hash", hash);
+                command.Parameters.AddWithValue("$created", DateTimeOffset.Now.ToString("O"));
+                command.ExecuteNonQuery();
+                transaction.Commit();
+
+                using var verify = fresh.CreateCommand();
+                verify.CommandText = "PRAGMA quick_check;";
+                if (!string.Equals(Convert.ToString(verify.ExecuteScalar()), "ok", StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Проверка новой базы не пройдена. Исходная база не изменялась.");
+                using var adminCheck = fresh.CreateCommand();
+                adminCheck.CommandText = "SELECT COUNT(*) FROM Users WHERE Login=$login AND Role='Administrator' AND IsActive=1;";
+                adminCheck.Parameters.AddWithValue("$login", login);
+                if (Convert.ToInt64(adminCheck.ExecuteScalar()) != 1)
+                    throw new IOException("Новый администратор не прошёл проверку. Исходная база не изменялась.");
+            }
+
+            SqliteConnection.ClearAllPools();
+            // После проверки готовый файл подменяет исходный одним файловым действием.
+            if (File.Exists(dbPath))
+            {
+                foreach (var suffix in new[] { "-wal", "-shm" })
+                {
+                    var sidecar = dbPath + suffix;
+                    if (File.Exists(sidecar)) File.Delete(sidecar);
+                }
+                File.Replace(tempPath, dbPath, null);
+            }
+            else
+            {
+                File.Move(tempPath, dbPath);
+            }
+
+            return File.Exists(backupPath) ? backupPath : "Старая база отсутствовала; создана новая база.";
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+            if (File.Exists(tempPath + "-wal")) File.Delete(tempPath + "-wal");
+            if (File.Exists(tempPath + "-shm")) File.Delete(tempPath + "-shm");
+        }
     }
 
     private static (string Salt, string Hash) HashPassword(string password)
