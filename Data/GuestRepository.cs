@@ -258,7 +258,7 @@ public sealed record GuestAddress(long Id, string Address, bool IsDefault);
 public sealed record GuestOrder(long Id, string OrderNumber, string CreatedAt, string PickupType, string PaymentStatus, string TotalAmount, string CookingStatus, string HandoverStatus, bool IsCancelled)
 {
     public string StatusDisplay => IsCancelled ? "Отменён" : HandoverStatus == "Issued" ? "Выдан" :
-        CookingStatus == "Ready" ? "Готов" : "Готовится";
+        CookingStatus switch { "New" => "Новый", "Ready" => "Готов", "InProgress" or "Preparing" => "Готовится", _ => "Готовится" };
 }
 public sealed record GuestStats(int OrdersCount, decimal TotalSpent, decimal AverageCheck);
 
