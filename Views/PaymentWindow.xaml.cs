@@ -26,6 +26,7 @@ public partial class PaymentWindow : Window
         if (_isFinalSettlement)
         {
             PaymentTitle.Text = "ОКОНЧАТЕЛЬНЫЙ РАСЧЁТ ПРИ ВЫДАЧЕ";
+            PaymentModeTitle.Text = "ПРИЁМ ОПЛАТЫ";
             PayModePanel.Visibility = Visibility.Collapsed;
             FullMode.IsChecked = true;
             RegisterButton.Content = "ПРИНЯТЬ ОПЛАТУ И ЗАВЕРШИТЬ РАСЧЁТ";
