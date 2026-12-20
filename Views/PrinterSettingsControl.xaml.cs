@@ -108,6 +108,8 @@ public partial class PrinterSettingsControl : UserControl
         string order = string.Join(",", ClientElementsList.Items.Cast<ListBoxItem>().Select(x => x.Tag?.ToString()).Where(x => !string.IsNullOrWhiteSpace(x)));
         return new ClientReceiptLayout(
             ClientVenueNameBox.Text, ClientVenueAddressBox.Text, ClientQrPathBox.Text, ClientThankYouBox.Text, order,
+            ReadSelectedDouble(ClientTitleFontBox, 14), ReadSelectedDouble(ClientItemFontBox, 10),
+            ReadSelectedDouble(ClientLineSpacingBox, 2), ReadSelectedDouble(ClientPagePaddingBox, 7),
             ClientShowLogo.IsChecked == true, ClientShowVenueName.IsChecked == true, ClientShowTitle.IsChecked == true,
             ClientShowGuest.IsChecked == true, ClientShowPickup.IsChecked == true, ClientShowItems.IsChecked == true,
             ClientShowTotal.IsChecked == true, ClientShowPrepayment.IsChecked == true, ClientShowBalance.IsChecked == true,
@@ -118,6 +120,10 @@ public partial class PrinterSettingsControl : UserControl
     {
         ClientVenueNameBox.Text = layout.VenueName; ClientVenueAddressBox.Text = layout.VenueAddress;
         ClientQrPathBox.Text = layout.QrPath; ClientThankYouBox.Text = layout.ThankYou;
+        SelectText(ClientTitleFontBox, layout.TitleFontSize);
+        SelectText(ClientItemFontBox, layout.ItemFontSize);
+        SelectText(ClientLineSpacingBox, layout.LineSpacing);
+        SelectText(ClientPagePaddingBox, layout.PagePadding);
         ClientShowLogo.IsChecked = layout.ShowLogo; ClientShowVenueName.IsChecked = layout.ShowVenueName;
         ClientShowTitle.IsChecked = layout.ShowTitle; ClientShowGuest.IsChecked = layout.ShowGuest;
         ClientShowPickup.IsChecked = layout.ShowPickup; ClientShowItems.IsChecked = layout.ShowItems;
@@ -128,6 +134,12 @@ public partial class PrinterSettingsControl : UserControl
         var ordered = layout.ElementOrder.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(items.ContainsKey).Select(key => items[key]).ToList();
         if (ordered.Count == items.Count) { ClientElementsList.Items.Clear(); foreach (var item in ordered) ClientElementsList.Items.Add(item); }
+    }
+
+    private static double ReadSelectedDouble(ComboBox box, double fallback)
+    {
+        return double.TryParse((box.SelectedItem as ComboBoxItem)?.Content?.ToString(),
+            System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : fallback;
     }
 
     private void RefreshClientPreview()
