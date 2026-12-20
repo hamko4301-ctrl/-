@@ -427,6 +427,8 @@ internal sealed class MainWindow : Window
              string.IsNullOrWhiteSpace(SelectedTag(_tax)) || string.IsNullOrWhiteSpace(SelectedTag(_vat)) ||
              string.IsNullOrWhiteSpace(SelectedTag(_subject))))
         { _status.Text = "Для включения фискализации заполните авторизацию, кассира, адрес расчётов, СНО, НДС и предмет расчёта."; return; }
+        if (_enableFiscal.IsChecked == true && SelectedTag(_tax) is "npd" or "auto_usn")
+        { _status.Text = "Выбранный налоговый режим пока не поддерживается производственным адаптером АТОЛ. Фискализация останется выключенной."; return; }
         try
         {
             var values = new Dictionary<string, string>
