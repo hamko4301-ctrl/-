@@ -316,6 +316,15 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
             if(value is null || value is DBNull) throw new InvalidOperationException("Нет открытой смены.");
             shiftId=Convert.ToInt64(value, CultureInfo.InvariantCulture);
         }
+        using (var pendingFiscal = c.CreateCommand())
+        {
+            pendingFiscal.Transaction = tx;
+            pendingFiscal.CommandText = @"SELECT COUNT(*) FROM FiscalOperations
+ WHERE ShiftId=$shift AND Status NOT IN ('Confirmed','ManuallyConfirmed','Superseded')";
+            pendingFiscal.Parameters.AddWithValue("$shift", shiftId);
+            if (Convert.ToInt64(pendingFiscal.ExecuteScalar(), CultureInfo.InvariantCulture) > 0)
+                throw new InvalidOperationException("Нельзя закрыть смену: есть фискальные операции без подтверждённого результата. Сначала завершите или сверьте их.");
+        }
         var currentPreview = ReadShiftCloseSummary(c, tx, shiftId);
         if (!SameCloseSnapshot(preview, currentPreview))
             throw new InvalidOperationException("Финансовые операции изменились после пересчёта. Обновите сводку и пересчитайте наличность.");
