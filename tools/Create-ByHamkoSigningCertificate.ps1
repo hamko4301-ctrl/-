@@ -7,7 +7,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if (-not $IsWindows) {
+if ($env:OS -ne "Windows_NT") {
     throw "This script must be run on Windows PowerShell 7 or Windows PowerShell."
 }
 
@@ -22,14 +22,10 @@ if ((Test-Path $pfxPath) -or (Test-Path $cerPath)) {
 }
 
 $passwordSecure = Read-Host "Set a strong password for the private PFX key" -AsSecureString
-if ($passwordSecure.Length -lt 12) {
-    throw "Use a PFX password of at least 12 characters."
-}
-
 $cert = New-SelfSignedCertificate `
     -Subject $Subject `
     -Type CodeSigningCert `
-    -CertStoreLocation "Cert:\\CurrentUser\\My" `
+    -CertStoreLocation "Cert:\CurrentUser\My" `
     -KeyAlgorithm RSA `
     -KeyLength 3072 `
     -HashAlgorithm SHA256 `
