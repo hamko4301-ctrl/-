@@ -40,6 +40,12 @@ public interface IFiscalProvider
     FiscalProviderCheckResult CheckResult(string operationKey, string snapshotHash);
 }
 
+public interface IFiscalShiftProvider
+{
+    void EnsureShiftOpen(long internalShiftId);
+    void CloseShift(long internalShiftId);
+}
+
 public sealed record FiscalOperationSnapshot(string OperationKey, string OperationType, long OrderId,
     long? PaymentId, long? RefundId, long? ShiftId, long UserId, decimal Amount,
     IReadOnlyList<FiscalPaymentPartSnapshot> Payments, IReadOnlyList<FiscalRefundPartSnapshot> Refunds,
