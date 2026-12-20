@@ -17,10 +17,40 @@ public sealed record ReceiptPrintJob(long Id, long? OrderId, long? PaymentId, st
     public string Display => $"{ReceiptType switch { "Kitchen" => "Кухонный", "Client" => "Клиентский", "Payment" => "Оплата", _ => "Тестовый" }} · {(Status == "Printed" ? "Отправлен" : "Ошибка")} · {CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm:ss}" + (string.IsNullOrWhiteSpace(ErrorMessage) ? "" : " · " + ErrorMessage);
 }
 public sealed record ReceiptPrintResult(bool Success, string Message);
+public sealed record KitchenReceiptLayout(double DishNameFontSize, double QuantityFontSize, double DetailsFontSize, bool FrameEnabled, double CardSpacing);
 
 /// <summary>Настройки и журнал печати. Ошибка печати никогда не отменяет заказ или платёж.</summary>
 public static class ReceiptPrintingRepository
 {
+    public static KitchenReceiptLayout GetKitchenLayout()
+    {
+        var settings = SettingsRepository.GetAll();
+        static double ReadDouble(Dictionary<string, string> values, string key, double fallback) =>
+            values.TryGetValue(key, out var raw) && double.TryParse(raw, CultureInfo.InvariantCulture, out var value) ? value : fallback;
+        return new KitchenReceiptLayout(
+            Math.Clamp(ReadDouble(settings, "KitchenDishNameFontSize", 21), 17, 30),
+            Math.Clamp(ReadDouble(settings, "KitchenQuantityFontSize", 28), 22, 38),
+            Math.Clamp(ReadDouble(settings, "KitchenDetailsFontSize", 10), 8, 16),
+            !settings.TryGetValue("KitchenFrameEnabled", out var frame) || frame != "0",
+            Math.Clamp(ReadDouble(settings, "KitchenCardSpacing", 5), 0, 12));
+    }
+
+    public static void SaveKitchenLayout(AppUser actor, KitchenReceiptLayout layout)
+    {
+        RequireAdmin(actor);
+        if (layout.DishNameFontSize is < 17 or > 30 || layout.QuantityFontSize is < 22 or > 38 ||
+            layout.DetailsFontSize is < 8 or > 16 || layout.CardSpacing is < 0 or > 12)
+            throw new ArgumentException("Размеры элементов кухонного чека выходят за допустимые пределы.");
+        SettingsRepository.Save(new()
+        {
+            ["KitchenDishNameFontSize"] = layout.DishNameFontSize.ToString(CultureInfo.InvariantCulture),
+            ["KitchenQuantityFontSize"] = layout.QuantityFontSize.ToString(CultureInfo.InvariantCulture),
+            ["KitchenDetailsFontSize"] = layout.DetailsFontSize.ToString(CultureInfo.InvariantCulture),
+            ["KitchenFrameEnabled"] = layout.FrameEnabled ? "1" : "0",
+            ["KitchenCardSpacing"] = layout.CardSpacing.ToString(CultureInfo.InvariantCulture)
+        });
+    }
+
     public static IReadOnlyList<string> GetStartupWarnings()
     {
         try
@@ -227,7 +257,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             AddLine(doc, "Создан: 20.12.2026 20:10", false, setting);
             AddLine(doc, "Гость: Тестовый гость", false, setting);
             AddLine(doc, "Телефон: +7 900 000-00-00", false, setting);
-            AddKitchenItemCard(doc, "ТЕСТОВОЕ БЛЮДО", 2, "без лука", setting);
+            AddKitchenItemCard(doc, "ТЕСТОВОЕ БЛЮДО", 2, "без лука", setting, GetKitchenLayout());
             AddLine(doc, "Комментарий: соус отдельно", false, setting, 10);
             AddLine(doc, "КОНЕЦ ЗАКАЗА", true, setting, 12);
             return doc;
@@ -286,7 +316,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             if (isKitchen)
             {
                 var details = string.Join(" · ", new[] { item.Weight, item.ModifierText }.Where(x => !string.IsNullOrWhiteSpace(x)));
-                AddKitchenItemCard(doc, item.Name, item.Quantity, details, setting);
+                AddKitchenItemCard(doc, item.Name, item.Quantity, details, setting, ReceiptPrintingRepository.GetKitchenLayout());
             }
             else
             {
@@ -315,16 +345,16 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         return doc;
     }
 
-    private static void AddKitchenItemCard(FlowDocument document, string name, int quantity, string details, ReceiptPrinterSetting setting)
+    private static void AddKitchenItemCard(FlowDocument document, string name, int quantity, string details, ReceiptPrinterSetting setting, KitchenReceiptLayout layout)
     {
-        var titleSize = Math.Max(17, setting.FontSize + 5);
-        var quantitySize = Math.Max(22, setting.FontSize + 10);
-        var detailSize = Math.Max(9, setting.FontSize - 3);
+        var titleSize = layout.DishNameFontSize;
+        var quantitySize = layout.QuantityFontSize;
+        var detailSize = layout.DetailsFontSize;
         var table = new Table
         {
             CellSpacing = 0,
             BorderBrush = Brushes.Black,
-            BorderThickness = new Thickness(1.8),
+            BorderThickness = layout.FrameEnabled ? new Thickness(1.8) : new Thickness(0),
             TextAlignment = TextAlignment.Left
         };
         table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
@@ -352,7 +382,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         group.Rows.Add(row);
         table.RowGroups.Add(group);
         document.Blocks.Add(table);
-        document.Blocks.Add(new Paragraph { Margin = new Thickness(0, 0, 0, 5) });
+        document.Blocks.Add(new Paragraph { Margin = new Thickness(0, 0, 0, layout.CardSpacing) });
     }
 
     private static string FormatReceiptDate(string value)
