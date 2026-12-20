@@ -205,6 +205,16 @@ SELECT last_insert_rowid();";
         return id;
     }
 
+    public static string? GetOperationStatusByKey(string operationKey)
+    {
+        using var connection = new SqliteConnection(Database.ConnectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Status FROM FiscalOperations WHERE FiscalOperationKey=$key";
+        command.Parameters.AddWithValue("$key", operationKey);
+        return Convert.ToString(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     public static string? GetOperationStatus(long operationId)
     {
         using var connection = new SqliteConnection(Database.ConnectionString);
