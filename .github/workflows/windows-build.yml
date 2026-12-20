@@ -1,8 +1,12 @@
 name: Windows build and smoke tests
+concurrency:
+  group: windows-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 
 on:
   push:
-    branches: [main, polirovka-2026]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
