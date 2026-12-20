@@ -33,12 +33,14 @@ Name: "kktdesktopicon"; Description: "Создать ярлык KKT ATOL SETTING
 [Files]
 Source: "..\artifacts\FeniksBagan-win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\artifacts\KKT-ATOL-SETTINGS-win-x64\*"; DestDir: "{app}\KKT ATOL SETTINGS"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\artifacts\FeniksBagan-Data-Reset-win-x64\*"; DestDir: "{app}\FeniksBagan DATA RESET"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\tools\Clear-FeniksBaganData.bat"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 Name: "{autoprograms}\{#MyAppName}\KKT ATOL SETTINGS"; Filename: "{app}\KKT ATOL SETTINGS\{#KktSettingsExeName}"
+Name: "{autoprograms}\{#MyAppName}\СБРОС ДАННЫХ И АДМИНИСТРАТОР"; Filename: "{app}\FeniksBagan DATA RESET\FeniksBagan Data Reset.exe"
 Name: "{autodesktop}\KKT ATOL SETTINGS"; Filename: "{app}\KKT ATOL SETTINGS\{#KktSettingsExeName}"; Tasks: kktdesktopicon
 
 [Run]
