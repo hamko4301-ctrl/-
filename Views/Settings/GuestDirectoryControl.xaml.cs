@@ -48,7 +48,7 @@ public partial class GuestDirectoryControl : UserControl
 
     private void RefreshGuests(long? selectedId = null)
     {
-        var expanded = (GuestsGrid.ItemsSource as IEnumerable<GuestCard>)?
+        var expanded = (GuestsList.ItemsSource as IEnumerable<GuestCard>)?
             .Where(x => x.IsExpanded).Select(x => x.Id).ToHashSet() ?? new HashSet<long>();
         var rows = new List<GuestCard>();
         foreach (var guest in GuestRepository.All())
