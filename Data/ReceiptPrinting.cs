@@ -329,7 +329,6 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             CellSpacing = 0,
             BorderBrush = Brushes.Black,
             BorderThickness = new Thickness(1.8),
-            Padding = new Thickness(5),
             TextAlignment = TextAlignment.Left
         };
         table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
@@ -351,7 +350,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         {
             FontSize = quantitySize, FontWeight = FontWeights.Bold,
             TextAlignment = TextAlignment.Right, Margin = new Thickness(0), KeepTogether = true
-        }) { BorderThickness = new Thickness(0), Padding = new Thickness(2), TextAlignment = TextAlignment.Right, VerticalAlignment = System.Windows.VerticalAlignment.Center };
+        }) { BorderThickness = new Thickness(0), Padding = new Thickness(2), TextAlignment = TextAlignment.Right };
         row.Cells.Add(content);
         row.Cells.Add(count);
         group.Rows.Add(row);
