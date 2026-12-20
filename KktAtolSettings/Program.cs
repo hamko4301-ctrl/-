@@ -323,7 +323,7 @@ internal sealed class MainWindow : Window
             var report = new StringBuilder();
             report.AppendLine("SERVER INFO"); report.AppendLine(Pretty(server));
             report.AppendLine(); report.AppendLine("DEVICE INFO"); report.AppendLine(Pretty(device));
-            report.AppendLine(); report.AppendLine("READ-ONLY DEVICE / SHIFT / FN / OFD DIAGNOSTICS");
+            report.AppendLine(); report.AppendLine("ДИАГНОСТИКА ККТ / СМЕНЫ / ФН / ОФД (ТОЛЬКО ЧТЕНИЕ)");
             var diagnostics = await RunReadOnlyDiagnosticsAsync(client, root, deviceId);
             report.AppendLine(diagnostics.Report);
             _details.Text = report.ToString();
@@ -442,6 +442,8 @@ internal sealed class MainWindow : Window
                         Flag(warnings.Value, "memoryOverflow", "Память ФН переполнена")
                     }.Where(x => x is not null)!)
                     : "Предупреждения не получены";
+                if (warnings.HasValue && string.IsNullOrWhiteSpace(_fnWarnings.Text))
+                    _fnWarnings.Text = "Предупреждений нет";
             }
 
             var shift = FindObject(root, "shiftStatus");
@@ -545,9 +547,9 @@ internal sealed class MainWindow : Window
             using var statusDocument = JsonDocument.Parse(statusJson);
             var shiftStatus = FindObject(statusDocument.RootElement, "shiftStatus");
             var state = shiftStatus.HasValue ? FindValue(shiftStatus.Value, "state", "status") : null;
-            if (state == "closed")
+            if (string.Equals(state, "closed", StringComparison.OrdinalIgnoreCase))
             { _status.Text = "Смена АТОЛ уже закрыта. Восстановление не требуется."; return; }
-            if (state is not ("opened" or "expired"))
+            if (!string.Equals(state, "opened", StringComparison.OrdinalIgnoreCase) && !string.Equals(state, "expired", StringComparison.OrdinalIgnoreCase))
             { _status.Text = "Состояние смены АТОЛ не определено. Фискальная команда не отправлялась."; return; }
 
             var deviceJson = await ExecuteSingleTaskAsync(client, root, deviceId, "getDeviceStatus");
@@ -581,7 +583,7 @@ internal sealed class MainWindow : Window
             using var afterDocument = JsonDocument.Parse(afterJson);
             var after = FindObject(afterDocument.RootElement, "shiftStatus");
             var afterState = after.HasValue ? FindValue(after.Value, "state", "status") : null;
-            if (afterState != "closed")
+            if (!string.Equals(afterState, "closed", StringComparison.OrdinalIgnoreCase))
             {
                 _status.Text = "Фискальные реквизиты получены (ФД " + fd + "), но закрытое состояние смены не подтверждено. Требуется сверка.";
                 return;
@@ -648,10 +650,14 @@ internal sealed class MainWindow : Window
     {
         if (!status.HasValue) return "АТОЛ не вернул состояние устройства.";
         var value = status.Value;
-        if (FindValue(value, "blocked") != "false") return "ККТ заблокирована или признак блокировки не считан.";
-        if (FindValue(value, "fiscal") != "true" || FindValue(value, "fnFiscal") != "true" ||
-            FindValue(value, "fnPresent") != "true") return "ККТ или ФН не находятся в рабочем фискальном режиме.";
-        if (FindValue(value, "paperPresent") != "true") return "Нет чековой ленты.";
+        if (!string.Equals(FindValue(value, "blocked"), "false", StringComparison.OrdinalIgnoreCase))
+            return "ККТ заблокирована или признак блокировки не считан.";
+        if (!string.Equals(FindValue(value, "fiscal"), "true", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(FindValue(value, "fnFiscal"), "true", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(FindValue(value, "fnPresent"), "true", StringComparison.OrdinalIgnoreCase))
+            return "ККТ или ФН не находятся в рабочем фискальном режиме.";
+        if (!string.Equals(FindValue(value, "paperPresent"), "true", StringComparison.OrdinalIgnoreCase))
+            return "Нет чековой ленты.";
         return null;
     }
 
