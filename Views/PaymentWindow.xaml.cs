@@ -12,15 +12,24 @@ public partial class PaymentWindow : Window
 {
     private readonly AppUser _user;
     private readonly long _orderId;
+    private readonly bool _isFinalSettlement;
     private bool _busy;
     private OrderPaymentSummary? _order;
     private TextBox? _activeAmount;
 
-    public PaymentWindow(AppUser user, long orderId)
+    public PaymentWindow(AppUser user, long orderId, bool isFinalSettlement = false)
     {
         InitializeComponent();
         _user = user;
         _orderId = orderId;
+        _isFinalSettlement = isFinalSettlement;
+        if (_isFinalSettlement)
+        {
+            PaymentTitle.Text = "ОКОНЧАТЕЛЬНЫЙ РАСЧЁТ ПРИ ВЫДАЧЕ";
+            PayModePanel.Visibility = Visibility.Collapsed;
+            FullMode.IsChecked = true;
+            RegisterButton.Content = "ПРИНЯТЬ ОПЛАТУ И ЗАВЕРШИТЬ РАСЧЁТ";
+        }
         _activeAmount = CashAmount;
         RefreshData();
     }
@@ -187,6 +196,8 @@ public partial class PaymentWindow : Window
             var remaining = _order.Remaining;
             if (FullMode.IsChecked == true && entered < remaining)
                 throw new InvalidOperationException($"Для полной оплаты не хватает {(remaining - entered):0.00} ₽.");
+            if (_isFinalSettlement && entered != remaining)
+                throw new InvalidOperationException($"Для окончательного расчёта при выдаче необходимо внести ровно {remaining:0.00} ₽.");
 
             var cashPart = selected.FirstOrDefault(item => item.Method == "Cash").Amount;
             var nonCashEntered = selected.Where(item => item.Method != "Cash").Sum(item => item.Amount);
@@ -237,11 +248,13 @@ public partial class PaymentWindow : Window
             _busy = true;
             RegisterButton.IsEnabled = false;
             var batchKey = Guid.NewGuid().ToString("N");
-            PaymentRepository.RegisterMixedPayment(_user, _orderId, payments, batchKey);
+            PaymentRepository.RegisterMixedPayment(_user, _orderId, payments, batchKey, _isFinalSettlement);
 
+            var fiscalKey = _isFinalSettlement ? "fiscal:balance:" + _orderId.ToString(CultureInfo.InvariantCulture) : "fiscal:payment:" + batchKey;
             var fiscalStatus = _user.IsTestMode
                 ? "Тестовый режим: платёж сохранён без фискализации."
-                : FiscalRepository.GetUserStatusText("fiscal:payment:" + batchKey);
+                : FiscalRepository.GetUserStatusText(fiscalKey);
+            var fiscalConfirmed = _user.IsTestMode || string.Equals(FiscalRepository.GetOperationStatusByKey(fiscalKey), "Confirmed", StringComparison.Ordinal);
 
             var latest = PaymentRepository.GetOrder(_user, _orderId);
             var fullyPaid = latest?.Remaining == 0m;
@@ -256,7 +269,7 @@ public partial class PaymentWindow : Window
                     receipt.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
             }
 
-            if (fullyPaid)
+            if (fullyPaid && (!_isFinalSettlement || fiscalConfirmed))
             {
                 RefreshData();
                 DialogResult = true;
