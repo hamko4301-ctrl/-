@@ -330,7 +330,6 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
         if (!SameCloseSnapshot(preview, currentPreview))
             throw new InvalidOperationException("Финансовые операции изменились после пересчёта. Обновите сводку и пересчитайте наличность.");
 
-        FiscalOperationCoordinator.CloseProviderShift(shiftId);
         var start=currentPreview.OpenedAt; var end=DateTimeOffset.Now;
         decimal gross=SumForShift(c,tx,"Payments",shiftId,"Amount","IsVoided=0");
         decimal refunds=SumForShift(c,tx,"Refunds",shiftId,"Amount",null);
@@ -344,6 +343,7 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
             if(ce>end) ce=end; if(cs<end && ce>start) cooks.Add((cr.GetInt64(0),cr.GetInt64(1),cs<start?start:cs,ce));
         }
         if(cooks.Count==0) throw new InvalidOperationException("В смене нет назначенных поваров.");
+        FiscalOperationCoordinator.CloseProviderShift(shiftId);
         var durations=cooks.Select(x=>Math.Max(0d,(x.End-x.Start).TotalSeconds)).ToArray(); var totalSeconds=durations.Sum();
         decimal percentPool=Math.Round(net*0.07m,2,MidpointRounding.AwayFromZero); decimal allocated=0m;
         var shares=new List<(long Assignment,decimal Amount)>();
