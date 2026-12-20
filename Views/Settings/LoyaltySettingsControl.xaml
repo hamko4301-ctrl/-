@@ -23,7 +23,7 @@
   <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
    <CheckBox x:Name="BirthdayEnabledBox" Content="Скидка на день рождения отключена" IsChecked="False" IsEnabled="False" FontSize="17" MinHeight="44"/>
    <TextBlock Text="Не используется" Margin="5,8,5,2"/><TextBox x:Name="BirthdayPercentBox" Text="0" IsEnabled="False" MinHeight="46" FontSize="18"/>
-   <TextBlock <escape> </escape><TextBox x:Name="BirthdayWindowDaysBox" Text="0" Visibility="Collapsed"/>
+   <TextBox x:Name="BirthdayWindowDaysBox" Text="0" Visibility="Collapsed"/>
   </StackPanel></Border>
   <Border Style="{StaticResource MetalPanel}" Margin="0,0,0,12"><StackPanel>
    <TextBlock Text="Общие параметры" FontSize="19" Foreground="#FFFFC5CA" FontWeight="Bold" Margin="5,5,5,10"/>
