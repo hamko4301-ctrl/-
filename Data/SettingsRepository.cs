@@ -83,9 +83,39 @@ public static class SettingsRepository
         catch { return false; }
     }
 
+    public static string ExportBackup(string destinationPath)
+    {
+        if (string.IsNullOrWhiteSpace(destinationPath)) throw new ArgumentException("Не указан путь для резервной копии.", nameof(destinationPath));
+        var fullPath = Path.GetFullPath(destinationPath);
+        var directory = Path.GetDirectoryName(fullPath);
+        if (string.IsNullOrWhiteSpace(directory)) throw new InvalidOperationException("Не удалось определить папку назначения.");
+        Directory.CreateDirectory(directory);
+        var staged = Path.Combine(BackupDirectory, $"FeniksBagan_Export_{Guid.NewGuid():N}.db");
+        try
+        {
+            using (var source = new SqliteConnection(Database.ConnectionString))
+            {
+                source.Open();
+                using var dest = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = staged, ForeignKeys = true }.ToString());
+                dest.Open(); source.BackupDatabase(dest);
+            }
+            if (!IsValidBackup(staged)) throw new InvalidDataException("Созданная копия не прошла проверку целостности.");
+            File.Copy(staged, fullPath, true);
+            if (!IsValidBackup(fullPath)) throw new InvalidDataException("Копия на выбранном носителе не прошла проверку.");
+            return fullPath;
+        }
+        finally { try { if (File.Exists(staged)) File.Delete(staged); } catch { } }
+    }
+
     public static void RestoreLatest()
     {
         var path = LatestBackup() ?? throw new FileNotFoundException("Резервные копии не найдены.");
+        RestoreFromFile(path);
+    }
+
+    public static void RestoreFromFile(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) throw new FileNotFoundException("Файл резервной копии не найден.", path);
         // Per policy, never skip a damaged latest backup in favour of an older one.
         if (!IsValidBackup(path)) throw new InvalidDataException("Последняя резервная копия повреждена. Восстановление отменено; более старые копии автоматически не используются.");
         // Preserve the current live database before replacing it.
