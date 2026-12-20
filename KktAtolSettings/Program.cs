@@ -513,7 +513,8 @@ internal sealed class MainWindow : Window
         if (!File.Exists(DbPath)) { _status.Text = "Общая база FeniksBagan не найдена."; return; }
         if (string.IsNullOrWhiteSpace(_host.Text) || !int.TryParse(_port.Text.Trim(), out var port) ||
             port is < 1 or > 65535 || string.IsNullOrWhiteSpace(_deviceId.Text) ||
-            string.IsNullOrWhiteSpace(_login.Text) || string.IsNullOrEmpty(_password.Password))
+            string.IsNullOrWhiteSpace(_login.Text) || string.IsNullOrEmpty(_password.Password) ||
+            string.IsNullOrWhiteSpace(_cashier.Text))
         { _status.Text = "Сначала заполните подключение и авторизацию WebRequests."; return; }
 
         try
@@ -541,7 +542,8 @@ internal sealed class MainWindow : Window
             var deviceId = _deviceId.Text.Trim();
             _status.Text = "Проверяю состояние ККТ перед восстановлением смены…";
             var statusJson = await ExecuteSingleTaskAsync(client, root, deviceId, "getShiftStatus");
-            var shiftStatus = FindObject(JsonDocument.Parse(statusJson).RootElement, "shiftStatus");
+            using var statusDocument = JsonDocument.Parse(statusJson);
+            var shiftStatus = FindObject(statusDocument.RootElement, "shiftStatus");
             var state = shiftStatus.HasValue ? FindValue(shiftStatus.Value, "state", "status") : null;
             if (state == "closed")
             { _status.Text = "Смена АТОЛ уже закрыта. Восстановление не требуется."; return; }
@@ -549,7 +551,8 @@ internal sealed class MainWindow : Window
             { _status.Text = "Состояние смены АТОЛ не определено. Фискальная команда не отправлялась."; return; }
 
             var deviceJson = await ExecuteSingleTaskAsync(client, root, deviceId, "getDeviceStatus");
-            var deviceStatus = FindObject(JsonDocument.Parse(deviceJson).RootElement, "deviceStatus");
+            using var deviceDocument = JsonDocument.Parse(deviceJson);
+            var deviceStatus = FindObject(deviceDocument.RootElement, "deviceStatus");
             var deviceError = GetDeviceReadinessError(deviceStatus);
             if (deviceError is not null)
             { _status.Text = "ККТ не готова к закрытию: " + deviceError; return; }
@@ -564,7 +567,8 @@ internal sealed class MainWindow : Window
 
             _status.Text = "Отправляю команду закрытия смены АТОЛ…";
             var closeJson = await ExecuteSingleTaskAsync(client, root, deviceId, "closeShift");
-            var fiscalParams = FindObject(JsonDocument.Parse(closeJson).RootElement, "fiscalParams");
+            using var closeDocument = JsonDocument.Parse(closeJson);
+            var fiscalParams = FindObject(closeDocument.RootElement, "fiscalParams");
             var fd = fiscalParams.HasValue ? FindValue(fiscalParams.Value, "fiscalDocumentNumber") : null;
             var sign = fiscalParams.HasValue ? FindValue(fiscalParams.Value, "fiscalDocumentSign") : null;
             if (string.IsNullOrWhiteSpace(fd) || string.IsNullOrWhiteSpace(sign))
@@ -574,7 +578,8 @@ internal sealed class MainWindow : Window
             }
 
             var afterJson = await ExecuteSingleTaskAsync(client, root, deviceId, "getShiftStatus");
-            var after = FindObject(JsonDocument.Parse(afterJson).RootElement, "shiftStatus");
+            using var afterDocument = JsonDocument.Parse(afterJson);
+            var after = FindObject(afterDocument.RootElement, "shiftStatus");
             var afterState = after.HasValue ? FindValue(after.Value, "state", "status") : null;
             if (afterState != "closed")
             {
@@ -623,7 +628,6 @@ internal sealed class MainWindow : Window
                 throw new InvalidOperationException("Ошибка чтения результата " + taskType + " (" + (int)poll.StatusCode + "): " + body);
 
             using var document = JsonDocument.Parse(body);
-            var first = FindObject(document.RootElement, "results");
             JsonElement taskResult;
             if (document.RootElement.TryGetProperty("results", out var results) &&
                 results.ValueKind == JsonValueKind.Array && results.GetArrayLength() > 0)
