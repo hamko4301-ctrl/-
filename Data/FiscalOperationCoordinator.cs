@@ -66,6 +66,19 @@ public static class FiscalOperationCoordinator
         if (!provider.IsAvailable)
             throw new InvalidOperationException("АТОЛ недоступен. Оплата и возврат заблокированы.");
         var status = shiftProvider.GetShiftStatus();
+        if (!status.IsAvailable || status.IsOpen is null || !string.IsNullOrWhiteSpace(status.Error))
+            throw new InvalidOperationException("Не удалось достоверно определить состояние смены АТОЛ. Финансовая операция заблокирована. " +
+                (status.Error ?? "Нет подтверждённого ответа ККТ."));
+        if (status.IsOpen == false)
+        {
+            // Внутренняя смена открыта, а ККТ достоверно сообщает, что её смена закрыта.
+            // Повторно открываем только при известном состоянии «закрыта», затем сверяем ещё раз.
+            var reopened = shiftProvider.OpenShift();
+            if (!reopened.Confirmed)
+                throw new InvalidOperationException("Не удалось восстановить смену АТОЛ: " +
+                    (reopened.Error ?? "результат неизвестен") + ". Оплаты и возвраты заблокированы.");
+            status = shiftProvider.GetShiftStatus();
+        }
         var state = FiscalShiftReconciliation.Evaluate(true, status);
         if (state != FiscalShiftReconciliationState.SynchronizedOpen || !string.IsNullOrWhiteSpace(status.Error))
             throw new InvalidOperationException(FiscalShiftReconciliation.GetUserMessage(state) +
