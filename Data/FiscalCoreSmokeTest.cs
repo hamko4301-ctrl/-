@@ -142,6 +142,15 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
                 FiscalRepository.GetOperationStatus(atHandoverId) == "Confirmed" &&
                 OrderManagementRepository.Get(cashier, atHandoverOrder)?.HandoverStatus == "Issued");
 
+            var handoverRefund = RefundRepository.CreateRefund(cashier, atHandoverOrder, 10m,
+                "Card", "fc-handover-refund", "Возврат после окончательного расчёта");
+            var handoverRefundId = ReadOperationId(connection, "fiscal:refund:fc-handover-refund");
+            var handoverRefundSnapshot = ReadSnapshot(connection, handoverRefundId);
+            Add(lines, "Возврат после финального расчёта сохраняет связь с предоплатой и окончательными платежами",
+                handoverRefund.RefundId > 0 && handoverRefundSnapshot.SourcePayments.Count == 3 &&
+                handoverRefundSnapshot.SourcePayments.All(x => x.FiscalOperationId is not null && x.FiscalStatus == "Confirmed") &&
+                FiscalRepository.GetOperationStatus(handoverRefundId) == "Confirmed");
+
             var operationsBeforeReplay = ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperations");
             var attemptsBeforeReplay = ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperationAttempts WHERE FiscalOperationId=$id", mixedId);
             var replay = PaymentRepository.RegisterMixedPayment(cashier, mixedOrder, mixedParts, "fc-mixed-payment");
