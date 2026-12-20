@@ -176,6 +176,7 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
             assign.Parameters.AddWithValue("$s", shiftId); assign.Parameters.AddWithValue("$c", primaryCookId); assign.Parameters.AddWithValue("$at", Stamp(now)); assign.ExecuteNonQuery();
         }
         tx.Commit();
+        FiscalOperationCoordinator.EnsureProviderShiftOpen(shiftId);
     }
 
     public static long GetFinancialShiftId(SqliteConnection c, SqliteTransaction? tx)
@@ -329,6 +330,7 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
         if (!SameCloseSnapshot(preview, currentPreview))
             throw new InvalidOperationException("Финансовые операции изменились после пересчёта. Обновите сводку и пересчитайте наличность.");
 
+        FiscalOperationCoordinator.CloseProviderShift(shiftId);
         var start=currentPreview.OpenedAt; var end=DateTimeOffset.Now;
         decimal gross=SumForShift(c,tx,"Payments",shiftId,"Amount","IsVoided=0");
         decimal refunds=SumForShift(c,tx,"Refunds",shiftId,"Amount",null);
