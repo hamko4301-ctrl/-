@@ -109,11 +109,7 @@ public partial class MenuImportControl : UserControl
     private static void ShowInfo(string message) => MessageBox.Show(message, "Импорт меню", MessageBoxButton.OK, MessageBoxImage.Information);
     private static void ShowError(string title, Exception exception) => MessageBox.Show(exception.Message, title, MessageBoxButton.OK, MessageBoxImage.Error);
 
-    private sealed class MenuImportPreviewRow
-    {
-        public MenuImportPreviewRow(MenuImportRowPreview row) { RowNumber = row.RowNumber; Action = row.Action.ToString().ToUpperInvariant(); Category = row.SourceValues?.Category ?? row.NewValues?.Category ?? "—"; Dish = row.SourceValues?.Dish ?? row.NewValues?.Dish ?? "—"; OldPrice = row.ExistingValues is null ? "—" : row.ExistingValues.Price.ToString("0.##"); NewPrice = row.NewValues is null ? "—" : row.NewValues.Price.ToString("0.##"); OldWeight = row.ExistingValues?.Weight ?? "—"; NewWeight = row.NewValues?.Weight ?? "—"; Error = row.Error ?? string.Empty; }
-        public int RowNumber { get; } public string Category { get; } public string Dish { get; } public string Action { get; set; } public string OldPrice { get; } public string NewPrice { get; } public string OldWeight { get; } public string NewWeight { get; } public string Error { get; set; }
-    }    private void PreviewGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
+    private void PreviewGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
     {
         Dispatcher.BeginInvoke(new Action(RebuildEditedPreview), System.Windows.Threading.DispatcherPriority.Background);
     }
@@ -136,18 +132,24 @@ public partial class MenuImportControl : UserControl
             var weight = item.EditableWeight.Trim();
             if (string.IsNullOrWhiteSpace(category) || string.IsNullOrWhiteSpace(dish))
             {
-                rows.Add(original with { Action = MenuImportAction.Error, NewValues = null, Error = "Категория и название блюда обязательны." });
+                item.Action = "ERROR";
+                item.Error = "Категория и название блюда обязательны.";
+                rows.Add(original with { Action = MenuImportAction.Error, NewValues = null, Error = item.Error });
                 continue;
             }
             if (!decimal.TryParse(item.EditablePrice, NumberStyles.Number, CultureInfo.CurrentCulture, out var price) &&
                 !decimal.TryParse(item.EditablePrice, NumberStyles.Number, CultureInfo.InvariantCulture, out price))
             {
-                rows.Add(original with { Action = MenuImportAction.Error, NewValues = null, Error = "Укажите корректную цену." });
+                item.Action = "ERROR";
+                item.Error = "Укажите корректную цену.";
+                rows.Add(original with { Action = MenuImportAction.Error, NewValues = null, Error = item.Error });
                 continue;
             }
             if (price < 0)
             {
-                rows.Add(original with { Action = MenuImportAction.Error, NewValues = null, Error = "Цена не может быть отрицательной." });
+                item.Action = "ERROR";
+                item.Error = "Цена не может быть отрицательной.";
+                rows.Add(original with { Action = MenuImportAction.Error, NewValues = null, Error = item.Error });
                 continue;
             }
 
@@ -159,9 +161,9 @@ public partial class MenuImportControl : UserControl
                   price == original.ExistingValues.Price &&
                   string.Equals(weight, original.ExistingValues.Weight.Trim(), StringComparison.Ordinal)
                     ? MenuImportAction.Skip : MenuImportAction.Update;
-            rows.Add(original with { Action = action, NewValues = values, Error = action == MenuImportAction.Skip ? "Значения не изменились." : null });
             item.Action = action.ToString().ToUpperInvariant();
             item.Error = action == MenuImportAction.Skip ? "Значения не изменились." : "";
+            rows.Add(original with { Action = action, NewValues = values, Error = action == MenuImportAction.Skip ? item.Error : null });
         }
 
         var summary = new MenuImportSummary(rows.Count,
@@ -204,14 +206,14 @@ public partial class MenuImportControl : UserControl
         }
         public MenuImportRowPreview Original { get; }
         public int RowNumber { get; }
-        public string Action { get; }
+        public string Action { get; set; }
         public string Category { get; }
         public string Dish { get; }
         public string OldPrice { get; }
         public string NewPrice { get; }
         public string OldWeight { get; }
         public string NewWeight { get; }
-        public string Error { get; }
+        public string Error { get; set; }
         public string EditableCategory { get; set; }
         public string EditableDish { get; set; }
         public string EditablePrice { get; set; }
