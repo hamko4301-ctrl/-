@@ -20,7 +20,8 @@
       <Setter TargetName="tile" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF263B" BlurRadius="17" ShadowDepth="0" Opacity="0.58"/></Setter.Value></Setter>
      </Trigger>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tile" Property="BorderBrush" Value="#FFFFA0AA"/></Trigger>
-    </ControlTemplate></Setter.Value></Setter>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="MethodTile" TargetType="CheckBox">
    <Setter Property="Foreground" Value="#FFEDE7E8"/><Setter Property="FontSize" Value="15"/>
