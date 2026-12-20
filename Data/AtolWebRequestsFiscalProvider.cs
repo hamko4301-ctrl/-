@@ -43,7 +43,7 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
         _operatorInn = operatorInn;
         _settlementAddress = settlementAddress;
         _settlementPlace = settlementPlace;
-        _client = client ?? new HttpClient { Timeout = TimeSpan.FromSeconds(65) };
+        _client = client ?? new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
         _ownsClient = client is null;
         var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes(login + ":" + password));
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", credentials);
