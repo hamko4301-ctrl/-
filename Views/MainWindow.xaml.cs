@@ -22,7 +22,7 @@ public partial class MainWindow : Window
     private Dictionary<string, string> _runtimeSettings = new(StringComparer.OrdinalIgnoreCase);
 
     private static readonly string[] Times = Enumerable.Range(0, 20)
-        .Select(i => TimeSpan.FromHours(10) + TimeSpan.FromMinutes(i * 30))
+        .Select(i => TimeSpan.FromHours(10) + TimeSpan.FromMinutes(30 + i * 30))
         .Select(t => t.ToString(@"hh\:mm")).ToArray();
 
     public MainWindow(AppUser user)
@@ -92,8 +92,28 @@ public partial class MainWindow : Window
             TimeGrid.Children.Add(button);
         }
 
-        var activeCount = orders.Count;
-        NearestSubtitleText.Text = activeCount == 0 ? "Предстоящие заказы · нет активных заказов" : $"Предстоящие заказы · активных: {activeCount}";
+        var nearestCount = orders.Count(o =>
+            string.Equals(o.PickupTime, "Ближайшее", StringComparison.OrdinalIgnoreCase));
+        NearestSubtitleText.Text = nearestCount == 0
+            ? "Только заказы с пометкой «Ближайшее» · нет заказов"
+            : $"Только заказы с пометкой «Ближайшее» · {nearestCount}"; 
+        RefreshShiftDashboard();
+    }
+
+    private void RefreshShiftDashboard()
+    {
+        try
+        {
+            var summary = ShiftOrderDashboardRepository.GetCurrentShiftSummary(_user);
+            ShiftOrdersCountText.Text = summary.OrderCount.ToString();
+            ShiftExpectedAmountText.Text = summary.ExpectedAmountDisplay;
+        }
+        catch (Exception ex)
+        {
+            ShiftOrdersCountText.Text = "—";
+            ShiftExpectedAmountText.Text = "—";
+            System.Diagnostics.Debug.WriteLine("Shift dashboard summary failed: " + ex.Message);
+        }
     }
 
     private (Brush Background, Brush Border, Color Glow) GetSlotColors(IReadOnlyList<ScheduleOrder> orders, string time)
@@ -129,7 +149,7 @@ public partial class MainWindow : Window
                 var title = shiftWarning.IsExpired ? "СМЕНА ПРОСРОЧЕНА" : "СМЕНА ЗАКАНЧИВАЕТСЯ";
                 var message = shiftWarning.IsExpired
                     ? "Смена превысила 20 часов. Новые платежи и возвраты заблокированы; закройте смену."
-                    : "До окончания кассовой смены остался один час. Подготовьте пересчёт и закрытие.";
+                    : "До окончания кассовой смены осталось два часа. Подготовьте пересчёт и закрытие.";
                 ShowNotification(title, message);
             }
             var fresh = NotificationRepository.GetOrdersAfter(_lastSeenOrderId);
@@ -231,14 +251,17 @@ public partial class MainWindow : Window
     {
         try
         {
-            var allOrders = ScheduleRepository.GetOrders(_user, _selectedDate);
-            var nearestSpecial = allOrders.FirstOrDefault(o => string.Equals(o.PickupTime, "Ближайшее", StringComparison.OrdinalIgnoreCase));
-            var orders = allOrders.Where(o => TimeSpan.TryParse(o.PickupTime, out var t) && (_selectedDate.Date > DateTime.Today || _selectedDate.Date == DateTime.Today && t >= DateTime.Now.TimeOfDay))
-                .OrderBy(o => TimeSpan.Parse(o.PickupTime)).ToList();
-            if (nearestSpecial != null) { new TimeSlotOrdersWindow(_user, _selectedDate, "Ближайшее") { Owner = this }.ShowDialog(); BuildTimeTiles(); return; }
-            if (orders.Count == 0) { MessageBox.Show("На выбранный день нет предстоящих заказов.", "Ближайшее"); return; }
-            var time = orders[0].PickupTime;
-            new TimeSlotOrdersWindow(_user, _selectedDate, time) { Owner = this }.ShowDialog(); BuildTimeTiles();
+            var nearestOrders = ScheduleRepository.GetOrders(_user, _selectedDate)
+                .Where(o => string.Equals(o.PickupTime, "Ближайшее", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (nearestOrders.Count == 0)
+            {
+                MessageBox.Show("На выбранный день нет заказов с пометкой «Ближайшее». Заказы с конкретным временем находятся в своих временных ячейках.",
+                    "Ближайшее", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            new TimeSlotOrdersWindow(_user, _selectedDate, "Ближайшее") { Owner = this }.ShowDialog();
+            BuildTimeTiles();
         }
         catch (Exception ex) { MessageBox.Show("Не удалось открыть ближайшие заказы: " + ex.Message, "Ошибка"); }
     }
