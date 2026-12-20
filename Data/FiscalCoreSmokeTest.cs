@@ -83,8 +83,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             var mixedParts = new[]
             {
                 new PaymentPart("Cash", 300m, 350m, 300m, 50m),
-                new PaymentPart("Card", 100m, 0m, 0m, 0m),
-                new PaymentPart("Transfer", 50m, 0m, 0m, 0m)
+                new PaymentPart("Card", 150m, 0m, 0m, 0m)
             };
             var mixedPayment = PaymentRepository.RegisterMixedPayment(cashier, mixedOrder, mixedParts, "fc-mixed-payment");
             var mixedKey = "fiscal:payment:fc-mixed-payment";
