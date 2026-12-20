@@ -11,6 +11,19 @@ public static class FiscalOperationCoordinator
     private static bool _testProviderExplicitlyEnabled;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
+    public static void ConfigureProductionProvider(IFiscalProvider? provider)
+    {
+        if (provider?.IsTestProvider == true)
+            throw new InvalidOperationException("В рабочую конфигурацию нельзя устанавливать тестовый фискальный провайдер.");
+        lock (ProviderSync)
+        {
+            if (_testProviderExplicitlyEnabled)
+                throw new InvalidOperationException("Нельзя заменять провайдер во время активного тестового режима.");
+            _provider = provider;
+            _testProviderExplicitlyEnabled = false;
+        }
+    }
+
     internal static IDisposable UseProviderForTesting(IFiscalProvider provider)
     {
 #if !DEBUG
