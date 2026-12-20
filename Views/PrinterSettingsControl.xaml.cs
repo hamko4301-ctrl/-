@@ -40,6 +40,12 @@ public partial class PrinterSettingsControl : UserControl
                 if (s.ReceiptType == "Kitchen") Set(KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo, s with { PaperWidthMm = 80, FontSize = s.FontSize >= 15 ? 16 : s.FontSize >= 13 ? 14 : 12, TextAlignment = "Left", LogoPath = null });
                 else Set(ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo, s);
             }
+            var layout = ReceiptPrintingRepository.GetKitchenLayout();
+            SelectText(KitchenDishFont, layout.DishNameFontSize);
+            SelectText(KitchenQuantityFont, layout.QuantityFontSize);
+            SelectText(KitchenDetailsFont, layout.DetailsFontSize);
+            SelectText(KitchenCardSpacing, layout.CardSpacing);
+            KitchenFrameEnabled.IsChecked = layout.FrameEnabled;
         }
         catch (Exception ex) { StatusText.Text = ex.Message; }
     }
@@ -54,6 +60,12 @@ public partial class PrinterSettingsControl : UserControl
         align.SelectedItem = align.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string?)x.Tag == s.TextAlignment);
         enabled.IsChecked = s.IsEnabled; logo.Text = s.LogoPath ?? "";
     }
+    private static void SelectText(ComboBox box, double value)
+    {
+        var text = value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        box.SelectedItem = box.Items.Cast<ComboBoxItem>().FirstOrDefault(x => string.Equals(x.Content?.ToString(), text, StringComparison.Ordinal));
+        if (box.SelectedItem is null) box.SelectedIndex = 0;
+    }
     private static ReceiptPrinterSetting Read(string type, ListBox printer, ComboBox width, ComboBox copies, ComboBox font, ComboBox align, CheckBox enabled, TextBox logo)
     {
         int w = int.Parse((string)((ComboBoxItem)width.SelectedItem!).Tag);
@@ -67,6 +79,12 @@ public partial class PrinterSettingsControl : UserControl
         try
         {
             var user = _user ?? throw new InvalidOperationException("Пользователь не инициализирован.");
+            ReceiptPrintingRepository.SaveKitchenLayout(user, new KitchenReceiptLayout(
+                double.Parse((KitchenDishFont.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "21", System.Globalization.CultureInfo.InvariantCulture),
+                double.Parse((KitchenQuantityFont.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "28", System.Globalization.CultureInfo.InvariantCulture),
+                double.Parse((KitchenDetailsFont.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "10", System.Globalization.CultureInfo.InvariantCulture),
+                KitchenFrameEnabled.IsChecked == true,
+                double.Parse((KitchenCardSpacing.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "5", System.Globalization.CultureInfo.InvariantCulture)));
             ReceiptPrintingRepository.SaveSettings(user, Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo));
             ReceiptPrintingRepository.SaveSettings(user, Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo));
             StatusText.Text = "Настройки сохранены.";
