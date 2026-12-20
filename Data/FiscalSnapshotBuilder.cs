@@ -47,6 +47,12 @@ internal static class FiscalSnapshotBuilder
         var payments = ReadPayments(connection, transaction, paymentIds);
         if (payments.Count != paymentIds.Count || payments.Any(x => x.UserId != actor.Id || x.ShiftId != shiftId))
             throw new InvalidOperationException("Платёжные строки не совпадают с исполнителем или текущей сменой.");
+        var existingSourcePayments = ReadSourcePayments(connection, transaction, orderId)
+            .Where(x => !paymentIds.Contains(x.PaymentId)).ToArray();
+        if (existingSourcePayments.Any(x => x.FiscalOperationId is null ||
+            !string.Equals(x.FiscalStatus, "Confirmed", StringComparison.Ordinal) ||
+            string.IsNullOrWhiteSpace(x.FiscalDocumentNumber)))
+            throw new InvalidOperationException("Предыдущая оплата не подтверждена фискально. Новые платежи по заказу временно заблокированы до сверки.");
         var operationAt = payments.Min(x => x.CreatedAt);
         var prepayment = ReadPrepaymentDocument(connection, transaction, orderId);
         var document = new FiscalDocumentSnapshot(1, operationType, orderId, order.OrderNumber,
