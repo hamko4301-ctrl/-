@@ -41,6 +41,8 @@ public static class FiscalOperationCoordinator
             status = closedExpired.Status;
         }
 
+        if (!string.IsNullOrWhiteSpace(status.Error))
+            throw new InvalidOperationException("ККТ не готова к фискализации: " + status.Error);
         if (status.IsOpen == true) return;
         var opened = shiftProvider.OpenShift();
         if (!opened.Confirmed)
@@ -58,6 +60,8 @@ public static class FiscalOperationCoordinator
         if (!status.IsAvailable || status.IsOpen is null)
             throw new InvalidOperationException("Не удалось подтвердить состояние смены АТОЛ: " + (status.Error ?? "неизвестная ошибка"));
         if (status.IsOpen == false) return;
+        if (!string.IsNullOrWhiteSpace(status.Error) && status.Error != "expired")
+            throw new InvalidOperationException("ККТ не готова к закрытию смены: " + status.Error);
         var closed = shiftProvider.CloseShift();
         if (!closed.Confirmed)
             throw new InvalidOperationException("Не удалось закрыть смену АТОЛ: " + (closed.Error ?? "результат неизвестен"));
