@@ -7,6 +7,7 @@ namespace FeniksBagan;
 public partial class App : Application
 {
     private AutomaticBackupService? _backupService;
+    private AtolWebRequestsFiscalProvider? _atolFiscalProvider;
 
     private void Application_Startup(object sender, StartupEventArgs e)
     {
@@ -103,6 +104,8 @@ public partial class App : Application
         try
         {
             Database.Initialize();
+            _atolFiscalProvider = AtolWebRequestsFiscalProvider.TryCreateFromSettings();
+            FiscalOperationCoordinator.ConfigureProductionProvider(_atolFiscalProvider);
             FiscalOperationCoordinator.RecoverAtStartup();
             SystemDiagnosticsRepository.WriteEvent("INFO", "Startup", "Приложение запускается; миграция БД выполнена.");
             _backupService = new AutomaticBackupService();
@@ -138,6 +141,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _backupService?.Dispose();
+        _atolFiscalProvider?.Dispose();
         SystemDiagnosticsRepository.WriteEvent("INFO", "Shutdown", "Приложение завершает работу.");
         base.OnExit(e);
     }
