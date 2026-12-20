@@ -56,7 +56,10 @@ public partial class TimeSlotOrdersWindow : Window
     private AppUser? RequestAdministrator()
     {
         var prompt = new AdminPasswordWindow { Owner = this };
-        return prompt.ShowDialog() == true ? prompt.Administrator : null;
+        if (prompt.ShowDialog() != true || prompt.Administrator is null) return null;
+        // Временное право администратора только для текущего действия;
+        // в истории сохраняется фактический сотрудник.
+        return new AppUser(_user.Id, _user.DisplayName, _user.Login, "Administrator", _user.IsTestMode);
     }
 
     private void Details_Click(object sender, RoutedEventArgs e)
