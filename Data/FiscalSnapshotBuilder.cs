@@ -53,7 +53,7 @@ internal static class FiscalSnapshotBuilder
             Array.Empty<FiscalRefundPartSnapshot>(), Array.Empty<FiscalReturnLineSnapshot>(),
             Array.Empty<FiscalSourcePaymentSnapshot>(), shiftId, actor.Id, ReadUserName(connection, transaction, actor.Id),
             paymentIds.ToArray(), null, prepayment.Id, prepayment.Number,
-            new FiscalTaxAttributesSnapshot("NotConfigured", null, null, null, null));
+            ReadTaxAttributes(connection, transaction));
         var payload = JsonSerializer.Serialize(document, JsonOptions);
         return (payload, FiscalRepository.ComputeSnapshotHash(payload), document);
     }
@@ -86,9 +86,34 @@ internal static class FiscalSnapshotBuilder
             actualSplits.Select(x => new FiscalRefundPartSnapshot(x.Method, x.Amount)).ToArray(),
             returnItems, sourcePayments, shiftId, actor.Id, ReadUserName(connection, transaction, actor.Id),
             Array.Empty<long>(), refundId, prepayment.Id, prepayment.Number,
-            new FiscalTaxAttributesSnapshot("NotConfigured", null, null, null, null));
+            ReadTaxAttributes(connection, transaction));
         var payload = JsonSerializer.Serialize(document, JsonOptions);
         return (payload, FiscalRepository.ComputeSnapshotHash(payload), document);
+    }
+
+    private static FiscalTaxAttributesSnapshot ReadTaxAttributes(
+        SqliteConnection connection, SqliteTransaction? transaction)
+    {
+        string Read(string key)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "SELECT Value FROM AppSettings WHERE Key=$key LIMIT 1";
+            command.Parameters.AddWithValue("$key", key);
+            return Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "";
+        }
+
+        var taxSystem = Read("FiscalTaxSystem");
+        var vatMode = Read("FiscalVatMode");
+        var subjectType = Read("FiscalSubjectType");
+        var configured = !string.IsNullOrWhiteSpace(taxSystem) &&
+            !string.IsNullOrWhiteSpace(vatMode) && !string.IsNullOrWhiteSpace(subjectType);
+        return new FiscalTaxAttributesSnapshot(
+            configured ? "Configured" : "NotConfigured",
+            string.IsNullOrWhiteSpace(taxSystem) ? null : taxSystem,
+            string.IsNullOrWhiteSpace(vatMode) ? null : vatMode,
+            string.IsNullOrWhiteSpace(subjectType) ? null : subjectType,
+            null);
     }
 
     private static OrderData ReadOrder(SqliteConnection connection, SqliteTransaction? transaction, long orderId)
