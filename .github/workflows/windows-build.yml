@@ -57,6 +57,11 @@ jobs:
         run: |
           $env:FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+      - name: Fiscal shift reconciliation smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_FISCAL_SHIFT_RECONCILIATION_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
       - name: Fiscal shift smoke test
         shell: pwsh
         run: |
