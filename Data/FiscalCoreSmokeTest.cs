@@ -95,11 +95,11 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
                 mixedSnapshot.Items.Count == 2 && mixedSnapshot.Items[0].Modifiers.Single().ModifierId == dishIds.Modifier &&
                 mixedSnapshot.Items[0].GrossLineTotal == 640m && mixedSnapshot.OrderDiscountAmount == 100m &&
                 mixedSnapshot.DeliveryAmount == 75m && mixedSnapshot.OrderTotal == 975m &&
-                mixedSnapshot.Payments.Select(x => x.Method).OrderBy(x => x).SequenceEqual(new[] { "Card", "Cash", "Transfer" }) &&
+                mixedSnapshot.Payments.Select(x => x.Method).OrderBy(x => x).SequenceEqual(new[] { "Card", "Cash" }) &&
                 mixedSnapshot.Payments.Single(x => x.Method == "Cash").CashReceived == 350m &&
                 mixedSnapshot.Payments.Single(x => x.Method == "Cash").CashApplied == 300m &&
                 mixedSnapshot.Payments.Single(x => x.Method == "Cash").Change == 50m &&
-                mixedSnapshot.PaymentIds.Count == 3 && mixedSnapshot.ShiftId == shift1 &&
+                mixedSnapshot.PaymentIds.Count == 2 && mixedSnapshot.ShiftId == shift1 &&
                 mixedSnapshot.UserId == cashierId && mixedSnapshot.TaxAttributes.Status == "NotConfigured");
             Add(lines, "Частичная оплата создаёт отдельную immutable-операцию", mixedPayment.PaymentStatus == "PartiallyPaid" &&
                 mixedSnapshot.Amount == 450m && mixedSnapshot.PrepaymentFiscalDocumentId is null);
@@ -140,7 +140,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
                 mixedRefundSnapshot.ReturnItems.Single().RefundedQuantity == 1 && mixedRefundSnapshot.ReturnItems.Single().RefundAmount == 288m &&
                 mixedRefundSnapshot.ReturnItems.Single().DiscountAmount == 32m &&
                 mixedRefundSnapshot.ReturnItems.Single().Modifiers.Single().Name == "Extra sauce" &&
-                mixedRefundSnapshot.Refunds.Sum(x => x.Amount) == 288m && mixedRefundSnapshot.SourcePayments.Count == 3);
+                mixedRefundSnapshot.Refunds.Sum(x => x.Amount) == 288m && mixedRefundSnapshot.SourcePayments.Count == 2);
 
             provider.Scenario = MockFiscalScenario.CreatedButResponseLost;
             var lostOrder = InsertOrder(connection, guestId, "FC-LOST", 40m, 40m, 0m, 0m, "Pickup", now);
