@@ -10,7 +10,7 @@ public partial class App : Application
     private AtolWebRequestsFiscalProvider? _atolFiscalProvider;
     private SplashWindow? _startupSplash;
 
-    private void Application_Startup(object sender, StartupEventArgs e)
+    private async void Application_Startup(object sender, StartupEventArgs e)
     {
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
