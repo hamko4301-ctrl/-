@@ -37,7 +37,7 @@ public static class PaymentRepository
     private static string Money(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
     private static decimal ReadMoney(string value) => decimal.Parse(value, CultureInfo.InvariantCulture);
     private static readonly HashSet<string> Methods = new(StringComparer.Ordinal)
-        { "Cash", "Card", "Transfer" };
+        { "Cash", "Card" };
 
     public static IReadOnlyList<OrderPaymentSummary> GetOrders(AppUser actor, bool unpaidOnly = false, bool archivedOnly = false)
     {
@@ -135,7 +135,7 @@ public static class PaymentRepository
     }
 
     public static PaymentBatchResult RegisterMixedPayment(AppUser actor, long orderId,
-        IReadOnlyList<PaymentPart> parts, string batchKey)
+        IReadOnlyList<PaymentPart> parts, string batchKey, bool isFinalSettlement = false)
     {
         RequireCashier(actor);
         if (parts is null || parts.Count == 0)
@@ -145,7 +145,7 @@ public static class PaymentRepository
 
         var normalized = parts.Select(x =>
         {
-            if (!Methods.Contains(x.Method)) throw new ArgumentException("Выберите наличные, банковскую карту или перевод.");
+            if (!Methods.Contains(x.Method)) throw new ArgumentException("Доступны только наличные и банковская карта. Приём переводов отключён.");
             var amount = decimal.Round(x.Amount, 2, MidpointRounding.AwayFromZero);
             if (amount <= 0m) throw new ArgumentOutOfRangeException(nameof(x.Amount), "Сумма способа оплаты должна быть больше нуля.");
             if (x.Method == "Cash")
@@ -260,9 +260,18 @@ public static class PaymentRepository
                     throw new InvalidOperationException("Отменённый заказ оплатить нельзя.");
             }
             if (current.PaymentStatus == "Refunded") throw new InvalidOperationException("Заказ полностью возвращён. Для нового расчёта создайте отдельный заказ.");
+            using (var issued = c.CreateCommand())
+            {
+                issued.CommandText = "SELECT HandoverStatus FROM Orders WHERE Id=$id";
+                issued.Parameters.AddWithValue("$id", orderId);
+                if (string.Equals(Convert.ToString(issued.ExecuteScalar(), CultureInfo.InvariantCulture), "Issued", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Выданный заказ нельзя доплачивать. Возвраты оформляются отдельно.");
+            }
             if (current.Remaining <= 0m) throw new InvalidOperationException("Заказ уже оплачен полностью.");
             if (batchTotal > current.Remaining)
                 throw new InvalidOperationException($"Сумма оплаты превышает остаток к оплате ({current.Remaining:0.00} ₽).");
+            if (isFinalSettlement && batchTotal != current.Remaining)
+                throw new InvalidOperationException($"Для окончательного расчёта при выдаче необходимо внести весь остаток: {current.Remaining:0.00} ₽.");
 
             var shiftId = StaffShiftRepository.GetFinancialShiftId(c, null);
             var now = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture);
@@ -312,8 +321,10 @@ public static class PaymentRepository
 
             long? fiscalOperationId = actor.IsTestMode
                 ? null
-                : FiscalRepository.CreatePaymentOperation(c, null, actor, orderId, shiftId, batchKey, normalized,
-                    finalPaymentIds, batchTotal);
+                : isFinalSettlement
+                    ? FiscalRepository.CreateBalanceOperation(c, null, actor, orderId, shiftId, finalPaymentIds, batchKey)
+                    : FiscalRepository.CreatePaymentOperation(c, null, actor, orderId, shiftId, batchKey, normalized,
+                        finalPaymentIds, batchTotal);
 
             using (var commit = c.CreateCommand()) { commit.CommandText = "COMMIT"; commit.ExecuteNonQuery(); }
             if (fiscalOperationId is long operationId)
@@ -331,7 +342,7 @@ public static class PaymentRepository
     public static PaymentResult RegisterPaymentLegacy(AppUser actor, long orderId, string method, decimal amount, string paymentKey)
     {
         RequireCashier(actor);
-        if (!Methods.Contains(method)) throw new ArgumentException("Выберите наличные, банковскую карту или перевод.");
+        if (!Methods.Contains(method)) throw new ArgumentException("Выберите наличные или банковскую карту.");
         amount = decimal.Round(amount,2,MidpointRounding.AwayFromZero);
         if (amount <= 0m) throw new ArgumentOutOfRangeException(nameof(amount),"Сумма платежа должна быть больше нуля.");
         if (string.IsNullOrWhiteSpace(paymentKey) || paymentKey.Length > 80) throw new ArgumentException("Некорректный ключ платежа.");
@@ -371,6 +382,14 @@ public static class PaymentRepository
         var current=ReadSummary(c,tx,orderId);
         if(current is null) throw new InvalidOperationException("Заказ не найден.");
         if(current.PaymentStatus == "Refunded") throw new InvalidOperationException("Заказ полностью возвращён. Для нового расчёта создайте отдельный заказ.");
+        using (var issued = c.CreateCommand())
+        {
+            issued.Transaction = tx;
+            issued.CommandText = "SELECT HandoverStatus FROM Orders WHERE Id=$id";
+            issued.Parameters.AddWithValue("$id", orderId);
+            if (string.Equals(Convert.ToString(issued.ExecuteScalar(), CultureInfo.InvariantCulture), "Issued", StringComparison.Ordinal))
+                throw new InvalidOperationException("Выданный заказ нельзя доплачивать. Возвраты оформляются отдельно.");
+        }
         using (var cancelled = c.CreateCommand())
         {
             cancelled.Transaction=tx;

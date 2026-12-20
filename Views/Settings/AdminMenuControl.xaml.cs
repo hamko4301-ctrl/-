@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using FeniksBagan.Data;
 
@@ -60,6 +61,13 @@ public partial class AdminMenuControl : UserControl
         CategoryDetails.Text = c == null ? "Категория не выбрана." : $"Название: {c.Name}\nИконка: {c.Icon}\nФото: {c.PhotoPath ?? "не задано"}";
         var d = SelectedDish;
         DishDetails.Text = d == null ? "Блюдо не выбрано." : $"{d.Name}\nЦена: {d.Price:0.00} ₽\nВес / объём: {d.Weight}\nФото: {d.PhotoPath ?? "не задано"}";
+        DishPhotoPreview.Source = null;
+        DishPhotoPreview.Visibility = Visibility.Collapsed;
+        if (d is not null && !string.IsNullOrWhiteSpace(d.PhotoPath) && File.Exists(d.PhotoPath))
+        {
+            try { var preview = new BitmapImage(); preview.BeginInit(); preview.CacheOption = BitmapCacheOption.OnLoad; preview.UriSource = new Uri(d.PhotoPath, UriKind.Absolute); preview.EndInit(); preview.Freeze(); DishPhotoPreview.Source = preview; DishPhotoPreview.Visibility = Visibility.Visible; }
+            catch { /* Повреждённое изображение не должно ломать редактор меню. */ }
+        }
         var m = SelectedModifier;
         ModifierDetails.Text = m == null ? "Модификатор не выбран." : $"{m.Name}\nЦена: {m.Price:0.00} ₽";
     }
@@ -116,6 +124,33 @@ public partial class AdminMenuControl : UserControl
         var category = MenuRepository.Categories().FirstOrDefault(x => string.Equals(x.Name, categoryName.Trim(), StringComparison.CurrentCultureIgnoreCase)); if (category == null) { Info("Указанная категория не найдена."); return; }
         var photo = Ask("Путь к фотографии (пусто — без фото)", d.PhotoPath ?? ""); if (photo == null) return;
         try { EnsureInitialized(); MenuRepository.UpdateDish(_user!, d.Id, category.Id, name, price, weight, string.IsNullOrWhiteSpace(photo) ? null : photo); ReloadAll(); SetStatus("Блюдо изменено.", true); } catch (Exception ex) { Error(ex); SetStatus(ex.Message, false); }
+    }
+
+    private void UploadDishPhoto_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedDish is not { } dish) { Info("Сначала выберите блюдо."); return; }
+        var picker = new OpenFileDialog { Title = "Выберите фотографию блюда", Filter = "Изображения|*.png;*.jpg;*.jpeg;*.webp;*.bmp", CheckFileExists = true };
+        if (picker.ShowDialog(Window.GetWindow(this)) != true) return;
+        try
+        {
+            var preview = new BitmapImage(); preview.BeginInit(); preview.CacheOption = BitmapCacheOption.OnLoad; preview.UriSource = new Uri(picker.FileName, UriKind.Absolute); preview.EndInit(); preview.Freeze();
+            var panel = new StackPanel { Margin = new Thickness(14) };
+            panel.Children.Add(new TextBlock { Text = "Предпросмотр фотографии блюда: " + dish.Name, FontSize = 18, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) });
+            panel.Children.Add(new Image { Source = preview, Stretch = System.Windows.Media.Stretch.Uniform, MaxWidth = 620, MaxHeight = 440, Margin = new Thickness(12) });
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var cancel = new Button { Content = "ОТМЕНА", MinWidth = 130, Margin = new Thickness(5) };
+            var confirm = new Button { Content = "СОХРАНИТЬ ФОТОГРАФИЮ", MinWidth = 230, Margin = new Thickness(5), IsDefault = true };
+            actions.Children.Add(cancel); actions.Children.Add(confirm); panel.Children.Add(actions);
+            var dialog = DialogWindow("Фотография блюда", panel, 720, 600); dialog.Owner = Window.GetWindow(this);
+            cancel.Click += (_, _) => dialog.DialogResult = false; confirm.Click += (_, _) => dialog.DialogResult = true;
+            if (dialog.ShowDialog() != true) return;
+            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FeniksBagan", "MenuImages"); Directory.CreateDirectory(directory);
+            var target = Path.Combine(directory, Guid.NewGuid().ToString("N") + Path.GetExtension(picker.FileName).ToLowerInvariant()); File.Copy(picker.FileName, target, false);
+            EnsureInitialized(); var category = SelectedDishCategory ?? throw new InvalidOperationException("Категория блюда не выбрана.");
+            MenuRepository.UpdateDish(_user!, dish.Id, category.Id, dish.Name, dish.Price, dish.Weight, target);
+            RefreshDishes(); DishesList.SelectedItem = MenuRepository.Dishes(category.Id).FirstOrDefault(x => x.Id == dish.Id); RefreshDetails(); SetStatus("Фотография блюда сохранена.", true);
+        }
+        catch (Exception ex) { Error(ex); SetStatus("Не удалось загрузить фотографию: " + ex.Message, false); }
     }
 
     private void DeleteDish_Click(object sender, RoutedEventArgs e)

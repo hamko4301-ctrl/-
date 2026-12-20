@@ -18,6 +18,11 @@ public sealed record ReceiptPrintJob(long Id, long? OrderId, long? PaymentId, st
 }
 public sealed record ReceiptPrintResult(bool Success, string Message);
 public sealed record KitchenReceiptLayout(double DishNameFontSize, double QuantityFontSize, double DetailsFontSize, bool FrameEnabled, double CardSpacing);
+public sealed record ClientReceiptLayout(
+    string VenueName, string VenueAddress, string QrPath, string ThankYou, string ElementOrder,
+    double TitleFontSize, double ItemFontSize, double LineSpacing, double PagePadding,
+    bool ShowLogo, bool ShowVenueName, bool ShowTitle, bool ShowGuest, bool ShowPickup,
+    bool ShowItems, bool ShowTotal, bool ShowPrepayment, bool ShowBalance, bool ShowQr, bool ShowAddress, bool ShowThanks);
 
 /// <summary>Настройки и журнал печати. Ошибка печати никогда не отменяет заказ или платёж.</summary>
 public static class ReceiptPrintingRepository
@@ -33,6 +38,67 @@ public static class ReceiptPrintingRepository
             Math.Clamp(ReadDouble(settings, "KitchenDetailsFontSize", 10), 8, 16),
             !settings.TryGetValue("KitchenFrameEnabled", out var frame) || frame != "0",
             Math.Clamp(ReadDouble(settings, "KitchenCardSpacing", 5), 0, 12));
+    }
+
+    public static ClientReceiptLayout GetClientLayout()
+    {
+        var s = SettingsRepository.GetAll();
+        string Read(string key, string fallback) => s.TryGetValue(key, out var value) ? value : fallback;
+        bool Flag(string key, bool fallback = true) => s.TryGetValue(key, out var value) ? value == "1" : fallback;
+        return new ClientReceiptLayout(
+            Read("ClientVenueName", Read("VenueName", "ФЕНИКС-БАГАН")),
+            Read("ClientVenueAddress", ""),
+            Read("ClientQrPath", ""),
+            Read("ClientThankYou", "Спасибо за ваш заказ!"),
+            Read("ClientElementOrder", "Logo,VenueName,Title,Guest,Pickup,Items,Total,Prepayment,Balance,Qr,Address,Thanks"),
+            double.TryParse(Read("ClientTitleFontSize", "14"), CultureInfo.InvariantCulture, out var titleFont) ? Math.Clamp(titleFont, 8, 24) : 14,
+            double.TryParse(Read("ClientItemFontSize", "10"), CultureInfo.InvariantCulture, out var itemFont) ? Math.Clamp(itemFont, 7, 18) : 10,
+            double.TryParse(Read("ClientLineSpacing", "2"), CultureInfo.InvariantCulture, out var lineSpacing) ? Math.Clamp(lineSpacing, 0, 10) : 2,
+            double.TryParse(Read("ClientPagePadding", "7"), CultureInfo.InvariantCulture, out var pagePadding) ? Math.Clamp(pagePadding, 0, 20) : 7,
+            Flag("ClientShowLogo"), Flag("ClientShowVenueName"), Flag("ClientShowTitle"), Flag("ClientShowGuest"),
+            Flag("ClientShowPickup"), Flag("ClientShowItems"), Flag("ClientShowTotal"), Flag("ClientShowPrepayment"),
+            Flag("ClientShowBalance"), Flag("ClientShowQr"), Flag("ClientShowAddress"), Flag("ClientShowThanks"));
+    }
+
+    public static void SaveClientLayout(AppUser actor, ClientReceiptLayout layout)
+    {
+        RequireAdmin(actor);
+        if (layout.VenueName.Length > 120 || layout.VenueAddress.Length > 300 || layout.ThankYou.Length > 200)
+            throw new ArgumentException("Текстовые поля гостевого чека слишком длинные.");
+        if (layout.TitleFontSize is < 8 or > 24 || layout.ItemFontSize is < 7 or > 18 ||
+            layout.LineSpacing is < 0 or > 10 || layout.PagePadding is < 0 or > 20)
+            throw new ArgumentException("Проверьте размеры текста и отступы гостевого чека.");
+        var allowed = new HashSet<string>(new[] { "Logo","VenueName","Title","Guest","Pickup","Items","Total","Prepayment","Balance","Qr","Address","Thanks" }, StringComparer.Ordinal);
+        var order = layout.ElementOrder.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (order.Length != allowed.Count || order.Distinct(StringComparer.Ordinal).Count() != allowed.Count || order.Any(x => !allowed.Contains(x)))
+            throw new ArgumentException("Проверьте порядок элементов гостевого чека.");
+        SettingsRepository.Save(new Dictionary<string, string>
+        {
+            ["ClientVenueName"] = layout.VenueName.Trim(), ["ClientVenueAddress"] = layout.VenueAddress.Trim(),
+            ["ClientQrPath"] = layout.QrPath.Trim(), ["ClientThankYou"] = layout.ThankYou.Trim(),
+            ["ClientElementOrder"] = string.Join(",", order),
+            ["ClientTitleFontSize"] = layout.TitleFontSize.ToString(CultureInfo.InvariantCulture),
+            ["ClientItemFontSize"] = layout.ItemFontSize.ToString(CultureInfo.InvariantCulture),
+            ["ClientLineSpacing"] = layout.LineSpacing.ToString(CultureInfo.InvariantCulture),
+            ["ClientPagePadding"] = layout.PagePadding.ToString(CultureInfo.InvariantCulture),
+            ["ClientShowLogo"] = layout.ShowLogo ? "1" : "0", ["ClientShowVenueName"] = layout.ShowVenueName ? "1" : "0",
+            ["ClientShowTitle"] = layout.ShowTitle ? "1" : "0", ["ClientShowGuest"] = layout.ShowGuest ? "1" : "0",
+            ["ClientShowPickup"] = layout.ShowPickup ? "1" : "0", ["ClientShowItems"] = layout.ShowItems ? "1" : "0",
+            ["ClientShowTotal"] = layout.ShowTotal ? "1" : "0", ["ClientShowPrepayment"] = layout.ShowPrepayment ? "1" : "0",
+            ["ClientShowBalance"] = layout.ShowBalance ? "1" : "0", ["ClientShowQr"] = layout.ShowQr ? "1" : "0",
+            ["ClientShowAddress"] = layout.ShowAddress ? "1" : "0", ["ClientShowThanks"] = layout.ShowThanks ? "1" : "0"
+        });
+    }
+
+    public static FlowDocument BuildClientPreview(ReceiptPrinterSetting setting, ClientReceiptLayout layout)
+    {
+        var sample = new OrderDetails(0, "ТЕСТ-001", "Тестовый гость", "+7 900 000-00-00", "Pickup",
+            DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "18:30",
+            DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture), null, "Ready", "NotIssued",
+            "PartiallyPaid", "", false, null, null, 1250m, 0m, 0m, 1250m, null,
+            new[] { new OrderLineDetail("ТЕСТОВОЕ БЛЮДО", "1 порция", null, 2, 625m, 0m, 1250m, "") });
+        return BuildClientReceiptDocument(sample, setting, layout, new OrderPaymentSummary(0, "ТЕСТ-001", "Тестовый гость",
+            "Pickup", sample.CreatedAt, 1250m, 500m, 750m, "PartiallyPaid"));
     }
 
     public static void SaveKitchenLayout(AppUser actor, KitchenReceiptLayout layout)
@@ -126,7 +192,7 @@ Copies=excluded.Copies,IsEnabled=excluded.IsEnabled,FontSize=excluded.FontSize,T
         try
         {
             var order = OrderManagementRepository.Get(actor, orderId, includeGuestPhone: receiptType == "Kitchen") ?? throw new InvalidOperationException("Заказ не найден.");
-            return PrintCore(order, receiptType, null);
+            return PrintCore(actor, order, receiptType, null);
         }
         catch (Exception ex) { return new(false, "Не удалось подготовить чек. Заказ не изменён.\n" + ex.Message); }
     }
@@ -139,7 +205,7 @@ Copies=excluded.Copies,IsEnabled=excluded.IsEnabled,FontSize=excluded.FontSize,T
             var order = OrderManagementRepository.Get(actor, orderId) ?? throw new InvalidOperationException("Заказ не найден.");
             var payment = PaymentRepository.GetPaymentHistory(actor, orderId).FirstOrDefault(p => p.Id == paymentId)
                 ?? throw new InvalidOperationException("Платёж не найден.");
-            return PrintCore(order, "Payment", payment);
+            return PrintCore(actor, order, "Payment", payment);
         }
         catch (Exception ex) { return new(false, "Не удалось подготовить чек оплаты. Платёж сохранён.\n" + ex.Message); }
     }
@@ -191,20 +257,20 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         q.Parameters.AddWithValue("$printed", status == "Printed" ? DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture) : DBNull.Value); q.ExecuteNonQuery();
     }
 
-    public static ReceiptPrintResult PrintTest(AppUser actor, string receiptType)
+    public static ReceiptPrintResult PrintTest(AppUser actor, string receiptType, ReceiptPrinterSetting? currentSetting = null, ClientReceiptLayout? currentClientLayout = null)
     {
         RequireAdmin(actor);
         if (receiptType is not ("Kitchen" or "Client")) throw new ArgumentException("Неизвестный тип чека.");
         try
         {
-            var setting = GetSettings().First(s => s.ReceiptType == receiptType);
+            var setting = currentSetting ?? GetSettings().First(s => s.ReceiptType == receiptType);
             if (receiptType == "Kitchen") setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
             var printers = SelectedPrinters(setting);
             if (!setting.IsEnabled || printers.Length == 0) return new(false, "Принтер не настроен или отключён.");
             var errors = new List<string>();
             foreach (var printer in printers)
             {
-                try { SendToPrinter(setting with { PrinterName = printer }, BuildTestDocument(setting)); TryLog(null, null, "Test", "Printed", printer, null); }
+                try { SendToPrinter(setting with { PrinterName = printer }, receiptType == "Client" ? BuildClientPreview(setting, currentClientLayout ?? GetClientLayout()) : BuildTestDocument(setting)); TryLog(null, null, "Test", "Printed", printer, null); }
                 catch (Exception ex) { errors.Add(printer + ": " + ex.Message); TryLog(null, null, "Test", "Failed", printer, ex.Message); }
             }
             return errors.Count == 0 ? new(true, "Тестовые чеки отправлены на все выбранные принтеры.") : new(false, "Ошибки печати: " + string.Join("; ", errors));
@@ -215,7 +281,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         }
     }
 
-    private static ReceiptPrintResult PrintCore(OrderDetails order, string type, PaymentEntry? payment)
+    private static ReceiptPrintResult PrintCore(AppUser actor, OrderDetails order, string type, PaymentEntry? payment)
     {
         var settingType = type == "Kitchen" ? "Kitchen" : "Client";
         var setting = GetSettings().First(s => s.ReceiptType == settingType);
@@ -226,14 +292,24 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             TryLog(order.Id, payment?.Id, type, "Failed", setting.PrinterName, "Принтер не настроен или автоматическая печать отключена.");
             return new(false, "Печать не настроена: проверьте назначение принтеров в настройках.");
         }
-        if (type == "Client" && order.PaymentStatus != "Paid") return new(false, "Клиентский чек доступен после полной оплаты.");
         if (type == "Payment" && payment is null) return new(false, "Не указан платёж для чека.");
         try
         {
+            var paymentSummary = type == "Client" ? PaymentRepository.GetOrder(actor, order.Id) : null;
+            if (type == "Client" && (paymentSummary is null || paymentSummary.Paid <= 0m))
+                return new(false, "Гостевой чек доступен после внесения предоплаты или полной оплаты.");
+            var clientLayout = type == "Client" ? GetClientLayout() : null;
             var errors = new List<string>();
             foreach (var printer in printers)
             {
-                try { SendToPrinter(setting with { PrinterName = printer }, BuildOrderDocument(order, setting, type, payment)); TryLog(order.Id, payment?.Id, type, "Printed", printer, null); }
+                try
+                {
+                    var document = type == "Client"
+                        ? BuildClientReceiptDocument(order, setting, clientLayout!, paymentSummary)
+                        : BuildOrderDocument(order, setting, type, payment);
+                    SendToPrinter(setting with { PrinterName = printer }, document);
+                    TryLog(order.Id, payment?.Id, type, "Printed", printer, null);
+                }
                 catch (Exception ex) { errors.Add(printer + ": " + ex.Message); TryLog(order.Id, payment?.Id, type, "Failed", printer, ex.Message); }
             }
             return errors.Count == 0 ? new(true, "Документ отправлен на все выбранные принтеры.") : new(false, "Не все принтеры приняли чек.\n" + string.Join("\n", errors) + "\nЗаказ и оплата сохранены; повторите печать из карточки заказа.");
@@ -268,6 +344,103 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         AddLine(doc, "Печать работает", false, setting);
         AddLine(doc, "------------------------------", false, setting);
         return doc;
+    }
+
+    private static FlowDocument BuildClientReceiptDocument(OrderDetails o, ReceiptPrinterSetting setting,
+        ClientReceiptLayout layout, OrderPaymentSummary? paymentSummary)
+    {
+        var doc = NewDocument(setting);
+        doc.PagePadding = new Thickness(layout.PagePadding);
+        var paid = paymentSummary?.Paid ?? 0m;
+        var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
+        foreach (var element in layout.ElementOrder.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            switch (element)
+            {
+                case "Logo":
+                    if (layout.ShowLogo) AddReceiptImage(doc, setting.LogoPath, setting, 62);
+                    break;
+                case "VenueName":
+                    if (layout.ShowVenueName) AddClientLine(doc, layout.VenueName, true, setting, layout, setting.FontSize + 2);
+                    break;
+                case "Title":
+                    if (layout.ShowTitle) AddClientLine(doc, "Ваш заказ", true, setting, layout, layout.TitleFontSize);
+                    break;
+                case "Guest":
+                    if (layout.ShowGuest) AddClientLine(doc, o.Guest, true, setting, layout);
+                    break;
+                case "Pickup":
+                    if (layout.ShowPickup)
+                    {
+                        AddClientLine(doc, "Дата и время выдачи", false, setting, layout);
+                        AddClientLine(doc, FormatPickupDate(o.PickupDate) + " · " + o.PickupTime, true, setting, layout);
+                    }
+                    break;
+                case "Items":
+                    if (layout.ShowItems)
+                    {
+                        AddClientLine(doc, "СОСТАВ ЗАКАЗА", true, setting, layout);
+                        foreach (var item in o.Items)
+                        {
+                            AddClientLine(doc, item.Name + " × " + item.Quantity, true, setting, layout, layout.ItemFontSize);
+                            AddClientLine(doc, item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting, layout, layout.ItemFontSize);
+                        }
+                    }
+                    break;
+                case "Total":
+                    if (layout.ShowTotal) AddClientLine(doc, "Сумма заказа: " + o.Total.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout);
+                    break;
+                case "Prepayment":
+                    if (layout.ShowPrepayment && paid > 0m && remaining > 0m) AddClientLine(doc, "Предоплата: " + paid.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting, layout);
+                    break;
+                case "Balance":
+                    if (layout.ShowBalance) AddClientLine(doc, "Остаток: " + remaining.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout);
+                    break;
+                case "Qr":
+                    if (layout.ShowQr) AddReceiptImage(doc, layout.QrPath, setting, 110);
+                    break;
+                case "Address":
+                    if (layout.ShowAddress && !string.IsNullOrWhiteSpace(layout.VenueAddress))
+                        AddClientLine(doc, layout.VenueAddress, false, setting, layout);
+                    break;
+                case "Thanks":
+                    if (layout.ShowThanks && !string.IsNullOrWhiteSpace(layout.ThankYou))
+                        AddClientLine(doc, layout.ThankYou, true, setting, layout);
+                    break;
+            }
+        }
+        return doc;
+    }
+
+    private static void AddClientLine(FlowDocument doc, string text, bool bold, ReceiptPrinterSetting setting,
+        ClientReceiptLayout layout, double? fontSize = null)
+    {
+        doc.Blocks.Add(new Paragraph(new Run(text))
+        {
+            FontSize = fontSize ?? setting.FontSize,
+            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            Margin = new Thickness(0, layout.LineSpacing / 2d, 0, layout.LineSpacing),
+            TextAlignment = Align(setting.TextAlignment), KeepTogether = true
+        });
+    }
+
+    private static void AddReceiptImage(FlowDocument doc, string? path, ReceiptPrinterSetting setting, double maxHeight)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad;
+            image.UriSource = new Uri(Path.GetFullPath(path)); image.EndInit(); image.Freeze();
+            var paragraph = new Paragraph { TextAlignment = Align(setting.TextAlignment), Margin = new Thickness(0, 2, 0, 5) };
+            paragraph.Inlines.Add(new InlineUIContainer(new Image
+            {
+                Source = image, MaxHeight = maxHeight,
+                MaxWidth = setting.PaperWidthMm == 58 ? 130 : 190, Stretch = Stretch.Uniform
+            }));
+            doc.Blocks.Add(paragraph);
+        }
+        catch { /* Повреждённое изображение не должно блокировать печать текста. */ }
     }
 
     private static FlowDocument BuildOrderDocument(OrderDetails o, ReceiptPrinterSetting setting, string type, PaymentEntry? payment)

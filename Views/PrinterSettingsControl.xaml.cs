@@ -46,6 +46,8 @@ public partial class PrinterSettingsControl : UserControl
             SelectText(KitchenDetailsFont, layout.DetailsFontSize);
             SelectText(KitchenCardSpacing, layout.CardSpacing);
             KitchenFrameEnabled.IsChecked = layout.FrameEnabled;
+            LoadClientLayout(ReceiptPrintingRepository.GetClientLayout());
+            RefreshClientPreview();
         }
         catch (Exception ex) { StatusText.Text = ex.Message; }
     }
@@ -87,6 +89,8 @@ public partial class PrinterSettingsControl : UserControl
                 double.Parse((KitchenCardSpacing.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "5", System.Globalization.CultureInfo.InvariantCulture)));
             ReceiptPrintingRepository.SaveSettings(user, Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo));
             ReceiptPrintingRepository.SaveSettings(user, Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo));
+            ReceiptPrintingRepository.SaveClientLayout(user, ReadClientLayout());
+            RefreshClientPreview();
             StatusText.Text = "Настройки сохранены.";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Настройки печати", MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -99,11 +103,96 @@ public partial class PrinterSettingsControl : UserControl
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Выберите логотип чека", Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp|Все файлы|*.*" };
         if (dialog.ShowDialog() == true) target.Text = dialog.FileName;
     }
+    private ClientReceiptLayout ReadClientLayout()
+    {
+        string order = string.Join(",", ClientElementsList.Items.Cast<ListBoxItem>().Select(x => x.Tag?.ToString()).Where(x => !string.IsNullOrWhiteSpace(x)));
+        return new ClientReceiptLayout(
+            ClientVenueNameBox.Text, ClientVenueAddressBox.Text, ClientQrPathBox.Text, ClientThankYouBox.Text, order,
+            ReadSelectedDouble(ClientTitleFontBox, 14), ReadSelectedDouble(ClientItemFontBox, 10),
+            ReadSelectedDouble(ClientLineSpacingBox, 2), ReadSelectedDouble(ClientPagePaddingBox, 7),
+            ClientShowLogo.IsChecked == true, ClientShowVenueName.IsChecked == true, ClientShowTitle.IsChecked == true,
+            ClientShowGuest.IsChecked == true, ClientShowPickup.IsChecked == true, ClientShowItems.IsChecked == true,
+            ClientShowTotal.IsChecked == true, ClientShowPrepayment.IsChecked == true, ClientShowBalance.IsChecked == true,
+            ClientShowQr.IsChecked == true, ClientShowAddress.IsChecked == true, ClientShowThanks.IsChecked == true);
+    }
+
+    private void LoadClientLayout(ClientReceiptLayout layout)
+    {
+        ClientVenueNameBox.Text = layout.VenueName; ClientVenueAddressBox.Text = layout.VenueAddress;
+        ClientQrPathBox.Text = layout.QrPath; ClientThankYouBox.Text = layout.ThankYou;
+        SelectText(ClientTitleFontBox, layout.TitleFontSize);
+        SelectText(ClientItemFontBox, layout.ItemFontSize);
+        SelectText(ClientLineSpacingBox, layout.LineSpacing);
+        SelectText(ClientPagePaddingBox, layout.PagePadding);
+        ClientShowLogo.IsChecked = layout.ShowLogo; ClientShowVenueName.IsChecked = layout.ShowVenueName;
+        ClientShowTitle.IsChecked = layout.ShowTitle; ClientShowGuest.IsChecked = layout.ShowGuest;
+        ClientShowPickup.IsChecked = layout.ShowPickup; ClientShowItems.IsChecked = layout.ShowItems;
+        ClientShowTotal.IsChecked = layout.ShowTotal; ClientShowPrepayment.IsChecked = layout.ShowPrepayment;
+        ClientShowBalance.IsChecked = layout.ShowBalance; ClientShowQr.IsChecked = layout.ShowQr;
+        ClientShowAddress.IsChecked = layout.ShowAddress; ClientShowThanks.IsChecked = layout.ShowThanks;
+        var items = ClientElementsList.Items.Cast<ListBoxItem>().ToDictionary(x => x.Tag?.ToString() ?? "", x => x);
+        var ordered = layout.ElementOrder.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(items.ContainsKey).Select(key => items[key]).ToList();
+        if (ordered.Count == items.Count) { ClientElementsList.Items.Clear(); foreach (var item in ordered) ClientElementsList.Items.Add(item); }
+    }
+
+    private static double ReadSelectedDouble(ComboBox box, double fallback)
+    {
+        return double.TryParse((box.SelectedItem as ComboBoxItem)?.Content?.ToString(),
+            System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : fallback;
+    }
+
+    private void RefreshClientPreview()
+    {
+        try
+        {
+            if (ClientPreview is null || ClientElementsList is null || ClientWidth.SelectedItem is null || ClientCopies.SelectedItem is null
+                || ClientFont.SelectedItem is null || ClientAlign.SelectedItem is null) return;
+            var setting = Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo);
+            ClientPreview.Document = ReceiptPrintingRepository.BuildClientPreview(setting, ReadClientLayout());
+        }
+        catch (Exception ex) { StatusText.Text = "Предпросмотр гостевого чека: " + ex.Message; }
+    }
+
+    private void ClientPreview_Changed(object sender, RoutedEventArgs e) => RefreshClientPreview();
+    private void ClientPreview_Changed(object sender, SelectionChangedEventArgs e) => RefreshClientPreview();
+    private void ClientPreview_Changed(object sender, TextChangedEventArgs e) => RefreshClientPreview();
+
+    private void ClientElementUp_Click(object sender, RoutedEventArgs e) => MoveClientElement(-1);
+    private void ClientElementDown_Click(object sender, RoutedEventArgs e) => MoveClientElement(1);
+    private void MoveClientElement(int offset)
+    {
+        var index = ClientElementsList.SelectedIndex;
+        var target = index + offset;
+        if (index < 0 || target < 0 || target >= ClientElementsList.Items.Count) return;
+        var item = ClientElementsList.Items[index];
+        ClientElementsList.Items.RemoveAt(index); ClientElementsList.Items.Insert(target, item);
+        ClientElementsList.SelectedIndex = target;
+        RefreshClientPreview();
+    }
+
+    private void ClientQrBrowse_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Выберите QR-код группы предприятия", Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp" };
+        if (dialog.ShowDialog() == true) ClientQrPathBox.Text = dialog.FileName;
+    }
+
     private void KitchenTest_Click(object sender, RoutedEventArgs e) => ShowTest("Kitchen");
     private void ClientTest_Click(object sender, RoutedEventArgs e) => ShowTest("Client");
     private void ShowTest(string type)
     {
-        try { var result = ReceiptPrintingRepository.PrintTest(_user ?? throw new InvalidOperationException("Пользователь не инициализирован."), type); StatusText.Text = result.Message; MessageBox.Show(result.Message, "Тестовая печать", MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning); }
+        try
+        {
+            var user = _user ?? throw new InvalidOperationException("Пользователь не инициализирован.");
+            var result = type == "Client"
+                ? ReceiptPrintingRepository.PrintTest(user, type,
+                    Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo),
+                    ReadClientLayout())
+                : ReceiptPrintingRepository.PrintTest(user, type);
+            StatusText.Text = result.Message;
+            MessageBox.Show(result.Message, "Тестовая печать", MessageBoxButton.OK,
+                result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Тестовая печать", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 }

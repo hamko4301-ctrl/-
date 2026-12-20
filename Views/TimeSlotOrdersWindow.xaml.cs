@@ -8,7 +8,9 @@ public partial class TimeSlotOrdersWindow : Window
     private readonly AppUser _user;
     private readonly DateTime _date;
     private readonly string _time;
-    private sealed record OrderRow(long Id,string Number,string Guest,string Info,string Status,string PaymentStatus,bool CanCancel);
+    private readonly HashSet<long> _expandedOrderIds = new();
+    private readonly Dictionary<long, AppUser> _expandedAdminActors = new();
+    private sealed record OrderRow(long Id,string Number,string Guest,string Info,string Status,string PaymentStatus,bool CanCancel,string DetailType,string DetailAddress,string DetailItems,string DetailTotal,string DetailStatus,bool IsExpanded);
     public TimeSlotOrdersWindow(AppUser user, DateTime date, string time)
     {
         InitializeComponent(); _user=user; _date=date.Date; _time=time;
@@ -26,11 +28,24 @@ public partial class TimeSlotOrdersWindow : Window
             var view=new List<OrderRow>();
             foreach(var x in rows)
             {
-                var d=OrderManagementRepository.Get(_user,x.Id);
+                var detailActor = _expandedAdminActors.TryGetValue(x.Id, out var authorizedActor) ? authorizedActor : _user;
+                var d=OrderManagementRepository.Get(detailActor,x.Id);
                 if(d is null) continue;
-                var status=x.PaymentStatus switch {"Paid"=>"ОПЛАЧЕН · "+x.StatusDisplay,"PartiallyPaid"=>"ЧАСТИЧНО ОПЛАЧЕН · "+x.StatusDisplay,_=>"НЕ ОПЛАЧЕН · "+x.StatusDisplay};
-                view.Add(new OrderRow(x.Id,x.Number,x.Guest,
-                    $"{d.Phone}  ·  {x.PickupDisplay}  ·  {d.Total:0.00} ₽  ·  Создан: {d.CreatedAt}",status,x.PaymentStatus,_user.Role is "Administrator" or "Cashier"));
+                var status = _user.Role == "Cook" ? x.StatusDisplay : x.PaymentStatus switch
+                {
+                    "Paid" => "ОПЛАЧЕН · " + x.StatusDisplay,
+                    "PartiallyPaid" => "ЧАСТИЧНО ОПЛАЧЕН · " + x.StatusDisplay,
+                    _ => "НЕ ОПЛАЧЕН · " + x.StatusDisplay
+                };
+                var detailType = d.PickupType == "Delivery" ? "ДОСТАВКА" : "САМОВЫВОЗ";
+                var detailAddress = d.PickupType == "Delivery" ? d.DeliveryAddressDisplay : "Самовывоз";
+                var detailItems = d.Items.Count == 0 ? "Состав заказа не найден." : string.Join(Environment.NewLine, d.Items.Select(item => item.Name + " × " + item.Quantity));
+                var detailStatus = d.IsCancelled ? "Отменён" : d.HandoverStatus == "Issued" ? "Выдан" : d.CookingStatus == "Ready" ? "Готов" : "Готовится";
+                var info = detailActor.Role == "Cook"
+                    ? $"{x.PickupDisplay}  ·  Создан: {d.CreatedAt}"
+                    : $"{d.Phone}  ·  {x.PickupDisplay}  ·  {d.Total:0.00} ₽  ·  Создан: {d.CreatedAt}";
+                view.Add(new OrderRow(x.Id,x.Number,x.Guest,info,status,x.PaymentStatus,true,
+                    detailType,detailAddress,detailItems,"СУММА ЗАКАЗА: " + d.Total.ToString("0.00") + " ₽","СТАТУС: " + detailStatus,_expandedOrderIds.Contains(x.Id)));
             }
             OrdersList.ItemsSource=view;
             StatusText.Text=$"Активных заказов: {view.Count}";
@@ -38,12 +53,44 @@ public partial class TimeSlotOrdersWindow : Window
         catch(Exception ex){MessageBox.Show("Не удалось загрузить заказы: "+ex.Message,"Заказы",MessageBoxButton.OK,MessageBoxImage.Error);}
     }
     private long Id(object sender)=>((FrameworkElement)sender).Tag is long id?id:0;
+    private AppUser? RequestAdministrator()
+    {
+        var prompt = new AdminPasswordWindow { Owner = this };
+        if (prompt.ShowDialog() != true || prompt.Administrator is null) return null;
+        // Временное право администратора только для текущего действия;
+        // в истории сохраняется фактический сотрудник.
+        return new AppUser(_user.Id, _user.DisplayName, _user.Login, "Administrator", _user.IsTestMode);
+    }
+
+    private void Details_Click(object sender, RoutedEventArgs e)
+    {
+        var id = Id(sender);
+        if (id <= 0) return;
+        if (_expandedOrderIds.Contains(id))
+        {
+            _expandedOrderIds.Remove(id);
+            _expandedAdminActors.Remove(id);
+        }
+        else
+        {
+            if (_user.Role == "Cook")
+            {
+                var admin = RequestAdministrator();
+                if (admin is null) return;
+                _expandedAdminActors[id] = admin;
+            }
+            _expandedOrderIds.Add(id);
+        }
+        LoadOrders();
+    }
     private void Edit_Click(object sender,RoutedEventArgs e)
     {
         var id=Id(sender);
+        var actor = _user.Role == "Cook" ? RequestAdministrator() : _user;
+        if (actor is null) return;
         try
         {
-            var eligibility = OrderEditEligibilityService.Open(_user, id);
+            var eligibility = OrderEditEligibilityService.Open(actor, id);
             if (!eligibility.IsAllowed || eligibility.Session is null)
             {
                 MessageBox.Show(eligibility.Reason, "Редактирование запрещено", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -51,7 +98,7 @@ public partial class TimeSlotOrdersWindow : Window
                 return;
             }
 
-            new MenuWindow(eligibility.Session, _user) { Owner = this }.ShowDialog();
+            new MenuWindow(eligibility.Session, actor) { Owner = this }.ShowDialog();
         }
         catch (Exception ex)
         {
@@ -61,33 +108,48 @@ public partial class TimeSlotOrdersWindow : Window
     }
     private void Pay_Click(object sender,RoutedEventArgs e)
     {
-        if(_user.Role=="Cook") return;
+        var actor = _user.Role == "Cook" ? RequestAdministrator() : _user;
+        if (actor is null) return;
         var id=Id(sender);
-        new PaymentWindow(_user,id){Owner=this}.ShowDialog();
+        new PaymentWindow(actor,id){Owner=this}.ShowDialog();
         LoadOrders();
     }
     private void Issue_Click(object sender,RoutedEventArgs e)
     {
-        if(_user.Role=="Cook") return;
+        var actor = _user.Role == "Cook" ? RequestAdministrator() : _user;
+        if (actor is null) return;
         var id=Id(sender);
-        if(MessageBox.Show("Подтвердить выдачу полностью оплаченного заказа?","Выдача",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-        try{OrderManagementRepository.MarkIssued(_user,id);LoadOrders();}
-        catch(Exception ex){MessageBox.Show(ex.Message,"Выдача запрещена",MessageBoxButton.OK,MessageBoxImage.Warning);}
+        if(MessageBox.Show("Подтвердить выдачу заказа? Если осталась сумма, сначала откроется окончательный расчёт. Заказ будет выдан после подтверждения фискального чека.",
+            "Выдача",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        try
+        {
+            var payment = PaymentRepository.GetOrder(actor, id);
+            if (payment is null) throw new InvalidOperationException("Заказ не найден.");
+            if (payment.Remaining > 0m)
+            {
+                var finalPayment = new PaymentWindow(actor, id, isFinalSettlement: true) { Owner = this };
+                if (finalPayment.ShowDialog() != true) return;
+            }
+            OrderManagementRepository.MarkIssued(actor,id);
+            LoadOrders();
+        }
+        catch(Exception ex)
+        {
+            MessageBox.Show(ex.Message,"Выдача запрещена",MessageBoxButton.OK,MessageBoxImage.Warning);
+            LoadOrders();
+        }
     }
     private void Delete_Click(object sender,RoutedEventArgs e)
     {
-        if (_user.Role == "Cook")
-        {
-            MessageBox.Show("Повар не может отменять заказы.", "Отмена запрещена", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
+        var actor = _user.Role == "Cook" ? RequestAdministrator() : _user;
+        if (actor is null) return;
 
         var id=Id(sender);
         if (id <= 0) return;
 
         try
         {
-            var order=OrderManagementRepository.Get(_user,id);
+            var order=OrderManagementRepository.Get(actor,id);
             if(order is null)
             {
                 MessageBox.Show("Заказ не найден.", "Отмена заказа", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -109,7 +171,7 @@ public partial class TimeSlotOrdersWindow : Window
                 order.PickupDate,order.PickupTime,order.Total) { Owner=this };
             if(dialog.ShowDialog()!=true) return;
 
-            OrderManagementRepository.CancelOrder(_user,id,dialog.CancellationReason);
+            OrderManagementRepository.CancelOrder(actor,id,dialog.CancellationReason);
             new NotificationToast("Заказ отменён", $"Заказ № {order.Number} отменён. Причина сохранена в истории.").Show();
             LoadOrders();
         }

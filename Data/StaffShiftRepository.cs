@@ -119,6 +119,19 @@ AND ($active=1 OR NOT EXISTS(SELECT 1 FROM ShiftCookAssignments a JOIN Shifts s 
         var value = q.ExecuteScalar(); return value is null || value is DBNull ? null : Convert.ToInt64(value);
     }
 
+    public static (bool IsOpen, bool IsExpired, DateTimeOffset? ExpiresAt) GetDashboardShiftStatus()
+    {
+        using var c = new SqliteConnection(Database.ConnectionString);
+        c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = "SELECT ExpiresAt,OpenedAt FROM Shifts WHERE Status='Open' ORDER BY Id DESC LIMIT 1";
+        using var r = q.ExecuteReader();
+        if (!r.Read()) return (false, false, null);
+        var opened = DateTimeOffset.Parse(r.GetString(1), CultureInfo.InvariantCulture);
+        var expires = r.IsDBNull(0) ? opened.AddHours(20) : DateTimeOffset.Parse(r.GetString(0), CultureInfo.InvariantCulture);
+        return (true, DateTimeOffset.Now >= expires, expires);
+    }
+
     public static void OpenShift(AppUser actor, long primaryCookId, decimal openingCash, bool zeroCashConfirmed)
     {
         RequireAdmin(actor);
@@ -126,7 +139,6 @@ AND ($active=1 OR NOT EXISTS(SELECT 1 FROM ShiftCookAssignments a JOIN Shifts s 
         if (openingCash == 0m && !zeroCashConfirmed)
             throw new InvalidOperationException("Открытие смены с нулевым разменом требует явного подтверждения.");
         openingCash = decimal.Round(openingCash, 2, MidpointRounding.AwayFromZero);
-
         using var c = new SqliteConnection(Database.ConnectionString); c.Open(); using var tx = c.BeginTransaction(deferred: false);
         using (var openShift = c.CreateCommand())
         {
@@ -135,6 +147,7 @@ AND ($active=1 OR NOT EXISTS(SELECT 1 FROM ShiftCookAssignments a JOIN Shifts s 
             if (Convert.ToInt64(openShift.ExecuteScalar(), CultureInfo.InvariantCulture) != 0)
                 throw new InvalidOperationException("Предыдущая смена ещё открыта. Сначала закройте её.");
         }
+        FiscalOperationCoordinator.ValidateProviderShiftForOpening();
         using (var check = c.CreateCommand())
         {
             check.Transaction = tx; check.CommandText = "SELECT COUNT(*) FROM Users WHERE Id=$id AND Role='Cook' AND IsActive=1";
@@ -163,6 +176,7 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
             assign.Parameters.AddWithValue("$s", shiftId); assign.Parameters.AddWithValue("$c", primaryCookId); assign.Parameters.AddWithValue("$at", Stamp(now)); assign.ExecuteNonQuery();
         }
         tx.Commit();
+        FiscalOperationCoordinator.EnsureProviderShiftOpen(shiftId);
     }
 
     public static long GetFinancialShiftId(SqliteConnection c, SqliteTransaction? tx)
@@ -296,12 +310,32 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
         countedCash = decimal.Round(countedCash, 2, MidpointRounding.AwayFromZero);
 
         using var c=new SqliteConnection(Database.ConnectionString); c.Open(); using var tx=c.BeginTransaction(deferred: false);
-        long shiftId;
-        using (var q=c.CreateCommand())
+        var shiftId = preview.ShiftId;
+        using (var q = c.CreateCommand())
         {
-            q.Transaction=tx; q.CommandText="SELECT Id FROM Shifts WHERE Status='Open'"; var value=q.ExecuteScalar();
-            if(value is null || value is DBNull) throw new InvalidOperationException("Нет открытой смены.");
-            shiftId=Convert.ToInt64(value, CultureInfo.InvariantCulture);
+            q.Transaction = tx;
+            q.CommandText = "SELECT COUNT(*) FROM Shifts WHERE Status='Open'";
+            var openCount = Convert.ToInt64(q.ExecuteScalar(), CultureInfo.InvariantCulture);
+            if (openCount != 1)
+                throw new InvalidOperationException("Нельзя закрыть смену: должна быть ровно одна открытая общая смена.");
+        }
+        using (var q = c.CreateCommand())
+        {
+            q.Transaction = tx;
+            q.CommandText = "SELECT Status FROM Shifts WHERE Id=$id";
+            q.Parameters.AddWithValue("$id", shiftId);
+            var status = q.ExecuteScalar() as string;
+            if (status != "Open")
+                throw new InvalidOperationException("Смена из расчётной сводки уже закрыта или больше не является текущей. Обновите сводку.");
+        }
+        using (var pendingFiscal = c.CreateCommand())
+        {
+            pendingFiscal.Transaction = tx;
+            pendingFiscal.CommandText = @"SELECT COUNT(*) FROM FiscalOperations
+ WHERE ShiftId=$shift AND Status IN ('Created','Sending','AwaitingResult','Unknown','ManualReview')";
+            pendingFiscal.Parameters.AddWithValue("$shift", shiftId);
+            if (Convert.ToInt64(pendingFiscal.ExecuteScalar(), CultureInfo.InvariantCulture) > 0)
+                throw new InvalidOperationException("Нельзя закрыть смену: есть фискальные операции без подтверждённого результата. Сначала завершите или сверьте их.");
         }
         var currentPreview = ReadShiftCloseSummary(c, tx, shiftId);
         if (!SameCloseSnapshot(preview, currentPreview))
@@ -320,6 +354,7 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
             if(ce>end) ce=end; if(cs<end && ce>start) cooks.Add((cr.GetInt64(0),cr.GetInt64(1),cs<start?start:cs,ce));
         }
         if(cooks.Count==0) throw new InvalidOperationException("В смене нет назначенных поваров.");
+        FiscalOperationCoordinator.CloseProviderShift(shiftId);
         var durations=cooks.Select(x=>Math.Max(0d,(x.End-x.Start).TotalSeconds)).ToArray(); var totalSeconds=durations.Sum();
         decimal percentPool=Math.Round(net*0.07m,2,MidpointRounding.AwayFromZero); decimal allocated=0m;
         var shares=new List<(long Assignment,decimal Amount)>();

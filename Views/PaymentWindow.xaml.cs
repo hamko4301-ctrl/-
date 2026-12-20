@@ -12,15 +12,25 @@ public partial class PaymentWindow : Window
 {
     private readonly AppUser _user;
     private readonly long _orderId;
+    private readonly bool _isFinalSettlement;
     private bool _busy;
     private OrderPaymentSummary? _order;
     private TextBox? _activeAmount;
 
-    public PaymentWindow(AppUser user, long orderId)
+    public PaymentWindow(AppUser user, long orderId, bool isFinalSettlement = false)
     {
         InitializeComponent();
         _user = user;
         _orderId = orderId;
+        _isFinalSettlement = isFinalSettlement;
+        if (_isFinalSettlement)
+        {
+            PaymentTitle.Text = "ОКОНЧАТЕЛЬНЫЙ РАСЧЁТ ПРИ ВЫДАЧЕ";
+            PaymentModeTitle.Text = "ПРИЁМ ОПЛАТЫ";
+            PayModePanel.Visibility = Visibility.Collapsed;
+            FullMode.IsChecked = true;
+            RegisterButton.Content = "ПРИНЯТЬ ОПЛАТУ И ЗАВЕРШИТЬ РАСЧЁТ";
+        }
         _activeAmount = CashAmount;
         RefreshData();
     }
@@ -87,11 +97,9 @@ public partial class PaymentWindow : Window
 
         CashAmount.IsEnabled = CashCheck.IsChecked == true;
         CardAmount.IsEnabled = CardCheck.IsChecked == true;
-        TransferAmount.IsEnabled = TransferCheck.IsChecked == true;
 
         if (CashAmount.IsEnabled && _activeAmount is null) _activeAmount = CashAmount;
         else if (CardAmount.IsEnabled && _activeAmount is null) _activeAmount = CardAmount;
-        else if (TransferAmount.IsEnabled && _activeAmount is null) _activeAmount = TransferAmount;
 
         UpdateTotals();
     }
@@ -111,7 +119,6 @@ public partial class PaymentWindow : Window
             ? _activeAmount
             : CashAmount.IsEnabled ? CashAmount
             : CardAmount.IsEnabled ? CardAmount
-            : TransferAmount.IsEnabled ? TransferAmount
             : null;
 
         if (target is null)
@@ -132,7 +139,7 @@ public partial class PaymentWindow : Window
         else
             target.Text = current == "0" ? key : current + key;
 
-        target.CaretIndex = target.Text.Length;
+        target.CaretIndex = (target.Text ?? string.Empty).Length;
         target.Focus();
         _activeAmount = target;
     }
@@ -143,15 +150,14 @@ public partial class PaymentWindow : Window
 
         decimal cash = CashCheck.IsChecked == true && TryMoney(CashAmount, out var cashValue) ? cashValue : 0m;
         decimal card = CardCheck.IsChecked == true && TryMoney(CardAmount, out var cardValue) ? cardValue : 0m;
-        decimal transfer = TransferCheck.IsChecked == true && TryMoney(TransferAmount, out var transferValue) ? transferValue : 0m;
-        var entered = cash + card + transfer;
+        var entered = cash + card;
         var remaining = _order.Remaining;
 
         EnteredText.Text = $"{entered:0.00} ₽";
         NeedText.Text = $"{remaining:0.00} ₽";
 
         var difference = entered - remaining;
-        if (difference > 0m && cash > 0m && card + transfer <= remaining)
+        if (difference > 0m && cash > 0m && card <= remaining)
         {
             BalanceLabel.Text = "СДАЧА";
             BalanceText.Text = $"{difference:0.00} ₽";
@@ -182,7 +188,6 @@ public partial class PaymentWindow : Window
             var selected = new List<(string Method, decimal Amount)>();
             if (CashCheck.IsChecked == true) selected.Add(("Cash", Amount(CashAmount)));
             if (CardCheck.IsChecked == true) selected.Add(("Card", Amount(CardAmount)));
-            if (TransferCheck.IsChecked == true) selected.Add(("Transfer", Amount(TransferAmount)));
 
             if (selected.Count == 0) throw new InvalidOperationException("Выберите хотя бы один способ оплаты.");
             if (selected.Any(item => item.Amount <= 0m))
@@ -192,6 +197,8 @@ public partial class PaymentWindow : Window
             var remaining = _order.Remaining;
             if (FullMode.IsChecked == true && entered < remaining)
                 throw new InvalidOperationException($"Для полной оплаты не хватает {(remaining - entered):0.00} ₽.");
+            if (_isFinalSettlement && entered < remaining)
+                throw new InvalidOperationException($"Для окончательного расчёта при выдаче необходимо внести не менее {remaining:0.00} ₽ с учётом сдачи.");
 
             var cashPart = selected.FirstOrDefault(item => item.Method == "Cash").Amount;
             var nonCashEntered = selected.Where(item => item.Method != "Cash").Sum(item => item.Amount);
@@ -242,31 +249,38 @@ public partial class PaymentWindow : Window
             _busy = true;
             RegisterButton.IsEnabled = false;
             var batchKey = Guid.NewGuid().ToString("N");
-            PaymentRepository.RegisterMixedPayment(_user, _orderId, payments, batchKey);
+            PaymentRepository.RegisterMixedPayment(_user, _orderId, payments, batchKey, _isFinalSettlement);
 
+            var fiscalKey = _isFinalSettlement ? "fiscal:balance:" + _orderId.ToString(CultureInfo.InvariantCulture) : "fiscal:payment:" + batchKey;
             var fiscalStatus = _user.IsTestMode
                 ? "Тестовый режим: платёж сохранён без фискализации."
-                : FiscalRepository.GetUserStatusText("fiscal:payment:" + batchKey);
+                : FiscalRepository.GetUserStatusText(fiscalKey);
+            var fiscalState = FiscalRepository.GetOperationStatusByKey(fiscalKey);
+            var fiscalConfirmed = _user.IsTestMode || fiscalState is "Confirmed" or "ManuallyConfirmed";
 
             var latest = PaymentRepository.GetOrder(_user, _orderId);
-            if (latest?.Remaining == 0m)
+            var fullyPaid = latest?.Remaining == 0m;
+            FeedbackText.Text = (fullyPaid ? "Заказ полностью оплачен. " : "Частичная оплата зарегистрирована. ") + fiscalStatus;
+
+            // Гостевой чек печатается только по явному подтверждению кассира.
+            var printClientReceipt = new ClientReceiptPromptWindow { Owner = this }.ShowDialog() == true;
+            if (printClientReceipt)
             {
                 var receipt = ReceiptPrintingRepository.PrintOrder(_user, _orderId, "Client");
-                FeedbackText.Text = "Заказ полностью оплачен. " + fiscalStatus;
-                MessageBox.Show(this,
-                    (_user.IsTestMode ? "Тестовая оплата сохранена." : "Финансовая оплата сохранена.") +
-                    "\n\n" + fiscalStatus + "\n\n" + receipt.Message,
-                    "Оплата", MessageBoxButton.OK,
+                MessageBox.Show(this, receipt.Message, "Гостевой чек", MessageBoxButton.OK,
                     receipt.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            }
+
+            if (fullyPaid && (!_isFinalSettlement || fiscalConfirmed))
+            {
                 RefreshData();
                 DialogResult = true;
                 return;
             }
 
-            FeedbackText.Text = "Частичная оплата зарегистрирована. " + fiscalStatus;
             RefreshData();
-            CashCheck.IsChecked = CardCheck.IsChecked = TransferCheck.IsChecked = false;
-            CashAmount.Text = CardAmount.Text = TransferAmount.Text = "0";
+            CashCheck.IsChecked = CardCheck.IsChecked = false;
+            CashAmount.Text = CardAmount.Text = "0";
         }
         catch (Exception ex)
         {

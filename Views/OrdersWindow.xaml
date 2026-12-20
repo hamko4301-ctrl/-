@@ -9,7 +9,7 @@
    <Button DockPanel.Dock="Right" Content="ЗАКРЫТЬ" Click="Close_Click" MinWidth="130"/>
    <StackPanel>
     <TextBlock x:Name="HeaderText" Text="ЗАКАЗЫ И ОПЛАТА" FontSize="32" FontWeight="Bold" Foreground="#FFFF5968"/>
-    <TextBlock x:Name="SubtitleText" Text="Приём полной или частичной оплаты · несколько способов оплаты в одном заказе" Foreground="#FFBBBBBB" Margin="0,4,0,0"/>
+    <TextBlock x:Name="SubtitleText" Text="Приём полной или частичной предоплаты · окончательный расчёт при выдаче" Foreground="#FFBBBBBB" Margin="0,4,0,0"/>
    </StackPanel>
   </DockPanel>
   <Border Grid.Row="1" Background="{StaticResource DarkMetalBrush}" BorderBrush="#FFB33B49" BorderThickness="1.5" CornerRadius="16" Padding="16"><Border.Effect><DropShadowEffect Color="#FFE20B1C" BlurRadius="24" ShadowDepth="0" Opacity="0.24"/></Border.Effect>
@@ -38,7 +38,7 @@
   <DockPanel Grid.Row="2" Margin="0,18,0,0">
    <TextBlock x:Name="StatusText" Text="Выберите заказ для приёма оплаты" Foreground="#FFBBBBBB" VerticalAlignment="Center"/>
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-    <Button x:Name="PayButton" Content="ОТКРЫТЬ ОПЛАТУ" Height="54" MinWidth="220" Click="Pay_Click"/>
+    <Button x:Name="PayButton" Content="ПРИНЯТЬ ПРЕДОПЛАТУ" Height="54" MinWidth="220" Click="Pay_Click"/>
     <Button Content="КАРТОЧКА ЗАКАЗА" Height="54" MinWidth="220" Click="Details_Click"/>
    </StackPanel>
   </DockPanel>

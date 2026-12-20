@@ -40,6 +40,7 @@ public interface IFiscalProvider
     FiscalProviderCheckResult CheckResult(string operationKey, string snapshotHash);
 }
 
+
 public sealed record FiscalOperationSnapshot(string OperationKey, string OperationType, long OrderId,
     long? PaymentId, long? RefundId, long? ShiftId, long UserId, decimal Amount,
     IReadOnlyList<FiscalPaymentPartSnapshot> Payments, IReadOnlyList<FiscalRefundPartSnapshot> Refunds,
@@ -69,7 +70,8 @@ public static class FiscalRepository
         IReadOnlyList<PaymentPart> parts, IReadOnlyList<long> paymentIds, decimal amount)
     {
         var operationKey = "fiscal:payment:" + batchKey;
-        var operationType = paymentIds.Count == 1 ? "Payment" : "MixedPayment";
+        // Любые деньги, полученные до фактической выдачи товара, являются предоплатой.
+        var operationType = "PaymentPrepayment";
         var snapshot = FiscalSnapshotBuilder.BuildPayment(connection, transaction, actor, orderId,
             shiftId, operationType, paymentIds, amount);
         var payload = snapshot.Payload;
@@ -119,6 +121,119 @@ VALUES($key,$root,$operationType,1,$order,$payment,$batch,$shift,$user,$amount,$
             link.ExecuteNonQuery();
         }
         return fiscalId;
+    }
+
+    public static long CreateBalanceOperation(AppUser actor, long orderId)
+    {
+        using var connection = new SqliteConnection(Database.ConnectionString);
+        connection.Open();
+        var key = "fiscal:balance:" + orderId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        using (var existing = connection.CreateCommand())
+        {
+            existing.CommandText = "SELECT Id FROM FiscalOperations WHERE FiscalOperationKey=$key";
+            existing.Parameters.AddWithValue("$key", key);
+            var value = existing.ExecuteScalar();
+            if (value is not null && value != DBNull.Value)
+                return Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        FiscalOperationCoordinator.EnsureReadyForFinancialOperation();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var shiftId = StaffShiftRepository.GetFinancialShiftId(connection, transaction);
+        var id = CreateBalanceOperation(connection, transaction, actor, orderId, shiftId,
+            Array.Empty<long>(), "handover:" + orderId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        transaction.Commit();
+        return id;
+    }
+
+    public static long CreateBalanceOperation(SqliteConnection connection, SqliteTransaction? transaction,
+        AppUser actor, long orderId, long? shiftId, IReadOnlyList<long> finalPaymentIds, string batchKey)
+    {
+        const string operationPrefix = "fiscal:balance:";
+        var key = operationPrefix + orderId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        using (var existing = connection.CreateCommand())
+        {
+            existing.Transaction = transaction;
+            existing.CommandText = "SELECT Id FROM FiscalOperations WHERE FiscalOperationKey=$key";
+            existing.Parameters.AddWithValue("$key", key);
+            var value = existing.ExecuteScalar();
+            if (value is not null && value != DBNull.Value)
+            {
+                if (finalPaymentIds.Count > 0)
+                    throw new InvalidOperationException("Окончательный расчёт по заказу уже создан. Сначала разрешите его фискальный статус.");
+                return Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }
+
+        var snapshot = FiscalSnapshotBuilder.BuildBalance(connection, transaction, actor, orderId, shiftId, finalPaymentIds);
+        var payload = snapshot.Payload;
+        var hash = snapshot.Hash;
+        var now = Stamp(snapshot.Document.OperationAt);
+
+        using (var financial = connection.CreateCommand())
+        {
+            financial.Transaction = transaction;
+            financial.CommandText = @"INSERT INTO FinancialOperations(OperationKey,BatchKey,OperationType,OrderId,ShiftId,CreatedByUserId,Amount,Status,CreatedAt)
+VALUES($key,$batch,'PaymentBalance',$order,$shift,$user,$amount,'FiscalPending',$created)";
+            financial.Parameters.AddWithValue("$key", key);
+            financial.Parameters.AddWithValue("$batch", batchKey);
+            financial.Parameters.AddWithValue("$order", orderId);
+            financial.Parameters.AddWithValue("$shift", (object?)shiftId ?? DBNull.Value);
+            financial.Parameters.AddWithValue("$user", actor.Id);
+            financial.Parameters.AddWithValue("$amount", Money(snapshot.Document.Amount));
+            financial.Parameters.AddWithValue("$created", now);
+            financial.ExecuteNonQuery();
+        }
+
+        using var fiscal = connection.CreateCommand();
+        fiscal.Transaction = transaction;
+        fiscal.CommandText = @"INSERT INTO FiscalOperations(FiscalOperationKey,RootOperationKey,OperationType,Version,OrderId,PaymentId,RefundId,BatchKey,ShiftId,
+CreatedByUserId,Amount,SnapshotPayload,SnapshotHash,Status,CreatedAt)
+VALUES($key,$root,'PaymentBalance',1,$order,$payment,NULL,$batch,$shift,$user,$amount,$payload,$hash,'Created',$created);
+SELECT last_insert_rowid();";
+        fiscal.Parameters.AddWithValue("$key", key);
+        fiscal.Parameters.AddWithValue("$root", key);
+        fiscal.Parameters.AddWithValue("$order", orderId);
+        fiscal.Parameters.AddWithValue("$payment", finalPaymentIds.Count == 1 ? finalPaymentIds[0] : DBNull.Value);
+        fiscal.Parameters.AddWithValue("$batch", batchKey);
+        fiscal.Parameters.AddWithValue("$shift", (object?)shiftId ?? DBNull.Value);
+        fiscal.Parameters.AddWithValue("$user", actor.Id);
+        fiscal.Parameters.AddWithValue("$amount", Money(snapshot.Document.Amount));
+        fiscal.Parameters.AddWithValue("$payload", payload);
+        fiscal.Parameters.AddWithValue("$hash", hash);
+        fiscal.Parameters.AddWithValue("$created", now);
+        var id = Convert.ToInt64(fiscal.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+
+        foreach (var paymentId in finalPaymentIds)
+        {
+            using var link = connection.CreateCommand();
+            link.Transaction = transaction;
+            link.CommandText = "INSERT INTO FiscalOperationPayments(FiscalOperationId,PaymentId) VALUES($operation,$payment)";
+            link.Parameters.AddWithValue("$operation", id);
+            link.Parameters.AddWithValue("$payment", paymentId);
+            link.ExecuteNonQuery();
+        }
+        return id;
+    }
+
+    public static string? GetOperationStatusByKey(string operationKey)
+    {
+        using var connection = new SqliteConnection(Database.ConnectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Status FROM FiscalOperations WHERE FiscalOperationKey=$key";
+        command.Parameters.AddWithValue("$key", operationKey);
+        return Convert.ToString(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public static string? GetOperationStatus(long operationId)
+    {
+        using var connection = new SqliteConnection(Database.ConnectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Status FROM FiscalOperations WHERE Id=$id";
+        command.Parameters.AddWithValue("$id", operationId);
+        return Convert.ToString(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public static long CreateRefundOperation(SqliteConnection connection, SqliteTransaction? transaction,

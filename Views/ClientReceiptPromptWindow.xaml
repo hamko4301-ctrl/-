@@ -1,0 +1,22 @@
+<Window x:Class="FeniksBagan.Views.ClientReceiptPromptWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Гостевой чек" Width="520" Height="270" WindowStartupLocation="CenterOwner"
+ ResizeMode="NoResize" WindowStyle="None" AllowsTransparency="False"
+ Background="#FF080608" Foreground="White" ShowInTaskbar="False">
+ <Border Margin="2" Padding="26" Background="#FF100B0E" BorderBrush="#FFB51B2B" BorderThickness="1.5" CornerRadius="16">
+  <Grid>
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <TextBlock Text="ФЕНИКС-БАГАН" Foreground="#FFFF5968" FontSize="13" FontWeight="Bold"/>
+   <StackPanel Grid.Row="1" VerticalAlignment="Center">
+    <TextBlock Text="Печатать гостевой чек?" FontSize="25" FontWeight="Bold" TextAlignment="Center" Margin="0,8,0,6"/>
+    <TextBlock Text="Оплата успешно зарегистрирована." Foreground="#FFB9AEB0" FontSize="14" TextAlignment="Center"/>
+   </StackPanel>
+   <Grid Grid.Row="2" Margin="0,18,0,0">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Button Content="ДА" Click="Yes_Click" Height="48" Margin="0,0,8,0" Background="#FF8F1B29" BorderBrush="#FFFF5968" FontWeight="Bold" FontSize="16"/>
+    <Button Grid.Column="1" Content="НЕТ" Click="No_Click" Height="48" Margin="8,0,0,0" Background="#FF21191D" BorderBrush="#FF70434A" FontWeight="Bold" FontSize="16"/>
+   </Grid>
+  </Grid>
+ </Border>
+</Window>

@@ -11,6 +11,91 @@ public static class FiscalOperationCoordinator
     private static bool _testProviderExplicitlyEnabled;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
+    public static void ConfigureProductionProvider(IFiscalProvider? provider)
+    {
+        if (provider?.IsTestProvider == true)
+            throw new InvalidOperationException("В рабочую конфигурацию нельзя устанавливать тестовый фискальный провайдер.");
+        lock (ProviderSync)
+        {
+            if (_testProviderExplicitlyEnabled)
+                throw new InvalidOperationException("Нельзя заменять провайдер во время активного тестового режима.");
+            _provider = provider;
+            _testProviderExplicitlyEnabled = false;
+        }
+    }
+
+    public static void ValidateProviderShiftForOpening()
+    {
+        var provider = CurrentProvider();
+        if (provider is not IFiscalShiftProvider shiftProvider) return;
+        if (!provider.IsAvailable)
+            throw new InvalidOperationException("АТОЛ недоступен. Общая смена не открыта.");
+        var status = shiftProvider.GetShiftStatus();
+        var state = FiscalShiftReconciliation.Evaluate(false, status);
+        if (state != FiscalShiftReconciliationState.BothClosed || !string.IsNullOrWhiteSpace(status.Error))
+            throw new InvalidOperationException(FiscalShiftReconciliation.GetUserMessage(state) +
+                (string.IsNullOrWhiteSpace(status.Error) ? "" : " " + status.Error));
+    }
+
+    public static void EnsureProviderShiftOpen(long internalShiftId)
+    {
+        var provider = CurrentProvider();
+        if (provider is not IFiscalShiftProvider shiftProvider) return;
+        if (!provider.IsAvailable)
+            throw new InvalidOperationException("АТОЛ недоступен. Фискальная смена не открыта.");
+
+        var status = shiftProvider.GetShiftStatus();
+        if (!status.IsAvailable || status.IsOpen is null)
+            throw new InvalidOperationException("Не удалось подтвердить состояние смены АТОЛ: " + (status.Error ?? "неизвестная ошибка"));
+        if (!string.IsNullOrWhiteSpace(status.Error))
+            throw new InvalidOperationException("ККТ не готова к открытию смены: " + status.Error);
+        if (status.IsOpen == true) return;
+
+        var opened = shiftProvider.OpenShift();
+        if (!opened.Confirmed)
+            throw new InvalidOperationException("Не удалось открыть смену АТОЛ: " + (opened.Error ?? "результат неизвестен"));
+        var after = shiftProvider.GetShiftStatus();
+        if (!after.IsAvailable || after.IsOpen != true || !string.IsNullOrWhiteSpace(after.Error))
+            throw new InvalidOperationException("После команды открытия состояние смены АТОЛ не подтверждено.");
+    }
+
+    public static void EnsureProviderShiftSynchronized(long internalShiftId)
+    {
+        var provider = CurrentProvider();
+        if (provider is not IFiscalShiftProvider shiftProvider) return;
+        if (!provider.IsAvailable)
+            throw new InvalidOperationException("АТОЛ недоступен. Оплата и возврат заблокированы.");
+        var status = shiftProvider.GetShiftStatus();
+        var state = FiscalShiftReconciliation.Evaluate(true, status);
+        if (state != FiscalShiftReconciliationState.SynchronizedOpen || !string.IsNullOrWhiteSpace(status.Error))
+            throw new InvalidOperationException(FiscalShiftReconciliation.GetUserMessage(state) +
+                (string.IsNullOrWhiteSpace(status.Error) ? "" : " " + status.Error));
+    }
+
+    public static void CloseProviderShift(long internalShiftId)
+    {
+        var provider = CurrentProvider();
+        if (provider is not IFiscalShiftProvider shiftProvider) return;
+        if (!provider.IsAvailable)
+            throw new InvalidOperationException("ККТ недоступна. Внутренняя смена не закрыта, чтобы не оставить фискальную смену АТОЛ в неизвестном состоянии.");
+
+        var status = shiftProvider.GetShiftStatus();
+        if (!status.IsAvailable || status.IsOpen is null)
+            throw new InvalidOperationException(FiscalShiftReconciliation.GetUserMessage(FiscalShiftReconciliationState.AtolStateUnknown) +
+                (string.IsNullOrWhiteSpace(status.Error) ? "" : " " + status.Error));
+        if (status.IsOpen == false)
+        {
+            SystemDiagnosticsRepository.WriteEvent("WARN", "ATOLShift",
+                "Внутренняя смена закрывается после сверки: фискальная смена АТОЛ уже была закрыта.");
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(status.Error) && status.Error != "expired")
+            throw new InvalidOperationException("ККТ не готова к закрытию смены: " + status.Error);
+        var closed = shiftProvider.CloseShift();
+        if (!closed.Confirmed)
+            throw new InvalidOperationException("Не удалось закрыть смену АТОЛ: " + (closed.Error ?? "результат неизвестен"));
+    }
+
     internal static IDisposable UseProviderForTesting(IFiscalProvider provider)
     {
 #if !DEBUG
@@ -42,6 +127,8 @@ public static class FiscalOperationCoordinator
 
         using var connection = new SqliteConnection(Database.ConnectionString);
         connection.Open();
+        if (provider is IFiscalConfigurationValidator configurationValidator)
+            configurationValidator.ValidateConfiguration(FiscalSnapshotBuilder.ReadTaxAttributesForPreflight(connection));
         using (var pending = connection.CreateCommand())
         {
             pending.CommandText = "SELECT EXISTS(SELECT 1 FROM FiscalOperations WHERE Status IN ('Unknown','ManualReview'))";
@@ -49,7 +136,8 @@ public static class FiscalOperationCoordinator
                 throw new InvalidOperationException("Есть фискальная операция с неизвестным результатом или требующая ручной проверки. Новые оплаты и возвраты заблокированы до её разрешения.");
         }
 
-        _ = StaffShiftRepository.GetFinancialShiftId(connection, null);
+        var shiftId = StaffShiftRepository.GetFinancialShiftId(connection, null);
+        EnsureProviderShiftSynchronized(shiftId);
     }
 
     public static void ProcessCreatedOperation(long fiscalOperationId)
@@ -592,7 +680,6 @@ FROM FiscalOperations WHERE Id=$id";
     private static bool IsDocumentForProvider(IFiscalProvider provider, FiscalDocumentResult document) =>
         !string.IsNullOrWhiteSpace(document.FiscalDocumentNumber) &&
         !string.IsNullOrWhiteSpace(document.FiscalSign) &&
-        !string.IsNullOrWhiteSpace(document.ReceiptNumber) &&
         (provider.IsTestProvider ? document.IsTestDocument : !document.IsTestDocument);
 
     private sealed record OperationData(long Id, string OperationKey, string OperationType, long? OrderId,

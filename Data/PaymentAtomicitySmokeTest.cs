@@ -212,6 +212,7 @@ public static class PaymentAtomicitySmokeTest
                 new PaymentPart("Cash",150m,350m,150m,200m)
             }, "smoke-cash-change-key");
 
+            bool changePassed;
             using (var cashRow = c.CreateCommand())
             {
                 cashRow.CommandText = @"SELECT CashReceivedAmount,CashAppliedAmount,ChangeAmount FROM Payments
@@ -219,14 +220,95 @@ public static class PaymentAtomicitySmokeTest
                 cashRow.Parameters.AddWithValue("$id", cashOrderId);
                 using var r = cashRow.ExecuteReader();
                 if (!r.Read()) throw new InvalidOperationException("Cash payment row was not created.");
-                var changePassed = r.GetString(0) == "350.00" && r.GetString(1) == "150.00" && r.GetString(2) == "200.00"
+                changePassed = r.GetString(0) == "350.00" && r.GetString(1) == "150.00" && r.GetString(2) == "200.00"
                     && changeResult.Remaining == 0m;
-                if (!rollbackPassed || !successPassed || !replayPassed || !changedKeyRejected || !changePassed)
-                    return new PaymentSmokeTestResult(false,
-                        $"failed: rollback={rollbackPassed}, success={successPassed}, replay={replayPassed}, changedKey={changedKeyRejected}, change={changePassed}");
+            }
+            if (!rollbackPassed || !successPassed || !replayPassed || !changedKeyRejected || !changePassed)
+                return new PaymentSmokeTestResult(false,
+                    $"failed: rollback={rollbackPassed}, success={successPassed}, replay={replayPassed}, changedKey={changedKeyRejected}, change={changePassed}");
+
+
+
+
+            // End-to-end fiscal lifecycle: partial prepayment -> final balance with offset -> handover.
+            long settlementOrderId;
+            using (var insert = c.CreateCommand())
+            {
+                insert.CommandText = @"INSERT INTO Orders(OrderNumber,GuestId,GuestName,GuestPhone,PickupType,PickupDate,PickupTime,
+ CookingStatus,HandoverStatus,PaymentStatus,CreatedAt,SubtotalAmount,DiscountAmount,DiscountPercent,DiscountDetails,
+ TotalAmount,Comment)
+ VALUES('SMOKE-FISCAL-LIFECYCLE',$guest,'Smoke Guest','+70000000000','Pickup',$pickupDate,'14:00',
+ 'Ready','NotIssued','Unpaid',$created,'300.00','0.00','0.00','','300.00','Prepayment lifecycle smoke'); SELECT last_insert_rowid();";
+                insert.Parameters.AddWithValue("$guest", guestId);
+                insert.Parameters.AddWithValue("$pickupDate", DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                insert.Parameters.AddWithValue("$created", now);
+                settlementOrderId = Convert.ToInt64(insert.ExecuteScalar(), CultureInfo.InvariantCulture);
             }
 
-            return new PaymentSmokeTestResult(true, "Payment smoke test passed: rollback, success, replay, changed key and cash/change fields.");
+            var prepayment = PaymentRepository.RegisterMixedPayment(actor, settlementOrderId,
+                new[] { new PaymentPart("Cash", 100m, 100m, 100m, 0m) }, "smoke-fiscal-prepayment");
+            var prepaymentStatus = FiscalRepository.GetOperationStatusByKey("fiscal:payment:smoke-fiscal-prepayment");
+            var prepaymentPassed = prepayment.Paid == 100m && prepayment.Remaining == 200m &&
+                string.Equals(prepaymentStatus, "Confirmed", StringComparison.Ordinal);
+
+            var finalSettlement = PaymentRepository.RegisterMixedPayment(actor, settlementOrderId,
+                new[] { new PaymentPart("Card", 200m, 0m, 0m, 0m) }, "smoke-fiscal-final", isFinalSettlement: true);
+            var balanceKey = "fiscal:balance:" + settlementOrderId.ToString(CultureInfo.InvariantCulture);
+            var balanceStatus = FiscalRepository.GetOperationStatusByKey(balanceKey);
+            string balancePayload;
+            using (var snapshot = c.CreateCommand())
+            {
+                snapshot.CommandText = "SELECT SnapshotPayload FROM FiscalOperations WHERE FiscalOperationKey=$key";
+                snapshot.Parameters.AddWithValue("$key", balanceKey);
+                balancePayload = Convert.ToString(snapshot.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "";
+            }
+
+            var offsetPassed = false;
+            if (!string.IsNullOrWhiteSpace(balancePayload))
+            {
+                using var json = System.Text.Json.JsonDocument.Parse(balancePayload);
+                var root = json.RootElement;
+                var payments = root.GetProperty("payments");
+                var offsets = payments.EnumerateArray().Where(x =>
+                    string.Equals(x.GetProperty("method").GetString(), "PrepaymentOffset", StringComparison.Ordinal)).ToArray();
+                var cardParts = payments.EnumerateArray().Where(x =>
+                    string.Equals(x.GetProperty("method").GetString(), "Card", StringComparison.Ordinal)).ToArray();
+                var prepaymentDocuments = root.GetProperty("prepaymentDocuments");
+                offsetPassed = root.GetProperty("amount").GetDecimal() == 300m &&
+                    offsets.Length == 1 && offsets[0].GetProperty("amount").GetDecimal() == 100m &&
+                    cardParts.Length == 1 && cardParts[0].GetProperty("amount").GetDecimal() == 200m &&
+                    prepaymentDocuments.GetArrayLength() == 1;
+            }
+
+            var finalSettlementPassed = finalSettlement.Paid == 300m && finalSettlement.Remaining == 0m &&
+                finalSettlement.PaymentStatus == "Paid" &&
+                string.Equals(balanceStatus, "Confirmed", StringComparison.Ordinal) && offsetPassed;
+
+            OrderManagementRepository.MarkIssued(actor, settlementOrderId);
+            string handoverStatus;
+            using (var state = c.CreateCommand())
+            {
+                state.CommandText = "SELECT HandoverStatus FROM Orders WHERE Id=$id";
+                state.Parameters.AddWithValue("$id", settlementOrderId);
+                handoverStatus = Convert.ToString(state.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "";
+            }
+            long balanceOperationCount;
+            using (var count = c.CreateCommand())
+            {
+                count.CommandText = "SELECT COUNT(*) FROM FiscalOperations WHERE FiscalOperationKey=$key";
+                count.Parameters.AddWithValue("$key", balanceKey);
+                balanceOperationCount = Convert.ToInt64(count.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+            var handoverPassed = handoverStatus == "Issued" && balanceOperationCount == 1;
+
+            if (!rollbackPassed || !successPassed || !replayPassed || !changedKeyRejected || !changePassed ||
+                !prepaymentPassed || !finalSettlementPassed || !handoverPassed)
+                return new PaymentSmokeTestResult(false,
+                    $"failed: rollback={rollbackPassed}, success={successPassed}, replay={replayPassed}, changedKey={changedKeyRejected}, change={changePassed}, prepayment={prepaymentPassed}, finalSettlement={finalSettlementPassed}, handover={handoverPassed}");
+
+            return new PaymentSmokeTestResult(true,
+                "Payment smoke test passed: atomicity, replay protection, cash/change, prepayment, prepayment offset, final balance and handover.");
+
         }
         catch (Exception ex)
         {

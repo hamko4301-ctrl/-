@@ -1,0 +1,28 @@
+<Window x:Class="FeniksBagan.Views.GuestEditorWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Карточка гостя" Width="560" Height="650" WindowStartupLocation="CenterOwner"
+ ResizeMode="NoResize" WindowStyle="None" AllowsTransparency="False"
+ Background="#FF100B0E" Foreground="White">
+ <Border BorderBrush="#FF8D2631" BorderThickness="1" CornerRadius="14" Padding="24" Background="#FF171014">
+  <Grid>
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <DockPanel>
+    <Button DockPanel.Dock="Right" Content="✕" Width="42" Height="38" Click="Close_Click" Background="#FF9E1426" Foreground="White"/>
+    <StackPanel><TextBlock Text="P H O E N I X  ·  B A G A N" Foreground="#FFFF8995" FontSize="12" FontWeight="Bold"/><TextBlock x:Name="HeaderText" Text="НОВАЯ КАРТА ГОСТЯ" FontSize="25" FontWeight="Bold" Margin="0,6,0,4"/></StackPanel>
+   </DockPanel>
+   <StackPanel Grid.Row="1" Margin="0,20,0,12">
+    <TextBlock Text="ФАМИЛИЯ" Foreground="#FFFFC4CA" FontWeight="SemiBold"/><TextBox x:Name="SurnameBox" Height="42"/>
+    <TextBlock Text="ИМЯ" Foreground="#FFFFC4CA" FontWeight="SemiBold" Margin="0,10,0,0"/><TextBox x:Name="FirstNameBox" Height="42"/>
+    <TextBlock Text="ОТЧЕСТВО" Foreground="#FFFFC4CA" FontWeight="SemiBold" Margin="0,10,0,0"/><TextBox x:Name="PatronymicBox" Height="42"/>
+    <TextBlock Text="НОМЕР ТЕЛЕФОНА" Foreground="#FFFFC4CA" FontWeight="SemiBold" Margin="0,10,0,0"/><TextBox x:Name="PhoneBox" Height="42"/>
+    <TextBlock Text="ДАТА РОЖДЕНИЯ" Foreground="#FFFFC4CA" FontWeight="SemiBold" Margin="0,10,0,0"/><DatePicker x:Name="BirthDatePicker" Height="38" FontSize="16"/>
+    <TextBlock x:Name="ErrorText" Foreground="#FFFF7D8A" TextWrapping="Wrap" Margin="4,12,4,0"/>
+   </StackPanel>
+   <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+    <Button Content="ОТМЕНА" Click="Close_Click" MinWidth="130" Background="#FF34242A" BorderBrush="#FF76515A"/>
+    <Button Content="ПОДТВЕРДИТЬ" Click="Confirm_Click" MinWidth="180"/>
+   </StackPanel>
+  </Grid>
+ </Border>
+</Window>

@@ -65,7 +65,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             var provider = new MockFiscalProvider();
             using var providerScope = FiscalOperationCoordinator.UseProviderForTesting(provider);
             FiscalOperationCoordinator.EnsureReadyForFinancialOperation();
-            Add(lines, "Миграция v20 и безопасное тестовое окружение", ReadLong(connection, "PRAGMA user_version") == 20);
+            Add(lines, "Миграция v22 и безопасное тестовое окружение", ReadLong(connection, "PRAGMA user_version") == 22);
 
             var ordinaryOrder = InsertOrder(connection, guestId, "FC-ORDINARY", 100m, 100m, 0m, 0m, "Pickup", now);
             var ordinaryPayment = PaymentRepository.RegisterPayment(cashier, ordinaryOrder, "Card", 100m, "fc-ordinary-payment");
@@ -83,26 +83,83 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             var mixedParts = new[]
             {
                 new PaymentPart("Cash", 300m, 350m, 300m, 50m),
-                new PaymentPart("Card", 100m, 0m, 0m, 0m),
-                new PaymentPart("Transfer", 50m, 0m, 0m, 0m)
+                new PaymentPart("Card", 150m, 0m, 0m, 0m)
             };
             var mixedPayment = PaymentRepository.RegisterMixedPayment(cashier, mixedOrder, mixedParts, "fc-mixed-payment");
             var mixedKey = "fiscal:payment:fc-mixed-payment";
             var mixedId = ReadOperationId(connection, mixedKey);
             var mixedSnapshot = ReadSnapshot(connection, mixedId);
             Add(lines, "Смешанная оплата содержит позиции, модификаторы, скидку, доставку и все PaymentId",
-                mixedPayment.Remaining == 525m && mixedSnapshot.OperationType == "MixedPayment" &&
+                mixedPayment.Remaining == 525m && mixedSnapshot.OperationType == "PaymentPrepayment" &&
+                mixedSnapshot.TaxAttributes.PaymentMethod == "PartialPrepayment" &&
                 mixedSnapshot.Items.Count == 2 && mixedSnapshot.Items[0].Modifiers.Single().ModifierId == dishIds.Modifier &&
                 mixedSnapshot.Items[0].GrossLineTotal == 640m && mixedSnapshot.OrderDiscountAmount == 100m &&
                 mixedSnapshot.DeliveryAmount == 75m && mixedSnapshot.OrderTotal == 975m &&
-                mixedSnapshot.Payments.Select(x => x.Method).OrderBy(x => x).SequenceEqual(new[] { "Card", "Cash", "Transfer" }) &&
+                mixedSnapshot.Payments.Select(x => x.Method).OrderBy(x => x).SequenceEqual(new[] { "Card", "Cash" }) &&
                 mixedSnapshot.Payments.Single(x => x.Method == "Cash").CashReceived == 350m &&
                 mixedSnapshot.Payments.Single(x => x.Method == "Cash").CashApplied == 300m &&
                 mixedSnapshot.Payments.Single(x => x.Method == "Cash").Change == 50m &&
-                mixedSnapshot.PaymentIds.Count == 3 && mixedSnapshot.ShiftId == shift1 &&
+                mixedSnapshot.PaymentIds.Count == 2 && mixedSnapshot.ShiftId == shift1 &&
                 mixedSnapshot.UserId == cashierId && mixedSnapshot.TaxAttributes.Status == "NotConfigured");
             Add(lines, "Частичная оплата создаёт отдельную immutable-операцию", mixedPayment.PaymentStatus == "PartiallyPaid" &&
                 mixedSnapshot.Amount == 450m && mixedSnapshot.PrepaymentFiscalDocumentId is null);
+
+            var stagedOrder = InsertOrder(connection, guestId, "FC-STAGED-HANDOVER", 100m, 100m, 0m, 0m, "Pickup", now);
+            PaymentRepository.RegisterPayment(cashier, stagedOrder, "Card", 40m, "fc-staged-prepay-1");
+            var stagedFirstId = ReadOperationId(connection, "fiscal:payment:fc-staged-prepay-1");
+            PaymentRepository.RegisterPayment(cashier, stagedOrder, "Cash", 60m, "fc-staged-prepay-2");
+            var stagedSecondId = ReadOperationId(connection, "fiscal:payment:fc-staged-prepay-2");
+            var stagedSecondSnapshot = ReadSnapshot(connection, stagedSecondId);
+            OrderManagementRepository.MarkIssued(cashier, stagedOrder);
+            var stagedBalanceKey = "fiscal:balance:" + stagedOrder.ToString(CultureInfo.InvariantCulture);
+            var stagedBalanceId = ReadOperationId(connection, stagedBalanceKey);
+            var stagedBalance = ReadSnapshot(connection, stagedBalanceId);
+            Add(lines, "Две предоплаты связываются с двумя чеками, затем закрываются одним зачётом аванса",
+                stagedFirstId > 0 && stagedSecondSnapshot.PrepaymentFiscalDocumentId is not null &&
+                stagedSecondSnapshot.TaxAttributes.PaymentMethod == "FullPrepayment" &&
+                stagedBalance.OperationType == "PaymentBalance" && stagedBalance.TaxAttributes.PaymentMethod == "FullPayment" && stagedBalance.Amount == 100m &&
+                stagedBalance.PrepaymentDocuments?.Count == 2 &&
+                stagedBalance.Payments.Single().Method == "PrepaymentOffset" &&
+                stagedBalance.Payments.Single().Amount == 100m &&
+                FiscalRepository.GetOperationStatus(stagedBalanceId) == "Confirmed" &&
+                OrderManagementRepository.Get(cashier, stagedOrder)?.HandoverStatus == "Issued");
+
+            var atHandoverOrder = InsertOrder(connection, guestId, "FC-HANDOVER-REMAINDER", 100m, 100m, 0m, 0m, "Pickup", now);
+            PaymentRepository.RegisterPayment(cashier, atHandoverOrder, "Card", 40m, "fc-handover-prepay");
+            var atHandover = PaymentRepository.RegisterMixedPayment(cashier, atHandoverOrder, new[]
+            {
+                new PaymentPart("Cash", 30m, 30m, 30m, 0m),
+                new PaymentPart("Card", 30m, 0m, 0m, 0m)
+            }, "fc-handover-final", isFinalSettlement: true);
+            var atHandoverKey = "fiscal:balance:" + atHandoverOrder.ToString(CultureInfo.InvariantCulture);
+            var atHandoverId = ReadOperationId(connection, atHandoverKey);
+            var atHandoverSnapshot = ReadSnapshot(connection, atHandoverId);
+            OrderManagementRepository.MarkIssued(cashier, atHandoverOrder);
+            Add(lines, "Оплата остатка при выдаче формирует полный расчёт с зачётом предоплаты и новыми способами оплаты",
+                atHandover.Remaining == 0m && atHandoverSnapshot.OperationType == "PaymentBalance" &&
+                atHandoverSnapshot.TaxAttributes.PaymentMethod == "FullPayment" &&
+                atHandoverSnapshot.Amount == 100m && atHandoverSnapshot.PrepaymentDocuments?.Count == 1 &&
+                atHandoverSnapshot.Payments.Any(x => x.Method == "PrepaymentOffset" && x.Amount == 40m) &&
+                atHandoverSnapshot.Payments.Any(x => x.Method == "Cash" && x.Amount == 30m) &&
+                atHandoverSnapshot.Payments.Any(x => x.Method == "Card" && x.Amount == 30m) &&
+                FiscalRepository.GetOperationStatus(atHandoverId) == "Confirmed" &&
+                OrderManagementRepository.Get(cashier, atHandoverOrder)?.HandoverStatus == "Issued");
+
+            var handoverRefund = RefundRepository.CreateRefund(cashier, atHandoverOrder, 10m,
+                "Card", "fc-handover-refund", "Возврат после окончательного расчёта");
+            var handoverRefundId = ReadOperationId(connection, "fiscal:refund:fc-handover-refund");
+            var handoverRefundSnapshot = ReadSnapshot(connection, handoverRefundId);
+            Add(lines, "Возврат после финального расчёта сохраняет связь с предоплатой и окончательными платежами",
+                handoverRefund.RefundId > 0 && handoverRefundSnapshot.SourcePayments.Count == 3 &&
+                handoverRefundSnapshot.SourcePayments.All(x => x.FiscalOperationId is not null && x.FiscalStatus == "Confirmed") &&
+                FiscalRepository.GetOperationStatus(handoverRefundId) == "Confirmed");
+
+            var paymentsAfterIssuedRefund = ReadLong(connection, "SELECT COUNT(*) FROM Payments WHERE OrderId=$id", atHandoverOrder);
+            var postIssuePaymentBlocked = false;
+            try { PaymentRepository.RegisterPayment(cashier, atHandoverOrder, "Card", 10m, "fc-post-issue-payment"); }
+            catch (InvalidOperationException ex) { postIssuePaymentBlocked = ex.Message.Contains("Выданный заказ", StringComparison.OrdinalIgnoreCase); }
+            Add(lines, "После выдачи нельзя принимать новую оплату даже после частичного возврата",
+                postIssuePaymentBlocked && ReadLong(connection, "SELECT COUNT(*) FROM Payments WHERE OrderId=$id", atHandoverOrder) == paymentsAfterIssuedRefund);
 
             var operationsBeforeReplay = ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperations");
             var attemptsBeforeReplay = ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperationAttempts WHERE FiscalOperationId=$id", mixedId);
@@ -115,7 +172,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             {
                 PaymentRepository.RegisterMixedPayment(cashier, mixedOrder, new[]
                 {
-                    new PaymentPart("Cash", 299m, 349m, 299m, 50m), mixedParts[1], mixedParts[2]
+                    new PaymentPart("Cash", 299m, 349m, 299m, 50m), mixedParts[1]
                 }, "fc-mixed-payment");
             }
             catch (InvalidOperationException) { changedKeyRejected = true; }
@@ -140,7 +197,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
                 mixedRefundSnapshot.ReturnItems.Single().RefundedQuantity == 1 && mixedRefundSnapshot.ReturnItems.Single().RefundAmount == 288m &&
                 mixedRefundSnapshot.ReturnItems.Single().DiscountAmount == 32m &&
                 mixedRefundSnapshot.ReturnItems.Single().Modifiers.Single().Name == "Extra sauce" &&
-                mixedRefundSnapshot.Refunds.Sum(x => x.Amount) == 288m && mixedRefundSnapshot.SourcePayments.Count == 3);
+                mixedRefundSnapshot.Refunds.Sum(x => x.Amount) == 288m && mixedRefundSnapshot.SourcePayments.Count == 2);
 
             provider.Scenario = MockFiscalScenario.CreatedButResponseLost;
             var lostOrder = InsertOrder(connection, guestId, "FC-LOST", 40m, 40m, 0m, 0m, "Pickup", now);
@@ -311,10 +368,13 @@ BEGIN SELECT RAISE(ABORT,'Fiscal operation snapshots are immutable.'); END");
                 !FiscalRepository.GetUserStatusText(ordinaryKey).Contains("реальной ККТ", StringComparison.OrdinalIgnoreCase));
             Add(lines, "Повторное выполнение одного финансового ключа не создаёт дубликаты операций",
                 ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperations WHERE FiscalOperationKey=$key", mixedKey) == 1 &&
-                ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperationPayments fp JOIN FiscalOperations f ON f.Id=fp.FiscalOperationId WHERE f.FiscalOperationKey=$key", mixedKey) == 3);
+                ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperationPayments fp JOIN FiscalOperations f ON f.Id=fp.FiscalOperationId WHERE f.FiscalOperationKey=$key", mixedKey) == 2);
 
             var hashTestPreview = StaffShiftRepository.GetShiftCloseSummary(admin, hashTestShift);
-            StaffShiftRepository.CloseShift(admin, hashTestPreview.ExpectedCash, hashTestPreview);
+            var unresolvedCloseBlocked = false;
+            try { StaffShiftRepository.CloseShift(admin, hashTestPreview.ExpectedCash, hashTestPreview); }
+            catch (InvalidOperationException) { unresolvedCloseBlocked = true; }
+            Add(lines, "Закрытие смены блокируется при ManualReview", unresolvedCloseBlocked);
             return new FiscalCoreSmokeTestResult(lines.All(x => x.StartsWith("PASS", StringComparison.Ordinal)), string.Join(Environment.NewLine, lines));
         }
         catch (Exception ex)

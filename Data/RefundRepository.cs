@@ -56,10 +56,10 @@ public static class RefundRepository
     }
 
     public static RefundResult CreateItemRefund(AppUser actor, long orderId, IReadOnlyList<RefundItemRequest> items,
-        string method, string refundKey, string reason, IReadOnlyList<RefundSplitEntry>? splits = null)
+        string method, string refundKey, string? reason, IReadOnlyList<RefundSplitEntry>? splits = null)
     {
         RequireRefundRole(actor);
-        reason ??= string.Empty;
+        var normalizedReason = reason?.Trim() ?? string.Empty;
         if (items.Count == 0) throw new ArgumentException("Выберите хотя бы одну позицию для возврата.");
 
         using (var c = new SqliteConnection(Database.ConnectionString))
@@ -73,18 +73,18 @@ public static class RefundRepository
             if (r.Read())
             {
                 if (r.GetInt64(0) != orderId || r.GetString(2) != method ||
-                    r.IsDBNull(3) || r.GetInt64(3) != actor.Id || r.GetString(4) != (reason ?? string.Empty).Trim())
+                    r.IsDBNull(3) || r.GetInt64(3) != actor.Id || r.GetString(4) != normalizedReason)
                     throw new InvalidOperationException("Ключ возврата уже использован для другой операции.");
 
                 var replayAmount = ReadMoney(r.GetString(1));
                 r.Close();
-                return CreateRefund(actor, orderId, replayAmount, method, refundKey, reason, splits, items);
+                return CreateRefund(actor, orderId, replayAmount, method, refundKey, normalizedReason, splits, items);
             }
         }
 
         var amount = CalculateItemRefundAmount(actor, orderId, items);
         if (amount <= 0m) throw new InvalidOperationException("Стоимость выбранных позиций после скидки равна нулю.");
-        return CreateRefund(actor, orderId, amount, method, refundKey, reason, splits, items);
+        return CreateRefund(actor, orderId, amount, method, refundKey, normalizedReason, splits, items);
     }
 
     public static decimal CalculateItemRefundAmount(AppUser actor, long orderId,

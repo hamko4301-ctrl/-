@@ -45,25 +45,71 @@ public partial class DeliveryWindow : Window
             _selectedAddressId = _addresses[0].Id;
         }
         _loading = false;
+        FilterAddresses();
+        if (saved is null && AddressCombo.SelectedItem is not GuestDeliveryAddress)
+        {
+            _loading = true;
+            AddressCombo.SelectedItem = (AddressCombo.Items.Cast<object>().FirstOrDefault() as GuestDeliveryAddress);
+            _loading = false;
+        }
+        if (saved is null && AddressCombo.SelectedItem is GuestDeliveryAddress initialAddress)
+        {
+            _selectedAddressId = initialAddress.Id;
+            AddressBox.Text = initialAddress.Address;
+        }
         RefreshQuote();
         if (saved != null) FeeBox.Text = saved.Fee.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture);
     }
 
     private string Area => VillageRadio?.IsChecked == true ? "Village" : "Town";
-    private void Area_Changed(object sender, RoutedEventArgs e) { if (!_loading) RefreshQuote(); }
-    private void Village_Changed(object sender, SelectionChangedEventArgs e) { if (!_loading) RefreshQuote(); }
+    private void Area_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _selectedAddressId = null;
+        AddressBox.Clear();
+        FilterAddresses();
+        RefreshQuote();
+    }
+
+    private void Village_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        if (Area == "Village")
+        {
+            _selectedAddressId = null;
+            AddressBox.Clear();
+        }
+        FilterAddresses();
+        RefreshQuote();
+    }
+
+    private void FilterAddresses()
+    {
+        if (AddressCombo is null) return;
+        var area = Area;
+        var villageId = (VillageCombo.SelectedItem as DeliveryVillage)?.Id;
+        var filtered = _addresses.Where(a => a.Area == area
+            && (area == "Town" ? a.VillageId is null : villageId.HasValue && a.VillageId == villageId.Value)).ToList();
+        _loading = true;
+        AddressCombo.ItemsSource = filtered;
+        AddressCombo.SelectedItem = filtered.FirstOrDefault(a => a.Id == _selectedAddressId);
+        _loading = false;
+    }
 
     private void Address_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || AddressCombo.SelectedItem is not GuestDeliveryAddress address) return;
+        _loading = true;
         _selectedAddressId = address.Id;
-        AddressBox.Text = address.Address;
         if (address.Area == "Village")
         {
             VillageRadio.IsChecked = true;
             VillageCombo.SelectedItem = VillageCombo.Items.Cast<DeliveryVillage>().FirstOrDefault(v => v.Id == address.VillageId);
         }
         else TownRadio.IsChecked = true;
+        AddressBox.Text = address.Address;
+        _loading = false;
+        FilterAddresses();
         RefreshQuote();
     }
 
@@ -107,12 +153,11 @@ public partial class DeliveryWindow : Window
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        var settings = new DeliverySettingsWindow(_user) { Owner = this };
-        if (settings.ShowDialog() == true)
-        {
-            _loading = true; VillageCombo.ItemsSource = DeliveryRepository.Villages();
-            _loading = false; RefreshQuote();
-        }
+        new SettingsWindow(_user, "Delivery", "DeliveryTariffs") { Owner = this }.ShowDialog();
+        _loading = true;
+        VillageCombo.ItemsSource = DeliveryRepository.Villages();
+        _loading = false;
+        RefreshQuote();
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;

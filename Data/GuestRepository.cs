@@ -6,6 +6,19 @@ public sealed record Guest(long Id, string FullName, string Phone, string BirthD
 
 public static class GuestRepository
 {
+    public static List<Guest> All()
+    {
+        using var c = new SqliteConnection(Database.ConnectionString); c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = "SELECT Id,FullName,Phone,BirthDate,Preferences FROM Guests ORDER BY FullName";
+        using var r = q.ExecuteReader();
+        var result = new List<Guest>();
+        while (r.Read())
+            result.Add(new Guest(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3),
+                r.IsDBNull(4) ? null : r.GetString(4)));
+        return result;
+    }
+
     public static List<Guest> Search(string query)
     {
         using var c = new SqliteConnection(Database.ConnectionString); c.Open();
@@ -255,7 +268,11 @@ public static class DraftRepository
 }
 
 public sealed record GuestAddress(long Id, string Address, bool IsDefault);
-public sealed record GuestOrder(long Id, string OrderNumber, string CreatedAt, string PickupType, string PaymentStatus, string TotalAmount);
+public sealed record GuestOrder(long Id, string OrderNumber, string CreatedAt, string PickupType, string PaymentStatus, string TotalAmount, string CookingStatus, string HandoverStatus, bool IsCancelled)
+{
+    public string StatusDisplay => IsCancelled ? "Отменён" : HandoverStatus == "Issued" ? "Выдан" :
+        CookingStatus switch { "New" => "Новый", "Ready" => "Готов", "InProgress" or "Preparing" => "Готовится", _ => "Готовится" };
+}
 public sealed record GuestStats(int OrdersCount, decimal TotalSpent, decimal AverageCheck);
 
 public static class GuestManagementRepository
@@ -281,12 +298,52 @@ public static class GuestManagementRepository
     public static void DeleteAddress(long id){using var c=new SqliteConnection(Database.ConnectionString);c.Open();using var q=c.CreateCommand();q.CommandText="DELETE FROM GuestAddresses WHERE Id=$id";q.Parameters.AddWithValue("$id",id);q.ExecuteNonQuery();}
     public static List<GuestOrder> Orders(long guestId)
     {
-        using var c=new SqliteConnection(Database.ConnectionString);c.Open();using var q=c.CreateCommand();q.CommandText="SELECT Id,OrderNumber,CreatedAt,PickupType,PaymentStatus,TotalAmount FROM Orders WHERE GuestId=$g ORDER BY datetime(CreatedAt) DESC";q.Parameters.AddWithValue("$g",guestId);using var r=q.ExecuteReader();var a=new List<GuestOrder>();while(r.Read())a.Add(new(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetString(4),r.GetString(5)));return a;
+        using var c=new SqliteConnection(Database.ConnectionString);c.Open();using var q=c.CreateCommand();q.CommandText="SELECT Id,OrderNumber,CreatedAt,PickupType,PaymentStatus,TotalAmount,CookingStatus,HandoverStatus,IsCancelled FROM Orders WHERE GuestId=$g ORDER BY datetime(CreatedAt) DESC";q.Parameters.AddWithValue("$g",guestId);using var r=q.ExecuteReader();var a=new List<GuestOrder>();while(r.Read())a.Add(new(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetString(4),r.GetString(5),r.GetString(6),r.GetString(7),r.GetInt64(8)!=0));return a;
     }
     public static GuestStats Stats(long guestId)
     {
-        using var c=new SqliteConnection(Database.ConnectionString);c.Open();using var q=c.CreateCommand();q.CommandText="SELECT COUNT(*),COALESCE(SUM(CAST(TotalAmount AS REAL)),0) FROM Orders WHERE GuestId=$g AND IsCancelled=0 AND PaymentStatus IN ('Paid','PartiallyPaid')";
-q.Parameters.AddWithValue("$g",guestId);using var r=q.ExecuteReader();r.Read();var count=r.GetInt32(0);var total=Convert.ToDecimal(r.GetDouble(1));return new(count,total,count==0?0:total/count);
+        using var connection = new SqliteConnection(Database.ConnectionString);
+        connection.Open();
+
+        var orderIds = new List<long>();
+        using (var orders = connection.CreateCommand())
+        {
+            orders.CommandText = "SELECT Id FROM Orders WHERE GuestId=$guest AND IsCancelled=0 ORDER BY Id";
+            orders.Parameters.AddWithValue("$guest", guestId);
+            using var reader = orders.ExecuteReader();
+            while (reader.Read()) orderIds.Add(reader.GetInt64(0));
+        }
+
+        decimal totalSpent = 0m;
+        var paidOrderCount = 0;
+        foreach (var orderId in orderIds)
+        {
+            var paid = SumMoney(connection,
+                "SELECT Amount FROM Payments WHERE OrderId=$order AND IsVoided=0", orderId);
+            var refunded = SumMoney(connection,
+                "SELECT Amount FROM Refunds WHERE OrderId=$order", orderId);
+            var net = decimal.Round(Math.Max(0m, paid - refunded), 2, MidpointRounding.AwayFromZero);
+            if (net <= 0m) continue;
+            totalSpent += net;
+            paidOrderCount++;
+        }
+
+        totalSpent = decimal.Round(totalSpent, 2, MidpointRounding.AwayFromZero);
+        var average = paidOrderCount == 0 ? 0m
+            : decimal.Round(totalSpent / paidOrderCount, 2, MidpointRounding.AwayFromZero);
+        return new GuestStats(orderIds.Count, totalSpent, average);
+    }
+
+    private static decimal SumMoney(SqliteConnection connection, string sql, long orderId)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("$order", orderId);
+        using var reader = command.ExecuteReader();
+        decimal total = 0m;
+        while (reader.Read())
+            total += decimal.Parse(reader.GetString(0), CultureInfo.InvariantCulture);
+        return decimal.Round(total, 2, MidpointRounding.AwayFromZero);
     }
     public static void Merge(long keepId,long duplicateId)
     {

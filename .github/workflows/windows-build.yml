@@ -1,10 +1,15 @@
 name: Windows build and smoke tests
+concurrency:
+  group: windows-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -28,11 +33,39 @@ jobs:
         run: dotnet restore FeniksBagan.csproj --runtime win-x64
       - name: Publish Windows x64
         run: dotnet publish FeniksBagan.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=false -o artifacts/FeniksBagan-win-x64
+      - name: Restore KKT utility
+        run: dotnet restore KktAtolSettings/KktAtolSettings.csproj
+      - name: Build KKT utility
+        run: dotnet build KktAtolSettings/KktAtolSettings.csproj --configuration Release --no-restore
+      - name: Restore KKT utility Windows x64 runtime
+        run: dotnet restore KktAtolSettings/KktAtolSettings.csproj --runtime win-x64
+      - name: Publish KKT utility
+        run: dotnet publish KktAtolSettings/KktAtolSettings.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -o artifacts/KKT-ATOL-SETTINGS-win-x64
+      - name: Upload KKT utility
+        uses: actions/upload-artifact@v4
+        with:
+          name: KKT-ATOL-SETTINGS-win-x64
+          path: artifacts/KKT-ATOL-SETTINGS-win-x64/
+          if-no-files-found: error
       - name: Upload Windows x64 package
         uses: actions/upload-artifact@v4
         with:
           name: FeniksBagan-win-x64
           path: artifacts/FeniksBagan-win-x64/
+          if-no-files-found: error
+      - name: Restore database reset utility
+        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj
+      - name: Build database reset utility
+        run: dotnet build FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --no-restore
+      - name: Restore database reset utility Windows x64 runtime
+        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj --runtime win-x64
+      - name: Publish database reset utility
+        run: dotnet publish FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -o artifacts/FeniksBagan-Data-Reset-win-x64
+      - name: Upload database reset utility
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeniksBagan-Data-Reset-win-x64
+          path: artifacts/FeniksBagan-Data-Reset-win-x64/
           if-no-files-found: error
       - name: Install Inno Setup
         shell: pwsh
@@ -52,38 +85,66 @@ jobs:
           if-no-files-found: error
       - name: Build Debug
         run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
+      - name: ATOL WebRequests mapping smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_ATOL_PROVIDER_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $report = Join-Path $env:TEMP "feniksbagan-atol-provider-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "ATOL provider smoke test reported FAIL" } }
+          else { throw "ATOL provider smoke report was not created: $report" }
+
       - name: Fiscal core smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $report = Join-Path $env:TEMP "feniksbagan-fiscal-core-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Fiscal core smoke test reported FAIL" } }
+          else { throw "Fiscal core smoke report was not created: $report" }
       - name: Fiscal shift reconciliation smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_SHIFT_RECONCILIATION_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Fiscal shift reconciliation smoke test failed: $LASTEXITCODE" }
       - name: Fiscal shift smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_SHIFT_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Fiscal shift smoke test failed: $LASTEXITCODE" }
       - name: Shift cash smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_SHIFT_CASH_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $runExitCode = $LASTEXITCODE
+          $report = Join-Path $env:TEMP "feniksbagan-shift-cash-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Shift cash smoke test reported FAIL (process exit: $runExitCode)" } }
+          else { throw "Shift cash smoke report was not created: $report (process exit: $runExitCode)" }
+          if ($runExitCode -ne 0) { throw "Shift cash smoke process failed: $runExitCode" }
       - name: Payment atomicity smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_PAYMENT_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Payment atomicity smoke test failed: $LASTEXITCODE" }
       - name: Refund atomicity smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_REFUND_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Refund atomicity smoke test failed: $LASTEXITCODE" }
       - name: Reporting smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_REPORTING_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $runExitCode = $LASTEXITCODE
+          $report = Join-Path (Join-Path $env:TEMP "FeniksBaganReportingSmokeTest") "reporting-smoke-result.txt"
+          if (Test-Path $report) {
+            Get-Content $report
+            if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Reporting smoke test reported FAIL" }
+          } else { throw "Reporting smoke report was not created: $report" }
+          if ($runExitCode -ne 0) { throw "Reporting smoke test failed: $runExitCode" }

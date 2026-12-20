@@ -1,0 +1,60 @@
+<UserControl x:Class="FeniksBagan.Views.Settings.GuestDirectoryControl"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Foreground="White">
+ <Grid Margin="18">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Grid Grid.Row="0" Margin="12,0,12,8">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
+   <TextBlock Text="ФИО ГОСТЯ" Foreground="#FFFF8994" FontWeight="Bold"/>
+   <TextBlock Grid.Column="1" Text="ТЕЛЕФОН" Foreground="#FFFF8994" FontWeight="Bold"/>
+   <TextBlock Grid.Column="2" Text="ЗАКАЗОВ" Foreground="#FFFF8994" FontWeight="Bold"/>
+   <TextBlock Grid.Column="3" Text="ОБЩАЯ СУММА" Foreground="#FFFF8994" FontWeight="Bold"/>
+   <TextBlock Grid.Column="4" Text="ЗАКАЗЫ" Foreground="#FFFF8994" FontWeight="Bold" TextAlignment="Center"/>
+  </Grid>
+  <Border Grid.Row="1" Background="#FF100B0E" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="12" Padding="8">
+   <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ListBox x:Name="GuestsList" Background="Transparent" BorderThickness="0" SelectionMode="Single">
+     <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="2"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListBox.ItemContainerStyle>
+     <ListBox.ItemTemplate><DataTemplate>
+      <Border Background="#FF191216" BorderBrush="#FF482027" BorderThickness="0,0,0,1" Padding="12">
+       <StackPanel>
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="100"/></Grid.ColumnDefinitions>
+         <TextBlock Text="{Binding FullName}" FontSize="16" FontWeight="Bold" Foreground="#FFFFDDE2" VerticalAlignment="Center"/>
+         <TextBlock Grid.Column="1" Text="{Binding Phone}" Foreground="#FFE4DADD" VerticalAlignment="Center"/>
+         <TextBlock Grid.Column="2" Text="{Binding OrdersCount}" Foreground="White" VerticalAlignment="Center"/>
+         <TextBlock Grid.Column="3" Text="{Binding TotalSpent}" Foreground="#FFFFD18B" VerticalAlignment="Center"/>
+         <Button Grid.Column="4" Content="▤" Tag="{Binding Id}" Click="ToggleDetails_Click" Width="58" Height="42" FontSize="22" HorizontalAlignment="Center" ToolTip="Показать заказы"/>
+        </Grid>
+        <Border Background="#FF100B0E" BorderBrush="#FF4D252D" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0">
+         <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Border.Style>
+         <StackPanel>
+          <TextBlock Text="ЗАКАЗЫ ГОСТЯ" Foreground="#FFFF8994" FontWeight="Bold" Margin="2,0,2,7"/>
+          <ItemsControl ItemsSource="{Binding Orders}">
+           <ItemsControl.ItemTemplate><DataTemplate>
+            <Grid Margin="2,4"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+             <TextBlock Text="{Binding Number, StringFormat=ЗАКАЗ № {0}}" Foreground="White"/>
+             <TextBlock Grid.Column="1" Text="{Binding Sum}" Foreground="#FFFFD18B" Margin="12,0"/>
+             <TextBlock Grid.Column="2" Text="{Binding Status}" Foreground="#FFFFA1AA" Margin="12,0"/>
+            </Grid>
+           </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+         </StackPanel>
+        </Border>
+       </StackPanel>
+      </Border>
+     </DataTemplate></ListBox.ItemTemplate>
+    </ListBox>
+   </ScrollViewer>
+  </Border>
+  <Grid Grid.Row="2" Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <Border Background="#FF211116" BorderBrush="#FF9B2639" BorderThickness="1" CornerRadius="10" Margin="0,0,7,0" Padding="8">
+    <Button Content="СОЗДАТЬ" Click="Create_Click" Height="58" FontSize="19" FontWeight="Bold"/>
+   </Border>
+   <Border Grid.Column="1" Background="#FF211116" BorderBrush="#FF9B2639" BorderThickness="1" CornerRadius="10" Margin="7,0,0,0" Padding="8">
+    <Button Content="РЕДАКТИРОВАТЬ" Click="Edit_Click" Height="58" FontSize="19" FontWeight="Bold"/>
+   </Border>
+  </Grid>
+ </Grid>
+</UserControl>

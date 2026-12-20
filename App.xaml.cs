@@ -7,6 +7,7 @@ namespace FeniksBagan;
 public partial class App : Application
 {
     private AutomaticBackupService? _backupService;
+    private AtolWebRequestsFiscalProvider? _atolFiscalProvider;
 
     private void Application_Startup(object sender, StartupEventArgs e)
     {
@@ -20,6 +21,15 @@ public partial class App : Application
         };
 
 #if DEBUG
+        if (string.Equals(Environment.GetEnvironmentVariable("FENIKSBAGAN_ATOL_PROVIDER_SMOKE_TEST"), "1", StringComparison.Ordinal))
+        {
+            var result = AtolWebRequestsFiscalProviderSmokeTest.Run();
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "feniksbagan-atol-provider-smoke-result.txt"),
+                (result.Success ? "PASS" : "FAIL") + Environment.NewLine + result.Report);
+            Shutdown(result.Success ? 0 : -1);
+            return;
+        }
+
         if (string.Equals(Environment.GetEnvironmentVariable("FENIKSBAGAN_FISCAL_SHIFT_RECONCILIATION_SMOKE_TEST"), "1", StringComparison.Ordinal))
         {
             var result = FiscalShiftReconciliationSmokeTest.Run();
@@ -103,6 +113,8 @@ public partial class App : Application
         try
         {
             Database.Initialize();
+            _atolFiscalProvider = AtolWebRequestsFiscalProvider.TryCreateFromSettings();
+            FiscalOperationCoordinator.ConfigureProductionProvider(_atolFiscalProvider);
             FiscalOperationCoordinator.RecoverAtStartup();
             SystemDiagnosticsRepository.WriteEvent("INFO", "Startup", "Приложение запускается; миграция БД выполнена.");
             _backupService = new AutomaticBackupService();
@@ -138,6 +150,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _backupService?.Dispose();
+        _atolFiscalProvider?.Dispose();
         SystemDiagnosticsRepository.WriteEvent("INFO", "Shutdown", "Приложение завершает работу.");
         base.OnExit(e);
     }

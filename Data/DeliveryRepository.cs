@@ -6,9 +6,7 @@ namespace FeniksBagan.Data;
 public sealed record DeliveryVillage(long Id, string Name, decimal Tariff, bool IsActive);
 public sealed record GuestDeliveryAddress(long Id, string Address, string Area, long? VillageId, string? VillageName, bool IsDefault)
 {
-    public string DisplayAddress => string.IsNullOrWhiteSpace(VillageName)
-        ? Area == "Town" ? $"{Address} — Town" : Address
-        : $"{Address} — {VillageName}";
+    public string DisplayAddress => Address;
 }
 public sealed record DraftDelivery(string? Area, long? VillageId, string? VillageName, string? Address, decimal Fee)
 {
@@ -78,7 +76,7 @@ public static class DeliveryRepository
     {
         using var c = new SqliteConnection(Database.ConnectionString); c.Open();
         using var q = c.CreateCommand();
-        q.CommandText = @"SELECT a.Id,a.Address,a.DeliveryArea,a.VillageId,v.Name,a.IsDefault
+        q.CommandText = @"SELECT a.Id,a.Address,COALESCE(a.DeliveryArea,'Town'),a.VillageId,v.Name,a.IsDefault
             FROM GuestAddresses a LEFT JOIN DeliveryVillages v ON v.Id=a.VillageId
             WHERE a.GuestId=$guest ORDER BY a.IsDefault DESC,a.Id DESC";
         q.Parameters.AddWithValue("$guest", guestId); using var r = q.ExecuteReader();
@@ -161,11 +159,22 @@ public static class DeliveryRepository
                 check.Parameters.AddWithValue("$id", existingAddressId.Value); check.Parameters.AddWithValue("$guest", guestId);
                 if (Convert.ToInt64(check.ExecuteScalar(), CultureInfo.InvariantCulture) == 1)
                 {
-                    using var update = c.CreateCommand(); update.Transaction = tx;
-                    update.CommandText = "UPDATE GuestAddresses SET Address=$address,DeliveryArea=$area,VillageId=$village WHERE Id=$id";
-                    update.Parameters.AddWithValue("$address", address.Trim()); update.Parameters.AddWithValue("$area", area);
-                    update.Parameters.AddWithValue("$village", (object?)villageId ?? DBNull.Value); update.Parameters.AddWithValue("$id", existingAddressId.Value);
-                    update.ExecuteNonQuery();
+                    using var scope = c.CreateCommand(); scope.Transaction = tx;
+                    scope.CommandText = "SELECT DeliveryArea,VillageId FROM GuestAddresses WHERE Id=$id AND GuestId=$guest";
+                    scope.Parameters.AddWithValue("$id", existingAddressId.Value); scope.Parameters.AddWithValue("$guest", guestId);
+                    using var scopeReader = scope.ExecuteReader();
+                    var sameScope = scopeReader.Read()
+                        && string.Equals(scopeReader.IsDBNull(0) ? "Town" : scopeReader.GetString(0), area, StringComparison.Ordinal)
+                        && (scopeReader.IsDBNull(1) ? (long?)null : scopeReader.GetInt64(1)) == villageId;
+                    scopeReader.Close();
+                    if (sameScope)
+                    {
+                        using var update = c.CreateCommand(); update.Transaction = tx;
+                        update.CommandText = "UPDATE GuestAddresses SET Address=$address WHERE Id=$id AND GuestId=$guest";
+                        update.Parameters.AddWithValue("$address", address.Trim()); update.Parameters.AddWithValue("$id", existingAddressId.Value);
+                        update.Parameters.AddWithValue("$guest", guestId); update.ExecuteNonQuery();
+                    }
+                    else InsertAddress(c, tx, guestId, address, area, villageId);
                 }
                 else InsertAddress(c, tx, guestId, address, area, villageId);
             }
