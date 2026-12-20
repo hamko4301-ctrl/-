@@ -8,7 +8,8 @@ public partial class TimeSlotOrdersWindow : Window
     private readonly AppUser _user;
     private readonly DateTime _date;
     private readonly string _time;
-    private sealed record OrderRow(long Id,string Number,string Guest,string Info,string Status,string PaymentStatus,bool CanCancel);
+    private readonly HashSet<long> _expandedOrderIds = new();
+    private sealed record OrderRow(long Id,string Number,string Guest,string Info,string Status,string PaymentStatus,bool CanCancel,string DetailType,string DetailAddress,string DetailItems,string DetailTotal,string DetailStatus,bool IsExpanded);
     public TimeSlotOrdersWindow(AppUser user, DateTime date, string time)
     {
         InitializeComponent(); _user=user; _date=date.Date; _time=time;
@@ -29,8 +30,13 @@ public partial class TimeSlotOrdersWindow : Window
                 var d=OrderManagementRepository.Get(_user,x.Id);
                 if(d is null) continue;
                 var status=x.PaymentStatus switch {"Paid"=>"ОПЛАЧЕН · "+x.StatusDisplay,"PartiallyPaid"=>"ЧАСТИЧНО ОПЛАЧЕН · "+x.StatusDisplay,_=>"НЕ ОПЛАЧЕН · "+x.StatusDisplay};
+                var detailType = d.PickupType == "Delivery" ? "ДОСТАВКА" : "САМОВЫВОЗ";
+                var detailAddress = d.PickupType == "Delivery" ? (string.IsNullOrWhiteSpace(d.DeliveryAddress) ? "Адрес не указан" : d.DeliveryAddress) : "Самовывоз";
+                var detailItems = d.Items.Count == 0 ? "Состав заказа не найден." : string.Join(Environment.NewLine, d.Items.Select(item => item.Name + " × " + item.Quantity));
+                var detailStatus = d.IsCancelled ? "Отменён" : d.HandoverStatus == "Issued" ? "Выдан" : d.CookingStatus == "Ready" ? "Готов" : "Готовится";
                 view.Add(new OrderRow(x.Id,x.Number,x.Guest,
-                    $"{d.Phone}  ·  {x.PickupDisplay}  ·  {d.Total:0.00} ₽  ·  Создан: {d.CreatedAt}",status,x.PaymentStatus,_user.Role is "Administrator" or "Cashier"));
+                    $"{d.Phone}  ·  {x.PickupDisplay}  ·  {d.Total:0.00} ₽  ·  Создан: {d.CreatedAt}",status,x.PaymentStatus,_user.Role is "Administrator" or "Cashier",
+                    detailType,detailAddress,detailItems,"СУММА ЗАКАЗА: " + d.Total.ToString("0.00") + " ₽","СТАТУС: " + detailStatus,_expandedOrderIds.Contains(x.Id)));
             }
             OrdersList.ItemsSource=view;
             StatusText.Text=$"Активных заказов: {view.Count}";
@@ -38,6 +44,13 @@ public partial class TimeSlotOrdersWindow : Window
         catch(Exception ex){MessageBox.Show("Не удалось загрузить заказы: "+ex.Message,"Заказы",MessageBoxButton.OK,MessageBoxImage.Error);}
     }
     private long Id(object sender)=>((FrameworkElement)sender).Tag is long id?id:0;
+    private void Details_Click(object sender, RoutedEventArgs e)
+    {
+        var id = Id(sender);
+        if (id <= 0) return;
+        if (!_expandedOrderIds.Add(id)) _expandedOrderIds.Remove(id);
+        LoadOrders();
+    }
     private void Edit_Click(object sender,RoutedEventArgs e)
     {
         var id=Id(sender);
