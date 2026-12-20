@@ -58,7 +58,7 @@
    <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel>
-     <TextBlock Text="ОПЛАТА ЗАКАЗА" Style="{StaticResource SectionTitle}" FontSize="23"/>
+     <TextBlock x:Name="PaymentTitle" Text="ОПЛАТА ЗАКАЗА" Style="{StaticResource SectionTitle}" FontSize="23"/>
      <TextBlock x:Name="OrderTitle" FontSize="22" FontWeight="Bold" Margin="0,8,0,3"/>
      <TextBlock x:Name="OrderInfo" Foreground="#FFBFAFB3" FontSize="15"/>
     </StackPanel>
@@ -95,7 +95,7 @@
    <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <TextBlock Text="ПРИЁМ ОПЛАТЫ" Style="{StaticResource SectionTitle}" FontSize="22" Margin="0,0,0,8"/>
-    <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,10">
+    <UniformGrid x:Name="PayModePanel" Grid.Row="1" Columns="2" Margin="0,0,0,10">
      <RadioButton x:Name="PartialMode" Content="ЧАСТИЧНАЯ" Style="{StaticResource PayTile}" IsChecked="True" GroupName="PayMode" Checked="Mode_Changed"/>
      <RadioButton x:Name="FullMode" Content="ПОЛНАЯ" Style="{StaticResource PayTile}" GroupName="PayMode" Checked="Mode_Changed"/>
     </UniformGrid>
