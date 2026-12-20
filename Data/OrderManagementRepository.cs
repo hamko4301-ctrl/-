@@ -24,7 +24,7 @@ public sealed record OrderDetails(long Id, string Number, string Guest, string P
             var territory = DeliveryArea == "Village"
                 ? (string.IsNullOrWhiteSpace(DeliveryVillageName) ? "Деревня" : DeliveryVillageName)
                 : "Баган";
-            return territory + ", " + (string.IsNullOrWhiteSpace(DeliveryAddress) ? "адрес не указан" : DeliveryAddress);
+            return territory + " " + (string.IsNullOrWhiteSpace(DeliveryAddress) ? "адрес не указан" : DeliveryAddress);
         }
     }
     public string PickupDisplay => PickupType == "Delivery" ? "Доставка" : "Самовывоз";
