@@ -41,49 +41,49 @@ public static class LoyaltyRepository
         var values = SettingsRepository.GetAll();
         return new LoyaltySettings(
             GetBool(values, "LoyaltyEnabled", true),
-            GetBool(values, "WelcomeDiscountEnabled", true),
-            GetDecimal(values, "WelcomeDiscountPercent", 5m),
+            false,
+            0m,
             GetBool(values, "LoyaltyDiscountEnabled", true),
             GetDecimal(values, "LoyaltyThreshold", 5000m),
             GetDecimal(values, "LoyaltyInitialPercent", 1m),
             GetDecimal(values, "LoyaltyStepSpend", 2000m),
             GetDecimal(values, "LoyaltyStepPercent", 1m),
-            GetBool(values, "BirthdayDiscountEnabled", true),
-            GetDecimal(values, "BirthdayDiscountPercent", 5m),
-            GetInt(values, "BirthdayWindowDays", 3),
+            false,
+            0m,
+            0,
             GetInt(values, "LoyaltyRollingDays", 30),
             GetDecimal(values, "LoyaltyMaximumPercent", 15m));
     }
 
-    public static LoyaltySettings GetDefaultSettings() => new(true, true, 5m, true, 5000m, 1m, 2000m, 1m, true, 5m, 3, 30, 15m);
+    public static LoyaltySettings GetDefaultSettings() => new(true, false, 0m, true, 5000m, 1m, 2000m, 1m, false, 0m, 0, 30, 15m);
 
     public static LoyaltySettings ReadSettings(IReadOnlyDictionary<string, string> values) =>
         new(GetBool(values, "LoyaltyEnabled", true),
-            GetBool(values, "WelcomeDiscountEnabled", true),
-            GetDecimal(values, "WelcomeDiscountPercent", 5m),
+            false,
+            0m,
             GetBool(values, "LoyaltyDiscountEnabled", true),
             GetDecimal(values, "LoyaltyThreshold", 5000m),
             GetDecimal(values, "LoyaltyInitialPercent", 1m),
             GetDecimal(values, "LoyaltyStepSpend", 2000m),
             GetDecimal(values, "LoyaltyStepPercent", 1m),
-            GetBool(values, "BirthdayDiscountEnabled", true),
-            GetDecimal(values, "BirthdayDiscountPercent", 5m),
-            GetInt(values, "BirthdayWindowDays", 3),
+            false,
+            0m,
+            0,
             GetInt(values, "LoyaltyRollingDays", 30),
             GetDecimal(values, "LoyaltyMaximumPercent", 15m));
 
     public static Dictionary<string, string> SettingsValues(LoyaltySettings settings) => new(StringComparer.OrdinalIgnoreCase)
     {
         ["LoyaltyEnabled"] = settings.SystemEnabled ? "1" : "0",
-        ["WelcomeDiscountEnabled"] = settings.WelcomeEnabled ? "1" : "0",
-        ["WelcomeDiscountPercent"] = settings.WelcomePercent.ToString("0.00", CultureInfo.InvariantCulture),
+        ["WelcomeDiscountEnabled"] = "0",
+        ["WelcomeDiscountPercent"] = "0.00",
         ["LoyaltyDiscountEnabled"] = settings.LoyaltyEnabled ? "1" : "0",
         ["LoyaltyThreshold"] = settings.LoyaltyThreshold.ToString("0.00", CultureInfo.InvariantCulture),
         ["LoyaltyInitialPercent"] = settings.LoyaltyInitialPercent.ToString("0.00", CultureInfo.InvariantCulture),
         ["LoyaltyStepSpend"] = settings.LoyaltyStepSpend.ToString("0.00", CultureInfo.InvariantCulture),
         ["LoyaltyStepPercent"] = settings.LoyaltyStepPercent.ToString("0.00", CultureInfo.InvariantCulture),
-        ["BirthdayDiscountEnabled"] = settings.BirthdayEnabled ? "1" : "0",
-        ["BirthdayDiscountPercent"] = settings.BirthdayPercent.ToString("0.00", CultureInfo.InvariantCulture),
+        ["BirthdayDiscountEnabled"] = "0",
+        ["BirthdayDiscountPercent"] = "0.00",
         ["BirthdayWindowDays"] = settings.BirthdayWindowDays.ToString(CultureInfo.InvariantCulture),
         ["LoyaltyRollingDays"] = settings.RollingDays.ToString(CultureInfo.InvariantCulture),
         ["LoyaltyMaximumPercent"] = settings.MaximumPercent.ToString("0.00", CultureInfo.InvariantCulture)
