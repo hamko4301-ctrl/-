@@ -45,22 +45,25 @@
       <Button Grid.Column="2" Style="{StaticResource HeaderIconButton}" Content="›" Click="NextDay_Click" VerticalAlignment="Center"/>
      </Grid>
     </Border>
-    <Border Grid.Column="2" Background="#6610060B" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="11" Padding="13,7" VerticalAlignment="Center" Margin="12,0" MinWidth="560">
+    <Border Grid.Column="2" Background="#6610060B" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="11" Padding="9,7" VerticalAlignment="Center" Margin="12,0">
      <Grid>
-      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="1"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Border Background="#551D1015" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,10,0" VerticalAlignment="Center">
+       <StackPanel VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal">
+         <TextBlock Text="ЗАКАЗОВ:" FontSize="9" FontWeight="Bold" Foreground="#FFD18B94" VerticalAlignment="Center" Margin="0,0,7,0"/>
+         <TextBlock x:Name="ShiftOrdersCountText" Text="0" FontSize="15" FontWeight="Bold" Foreground="#FFFFF0F1"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+         <TextBlock Text="СУММА:" FontSize="9" FontWeight="Bold" Foreground="#FFD18B94" VerticalAlignment="Center" Margin="0,0,7,0"/>
+         <TextBlock x:Name="ShiftExpectedAmountText" Text="0,00 ₽" FontSize="15" FontWeight="Bold" Foreground="#FFFFD18B"/>
+        </StackPanel>
+       </StackPanel>
+      </Border>
+      <Border Grid.Column="1" Width="1" Height="38" Background="#FF71303B"/>
+      <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="10,0,2,0">
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"><Ellipse Width="9" Height="9" Fill="#FF38E45E" Margin="0,0,7,0"/><TextBlock Text="СМЕНА ОТКРЫТА" FontSize="11" FontWeight="Bold" Foreground="#FF55F178"/></StackPanel>
        <TextBlock x:Name="UserText" FontSize="12" Foreground="#FFFFE9EC" Margin="0,4,0,0"/>
-      </StackPanel>
-      <Border Grid.Column="1" Width="1" Height="38" Background="#FF71303B" Margin="0,0,13,0"/>
-      <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,13,0">
-       <TextBlock Text="ЗАКАЗОВ ЗА СМЕНУ" FontSize="9" FontWeight="Bold" Foreground="#FFD18B94"/>
-       <TextBlock x:Name="ShiftOrdersCountText" Text="0" FontSize="19" FontWeight="Bold" Foreground="#FFFFF0F1" Margin="0,2,0,0"/>
-      </StackPanel>
-      <Border Grid.Column="3" Width="1" Height="38" Background="#FF71303B" Margin="0,0,13,0"/>
-      <StackPanel Grid.Column="4" VerticalAlignment="Center">
-       <TextBlock Text="ОЖИДАЕМАЯ СУММА" FontSize="9" FontWeight="Bold" Foreground="#FFD18B94"/>
-       <TextBlock x:Name="ShiftExpectedAmountText" Text="0,00 ₽" FontSize="19" FontWeight="Bold" Foreground="#FFFFD18B" Margin="0,2,0,0"/>
       </StackPanel>
      </Grid>
     </Border>
