@@ -229,8 +229,10 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
             var status = GetShiftStatus();
             if (!status.IsAvailable || status.IsOpen is null)
                 return new FiscalShiftCommandResult(false, status, Error: status.Error ?? "Состояние смены неизвестно.");
-            if (status.IsOpen == true && status.Error != "expired")
+            if (status.IsOpen == true && status.Error is null)
                 return new FiscalShiftCommandResult(true, status);
+            if (status.IsOpen == true && status.Error is not null && status.Error != "expired")
+                return new FiscalShiftCommandResult(false, status, Error: status.Error);
             if (status.IsOpen == true && status.Error == "expired")
             {
                 var expiredClose = CloseShift();
