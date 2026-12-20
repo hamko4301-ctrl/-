@@ -107,9 +107,13 @@ internal sealed class MainWindow : Window
     private readonly Button _save = ActionButton("СОХРАНИТЬ В ОБЩУЮ КОНФИГУРАЦИЮ");
     private readonly CheckBox _enableFiscal = new()
     {
-        Content = "Разрешить реальную фискализацию в основной программе (включать только после аппаратной проверки ККТ и проверки налоговых реквизитов)",
+        Content = new TextBlock
+        {
+            Text = "Разрешить реальную фискализацию в основной программе (включать только после аппаратной проверки ККТ и проверки налоговых реквизитов)",
+            TextWrapping = TextWrapping.Wrap
+        },
         IsChecked = false, Foreground = Brush("#FFFFD18B"), FontSize = 14,
-        TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8, 4, 8)
+        Margin = new Thickness(4, 8, 4, 8)
     };
 
     public MainWindow()
