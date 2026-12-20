@@ -66,8 +66,9 @@ public partial class PrinterSettingsControl : UserControl
     {
         try
         {
-            ReceiptPrintingRepository.SaveSettings(_user ?? throw new InvalidOperationException("Пользователь не инициализирован."), Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo));
-            ReceiptPrintingRepository.SaveSettings(_user, Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo));
+            var user = _user ?? throw new InvalidOperationException("Пользователь не инициализирован.");
+            ReceiptPrintingRepository.SaveSettings(user, Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo));
+            ReceiptPrintingRepository.SaveSettings(user, Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo));
             StatusText.Text = "Настройки сохранены.";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Настройки печати", MessageBoxButton.OK, MessageBoxImage.Warning); }
