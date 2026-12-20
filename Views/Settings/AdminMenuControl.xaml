@@ -22,8 +22,9 @@
     <StackPanel Grid.Column="2" Margin="12,0">
      <TextBlock Text="Карточка блюда" FontSize="21" FontWeight="Bold"/>
      <TextBlock x:Name="DishDetails" Margin="8" Foreground="#FFBBBBBB" TextWrapping="Wrap"/>
+     <Image x:Name="DishPhotoPreview" Height="150" MaxWidth="240" Stretch="Uniform" HorizontalAlignment="Left" Margin="8" Visibility="Collapsed"/>
      <WrapPanel><Button Content="＋ Создать" Click="NewDish_Click"/><Button Content="Изменить" Click="EditDish_Click"/><Button Content="Удалить" Click="DeleteDish_Click"/></WrapPanel>
-     <Button Content="Настроить модификаторы блюда" Click="AssignModifiers_Click" HorizontalAlignment="Left"/>
+     <WrapPanel><Button Content="Загрузить фотографию" Click="UploadDishPhoto_Click"/><Button Content="Настроить модификаторы блюда" Click="AssignModifiers_Click"/></WrapPanel>
      <TextBlock Text="Цены и вес сохраняются в карточке блюда. Удаление требует пароль администратора." Margin="8" Foreground="#FFFFC36A" TextWrapping="Wrap"/>
     </StackPanel>
    </Grid></TabItem>
