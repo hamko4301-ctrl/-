@@ -50,7 +50,7 @@ internal static class FiscalSnapshotBuilder
         var existingSourcePayments = ReadSourcePayments(connection, transaction, orderId)
             .Where(x => !paymentIds.Contains(x.PaymentId)).ToArray();
         if (existingSourcePayments.Any(x => x.FiscalOperationId is null ||
-            !string.Equals(x.FiscalStatus, "Confirmed", StringComparison.Ordinal) ||
+            x.FiscalStatus is not ("Confirmed" or "ManuallyConfirmed") ||
             string.IsNullOrWhiteSpace(x.FiscalDocumentNumber)))
             throw new InvalidOperationException("Предыдущая оплата не подтверждена фискально. Новые платежи по заказу временно заблокированы до сверки.");
         decimal priorRefunds;
@@ -97,7 +97,7 @@ internal static class FiscalSnapshotBuilder
             throw new InvalidOperationException("Платежи окончательного расчёта не совпадают с кассиром или текущей сменой.");
 
         if (previousPayments.Any(x => x.FiscalOperationId is null ||
-            !string.Equals(x.FiscalStatus, "Confirmed", StringComparison.Ordinal) ||
+            x.FiscalStatus is not ("Confirmed" or "ManuallyConfirmed") ||
             string.IsNullOrWhiteSpace(x.FiscalDocumentNumber)))
             throw new InvalidOperationException("Не все предыдущие предоплаты подтверждены фискально. Выдача заблокирована до сверки чеков.");
 
@@ -382,7 +382,7 @@ JOIN Refunds r ON r.Id=ri.RefundId WHERE ri.OrderItemId=$item AND r.Id<>$refund"
 FROM FiscalOperations f
 JOIN FiscalDocuments d ON d.FiscalOperationId=f.Id
 WHERE f.OrderId=$order AND f.OperationType='PaymentPrepayment'
-AND f.Status='Confirmed' AND d.Status='Confirmed'
+AND f.Status IN ('Confirmed','ManuallyConfirmed') AND d.Status IN ('Confirmed','ManuallyConfirmed')
 ORDER BY f.CreatedAt,f.Id";
         command.Parameters.AddWithValue("$order", orderId);
         using var reader = command.ExecuteReader();
@@ -401,7 +401,7 @@ ORDER BY f.CreatedAt,f.Id";
         command.Transaction = transaction;
         command.CommandText = @"SELECT d.Id,d.FiscalDocumentNumber FROM FiscalOperations f
 JOIN FiscalDocuments d ON d.FiscalOperationId=f.Id
-WHERE f.OrderId=$order AND f.OperationType='PaymentPrepayment' AND f.Status='Confirmed' AND d.Status='Confirmed'
+WHERE f.OrderId=$order AND f.OperationType='PaymentPrepayment' AND f.Status IN ('Confirmed','ManuallyConfirmed') AND d.Status IN ('Confirmed','ManuallyConfirmed')
 ORDER BY f.CreatedAt DESC,f.Id DESC LIMIT 1";
         command.Parameters.AddWithValue("$order", orderId);
         using var reader = command.ExecuteReader();
