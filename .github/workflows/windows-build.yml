@@ -100,11 +100,60 @@ jobs:
             Where-Object { $_.Extension -in @(".exe", ".dll") }
           if (-not $binaries) { throw "No EXE or DLL files were found to sign." }
 
+          # Each SignTool operation is strictly limited to 120 seconds.
+          # Read redirected streams asynchronously to prevent pipe deadlocks.
+          $signToolTimeoutSeconds = 120
+          function Invoke-SignToolWithTimeout {
+            param(
+              [Parameter(Mandatory = $true)][string]$Executable,
+              [Parameter(Mandatory = $true)][string[]]$Arguments,
+              [Parameter(Mandatory = $true)][string]$Operation,
+              [Parameter(Mandatory = $true)][string]$Target
+            )
+
+            $process = [System.Diagnostics.Process]::new()
+            $process.StartInfo = [System.Diagnostics.ProcessStartInfo]::new()
+            $process.StartInfo.FileName = $Executable
+            $process.StartInfo.Arguments = ($Arguments | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' }) -join ' '
+            $process.StartInfo.UseShellExecute = $false
+            $process.StartInfo.CreateNoWindow = $true
+            $process.StartInfo.RedirectStandardOutput = $true
+            $process.StartInfo.RedirectStandardError = $true
+
+            Write-Host "[$Operation] $Target"
+            if (-not $process.Start()) { throw "Could not start SignTool for $Operation on $Target" }
+            $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+            $stderrTask = $process.StandardError.ReadToEndAsync()
+
+            if (-not $process.WaitForExit($signToolTimeoutSeconds * 1000)) {
+              try { $process.Kill($true) } catch { }
+              $process.WaitForExit()
+              $stdout = $stdoutTask.GetAwaiter().GetResult()
+              $stderr = $stderrTask.GetAwaiter().GetResult()
+              if ($stdout) { Write-Host $stdout }
+              if ($stderr) { Write-Host $stderr }
+              $process.Dispose()
+              throw "TIMEOUT: SignTool $Operation exceeded $signToolTimeoutSeconds seconds for $Target"
+            }
+
+            $process.WaitForExit()
+            $stdout = $stdoutTask.GetAwaiter().GetResult()
+            $stderr = $stderrTask.GetAwaiter().GetResult()
+            if ($stdout) { Write-Host $stdout }
+            if ($stderr) { Write-Host $stderr }
+            $exitCode = $process.ExitCode
+            $process.Dispose()
+            if ($exitCode -ne 0) { throw "SignTool $Operation failed with exit code $exitCode for $Target" }
+          }
+
           foreach ($binary in $binaries) {
-            & $signTool sign /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $binary.FullName
-            if ($LASTEXITCODE -ne 0) { throw "Signing failed: $($binary.FullName)" }
-            & $signTool verify /pa /v $binary.FullName
-            if ($LASTEXITCODE -ne 0) { throw "Signature verification failed: $($binary.FullName)" }
+            Invoke-SignToolWithTimeout -Executable $signTool -Operation "sign" -Target $binary.FullName -Arguments @(
+              "sign", "/f", $pfxPath, "/p", $env:SIGNING_CERTIFICATE_PASSWORD,
+              "/fd", "SHA256", "/tr", "http://timestamp.digicert.com", "/td", "SHA256", $binary.FullName
+            )
+            Invoke-SignToolWithTimeout -Executable $signTool -Operation "verify" -Target $binary.FullName -Arguments @(
+              "verify", "/pa", "/v", $binary.FullName
+            )
           }
 
           Copy-Item $cerPath "artifacts/By-Hamko-CodeSigning.cer" -Force
