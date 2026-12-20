@@ -111,6 +111,7 @@ internal sealed class MainWindow : Window
     private readonly TextBox _details = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 170, Background = Brush("#090708"), Foreground = Brush("#D8CDD0"), BorderBrush = Brush("#493039"), FontFamily = new FontFamily("Consolas") };
     private readonly Button _scan = ActionButton("АВТОПОИСК И НАСТРОЙКА");
     private readonly Button _check = ActionButton("ПРОВЕРИТЬ ПОДКЛЮЧЕНИЕ");
+    private readonly Button _recoverCloseShift = ActionButton("ЗАКРЫТЬ СМЕНУ АТОЛ (ВОССТАНОВЛЕНИЕ)");
     private readonly Button _save = ActionButton("СОХРАНИТЬ В ОБЩУЮ КОНФИГУРАЦИЮ");
     private readonly CheckBox _enableFiscal = new()
     {
@@ -133,6 +134,7 @@ internal sealed class MainWindow : Window
         Loaded += (_, _) => LoadSharedSettings();
         _scan.Click += async (_, _) => await ScanAsync();
         _check.Click += async (_, _) => await CheckDeviceAsync();
+        _recoverCloseShift.Click += async (_, _) => await CloseOrphanedAtolShiftAsync();
         _save.Click += (_, _) => SaveSharedSettings();
     }
 
@@ -145,7 +147,7 @@ internal sealed class MainWindow : Window
         DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
 
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        footer.Children.Add(_scan); footer.Children.Add(_check); footer.Children.Add(_save);
+        footer.Children.Add(_scan); footer.Children.Add(_check); footer.Children.Add(_recoverCloseShift); footer.Children.Add(_save);
         DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
 
         var body = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -164,6 +166,12 @@ internal sealed class MainWindow : Window
         stack.Children.Add(Panel("АВТОРИЗАЦИЯ WEBREQUESTS (ОБЯЗАТЕЛЬНА)", MakeGrid(
             ("Логин WebRequests", _login), ("Пароль WebRequests", _password))));
         stack.Children.Add(Panel("РЕЖИМ ФИСКАЛИЗАЦИИ", _enableFiscal));
+        stack.Children.Add(Panel("ВОССТАНОВЛЕНИЕ СМЕНЫ ККТ",
+            new TextBlock
+            {
+                Text = "Используйте только при расхождении состояния: смена АТОЛ открыта, а общая смена FeniksBagan закрыта. Перед командой программа проверит, что внутренняя смена закрыта. Закрытие создаёт фискальный отчёт на ККТ и требует явного подтверждения.",
+                TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0")
+            }));
         stack.Children.Add(Panel("АВТОМАТИЧЕСКИ СЧИТАННЫЕ ДАННЫЕ ККТ / ФН / ОФД", MakeGrid(
             ("Заводской номер ККТ", _kktSerial), ("Версия ФФД ККТ / ФН", _ffdVersion),
             ("Серийный номер ФН", _fnSerial), ("Срок действия ФН", _fnExpiry),
