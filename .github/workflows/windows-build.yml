@@ -75,17 +75,17 @@ jobs:
           if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Fiscal core smoke test reported FAIL" } }
           else { throw "Fiscal core smoke report was not created: $report" }
       - name: Fiscal shift reconciliation smoke test
-        if: github.head_ref != 'polirovka-2026'
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_SHIFT_RECONCILIATION_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Fiscal shift reconciliation smoke test failed: $LASTEXITCODE" }
       - name: Fiscal shift smoke test
-        if: github.head_ref != 'polirovka-2026'
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_SHIFT_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Fiscal shift smoke test failed: $LASTEXITCODE" }
       - name: Shift cash smoke test
         shell: pwsh
         run: |
@@ -101,13 +101,16 @@ jobs:
         run: |
           $env:FENIKSBAGAN_PAYMENT_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Payment atomicity smoke test failed: $LASTEXITCODE" }
       - name: Refund atomicity smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_REFUND_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Refund atomicity smoke test failed: $LASTEXITCODE" }
       - name: Reporting smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_REPORTING_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Reporting smoke test failed: $LASTEXITCODE" }
