@@ -14,6 +14,10 @@ public sealed record OrderDetails(long Id, string Number, string Guest, string P
     string? CancellationReason, decimal Subtotal, decimal Discount, decimal DeliveryFee,
     decimal Total, string? DeliveryAddress, IReadOnlyList<OrderLineDetail> Items)
 {
+    public string? DeliveryArea { get; init; }
+    public string? DeliveryVillageName { get; init; }
+    public string DeliveryAddressDisplay => PickupType != "Delivery" ? "Самовывоз" :
+        $"{(DeliveryArea == "Village" ? (string.IsNullOrWhiteSpace(DeliveryVillageName) ? "Деревня" : DeliveryVillageName) : "Баган")}, {DeliveryAddress}";
     public string PickupDisplay => PickupType == "Delivery" ? "Доставка" : "Самовывоз";
     public string CookingDisplay => CookingStatus == "Ready" ? "Готов" : "Готовится";
     public string HandoverDisplay => HandoverStatus == "Issued" ? "Выдан" : "Не выдан";
@@ -30,8 +34,8 @@ public static class OrderManagementRepository
         using var q = c.CreateCommand();
         q.CommandText = @"SELECT o.Id,o.OrderNumber,COALESCE(o.GuestName,g.FullName,''),CASE WHEN $cook=1 AND $contact=0 THEN '' ELSE COALESCE(o.GuestPhone,g.Phone,'') END,
  o.PickupType,COALESCE(o.PickupDate,date(o.CreatedAt)),o.PickupTime,o.CreatedAt,o.IssuedAt,o.CookingStatus,o.HandoverStatus,CASE WHEN $cook=1 THEN '—' ELSE o.PaymentStatus END,COALESCE(o.Comment,''),o.IsCancelled,o.CancelledAt,COALESCE(o.CancellationReason,''),
- CASE WHEN $cook=1 THEN '0' ELSE o.SubtotalAmount END,CASE WHEN $cook=1 THEN '0' ELSE o.DiscountAmount END,CASE WHEN $cook=1 THEN '0' ELSE o.DeliveryFee END,CASE WHEN $cook=1 THEN '0' ELSE o.TotalAmount END,o.DeliveryAddress
- FROM Orders o LEFT JOIN Guests g ON g.Id=o.GuestId WHERE o.Id=$id";
+ CASE WHEN $cook=1 THEN '0' ELSE o.SubtotalAmount END,CASE WHEN $cook=1 THEN '0' ELSE o.DiscountAmount END,CASE WHEN $cook=1 THEN '0' ELSE o.DeliveryFee END,CASE WHEN $cook=1 THEN '0' ELSE o.TotalAmount END,o.DeliveryAddress,o.DeliveryArea,v.Name
+ FROM Orders o LEFT JOIN Guests g ON g.Id=o.GuestId LEFT JOIN DeliveryVillages v ON v.Id=o.DeliveryVillageId WHERE o.Id=$id";
         q.Parameters.AddWithValue("$id", orderId);
         q.Parameters.AddWithValue("$cook", actor.Role == "Cook" ? 1 : 0);
         q.Parameters.AddWithValue("$contact", includeGuestPhone ? 1 : 0);
@@ -41,7 +45,8 @@ public static class OrderManagementRepository
             r.GetString(5),r.GetString(6),r.GetString(7),r.IsDBNull(8)?null:r.GetString(8),r.GetString(9),r.GetString(10),r.GetString(11),r.GetString(12),
             r.GetInt64(13)!=0,r.IsDBNull(14)?null:r.GetString(14),r.IsDBNull(15)?null:r.GetString(15),
             Money(r.GetString(16)),Money(r.GetString(17)),Money(r.GetString(18)),Money(r.GetString(19)),r.IsDBNull(20)?null:r.GetString(20),
-            Array.Empty<OrderLineDetail>());
+            Array.Empty<OrderLineDetail>())
+        { DeliveryArea = r.IsDBNull(21) ? null : r.GetString(21), DeliveryVillageName = r.IsDBNull(22) ? null : r.GetString(22) };
         r.Close();
         var items = new List<OrderLineDetail>();
         using var iq = c.CreateCommand();
