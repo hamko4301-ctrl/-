@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using FeniksBagan.Data;
@@ -21,7 +22,18 @@ public partial class GuestDirectoryControl : UserControl
         public string Phone { get; init; } = "";
         public int OrdersCount { get; init; }
         public string TotalSpent { get; init; } = "";
-        public bool IsExpanded { get; set; }
+        private bool _isExpanded;
+        public bool IsExpanded
+        {
+            get => _isExpanded;
+            set
+            {
+                if (_isExpanded == value) return;
+                _isExpanded = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+            }
+        }
+        public event PropertyChangedEventHandler? PropertyChanged;
         public List<GuestOrderCard> Orders { get; init; } = new();
     }
 
