@@ -90,7 +90,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             var mixedId = ReadOperationId(connection, mixedKey);
             var mixedSnapshot = ReadSnapshot(connection, mixedId);
             Add(lines, "Смешанная оплата содержит позиции, модификаторы, скидку, доставку и все PaymentId",
-                mixedPayment.Remaining == 525m && mixedSnapshot.OperationType == "MixedPayment" &&
+                mixedPayment.Remaining == 525m && mixedSnapshot.OperationType == "PaymentPrepayment" &&
                 mixedSnapshot.Items.Count == 2 && mixedSnapshot.Items[0].Modifiers.Single().ModifierId == dishIds.Modifier &&
                 mixedSnapshot.Items[0].GrossLineTotal == 640m && mixedSnapshot.OrderDiscountAmount == 100m &&
                 mixedSnapshot.DeliveryAmount == 75m && mixedSnapshot.OrderTotal == 975m &&
@@ -102,6 +102,45 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
                 mixedSnapshot.UserId == cashierId && mixedSnapshot.TaxAttributes.Status == "NotConfigured");
             Add(lines, "Частичная оплата создаёт отдельную immutable-операцию", mixedPayment.PaymentStatus == "PartiallyPaid" &&
                 mixedSnapshot.Amount == 450m && mixedSnapshot.PrepaymentFiscalDocumentId is null);
+
+            var stagedOrder = InsertOrder(connection, guestId, "FC-STAGED-HANDOVER", 100m, 100m, 0m, 0m, "Pickup", now);
+            PaymentRepository.RegisterPayment(cashier, stagedOrder, "Card", 40m, "fc-staged-prepay-1");
+            var stagedFirstId = ReadOperationId(connection, "fiscal:payment:fc-staged-prepay-1");
+            PaymentRepository.RegisterPayment(cashier, stagedOrder, "Cash", 60m, "fc-staged-prepay-2");
+            var stagedSecondId = ReadOperationId(connection, "fiscal:payment:fc-staged-prepay-2");
+            var stagedSecondSnapshot = ReadSnapshot(connection, stagedSecondId);
+            OrderManagementRepository.MarkIssued(cashier, stagedOrder);
+            var stagedBalanceKey = "fiscal:balance:" + stagedOrder.ToString(CultureInfo.InvariantCulture);
+            var stagedBalanceId = ReadOperationId(connection, stagedBalanceKey);
+            var stagedBalance = ReadSnapshot(connection, stagedBalanceId);
+            Add(lines, "Две предоплаты связываются с двумя чеками, затем закрываются одним зачётом аванса",
+                stagedFirstId > 0 && stagedSecondSnapshot.PrepaymentFiscalDocumentId is not null &&
+                stagedBalance.OperationType == "PaymentBalance" && stagedBalance.Amount == 100m &&
+                stagedBalance.PrepaymentDocuments?.Count == 2 &&
+                stagedBalance.Payments.Single().Method == "PrepaymentOffset" &&
+                stagedBalance.Payments.Single().Amount == 100m &&
+                FiscalRepository.GetOperationStatus(stagedBalanceId) == "Confirmed" &&
+                OrderManagementRepository.Get(cashier, stagedOrder)?.HandoverStatus == "Issued");
+
+            var atHandoverOrder = InsertOrder(connection, guestId, "FC-HANDOVER-REMAINDER", 100m, 100m, 0m, 0m, "Pickup", now);
+            PaymentRepository.RegisterPayment(cashier, atHandoverOrder, "Card", 40m, "fc-handover-prepay");
+            var atHandover = PaymentRepository.RegisterMixedPayment(cashier, atHandoverOrder, new[]
+            {
+                new PaymentPart("Cash", 30m, 30m, 30m, 0m),
+                new PaymentPart("Card", 30m, 0m, 0m, 0m)
+            }, "fc-handover-final", isFinalSettlement: true);
+            var atHandoverKey = "fiscal:balance:" + atHandoverOrder.ToString(CultureInfo.InvariantCulture);
+            var atHandoverId = ReadOperationId(connection, atHandoverKey);
+            var atHandoverSnapshot = ReadSnapshot(connection, atHandoverId);
+            OrderManagementRepository.MarkIssued(cashier, atHandoverOrder);
+            Add(lines, "Оплата остатка при выдаче формирует полный расчёт с зачётом предоплаты и новыми способами оплаты",
+                atHandover.Remaining == 0m && atHandoverSnapshot.OperationType == "PaymentBalance" &&
+                atHandoverSnapshot.Amount == 100m && atHandoverSnapshot.PrepaymentDocuments?.Count == 1 &&
+                atHandoverSnapshot.Payments.Any(x => x.Method == "PrepaymentOffset" && x.Amount == 40m) &&
+                atHandoverSnapshot.Payments.Any(x => x.Method == "Cash" && x.Amount == 30m) &&
+                atHandoverSnapshot.Payments.Any(x => x.Method == "Card" && x.Amount == 30m) &&
+                FiscalRepository.GetOperationStatus(atHandoverId) == "Confirmed" &&
+                OrderManagementRepository.Get(cashier, atHandoverOrder)?.HandoverStatus == "Issued");
 
             var operationsBeforeReplay = ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperations");
             var attemptsBeforeReplay = ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperationAttempts WHERE FiscalOperationId=$id", mixedId);
