@@ -147,7 +147,7 @@ public partial class PaymentWindow : Window
         NeedText.Text = $"{remaining:0.00} ₽";
 
         var difference = entered - remaining;
-        if (difference > 0m && cash > 0m && card + transfer <= remaining)
+        if (difference > 0m && cash > 0m && card <= remaining)
         {
             BalanceLabel.Text = "СДАЧА";
             BalanceText.Text = $"{difference:0.00} ₽";
