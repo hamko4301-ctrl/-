@@ -5,41 +5,39 @@
  <Grid Margin="18">
   <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <Border Background="#FF100B0E" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="12" Padding="8">
-   <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <ListBox x:Name="GuestsList" Background="Transparent" BorderThickness="0" SelectionMode="Single">
-     <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="5"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListBox.ItemContainerStyle>
-     <ListBox.ItemTemplate><DataTemplate>
-      <Border Background="#FF191216" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="10" Padding="14">
-       <StackPanel>
-        <Grid>
-         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-         <StackPanel>
-          <TextBlock Text="{Binding FullName}" FontSize="19" FontWeight="Bold" Foreground="#FFFFDDE2"/>
-          <TextBlock Text="{Binding Phone}" Foreground="#FFBFAFB3" Margin="0,3,0,0"/>
-          <TextBlock Text="{Binding Summary}" Foreground="#FFFFA5AE" Margin="0,6,0,0"/>
-         </StackPanel>
-         <Button Grid.Column="1" Content="▤" Tag="{Binding Id}" Click="ToggleDetails_Click" Width="58" Height="52" FontSize="24" ToolTip="Подробности заказов"/>
-        </Grid>
-        <Border Background="#FF100B0E" BorderBrush="#FF4D252D" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,12,0,0">
-         <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Border.Style>
-         <StackPanel>
-          <TextBlock Text="ЗАКАЗЫ ГОСТЯ" Foreground="#FFFF8994" FontWeight="Bold" Margin="2,0,2,7"/>
-          <ItemsControl ItemsSource="{Binding Orders}">
-           <ItemsControl.ItemTemplate><DataTemplate>
-            <Grid Margin="2,4"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-             <TextBlock Text="{Binding Number, StringFormat=ЗАКАЗ № {0}}" Foreground="White"/>
-             <TextBlock Grid.Column="1" Text="{Binding Sum}" Foreground="#FFFFD18B" Margin="12,0"/>
-             <TextBlock Grid.Column="2" Text="{Binding Status}" Foreground="#FFFFA1AA" Margin="12,0"/>
-            </Grid>
-           </DataTemplate></ItemsControl.ItemTemplate>
-          </ItemsControl>
-         </StackPanel>
-        </Border>
-       </StackPanel>
-      </Border>
-     </DataTemplate></ListBox.ItemTemplate>
-    </ListBox>
-   </ScrollViewer>
+   <DataGrid x:Name="GuestsGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+     RowDetailsVisibilityMode="Collapsed" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+     Background="#FF100B0E" Foreground="White" RowBackground="#FF171216" AlternatingRowBackground="#FF211519"
+     BorderThickness="0" HorizontalGridLinesBrush="#FF482027" VerticalGridLinesBrush="#FF482027">
+    <DataGrid.RowStyle><Style TargetType="DataGridRow"><Setter Property="DetailsVisibility" Value="Collapsed"/>
+     <Style.Triggers><DataTrigger Binding="{Binding IsExpanded}" Value="True"><Setter Property="DetailsVisibility" Value="Visible"/></DataTrigger></Style.Triggers>
+    </Style></DataGrid.RowStyle>
+    <DataGrid.Columns>
+     <DataGridTextColumn Header="ФИО ГОСТЯ" Binding="{Binding FullName}" Width="2*"/>
+     <DataGridTextColumn Header="ТЕЛЕФОН" Binding="{Binding Phone}" Width="1.2*"/>
+     <DataGridTextColumn Header="ЗАКАЗОВ" Binding="{Binding OrdersCount}" Width="*"/>
+     <DataGridTextColumn Header="ОБЩАЯ СУММА" Binding="{Binding TotalSpent}" Width="1.2*"/>
+     <DataGridTemplateColumn Header="ПОДРОБНОСТИ" Width="100"><DataGridTemplateColumn.CellTemplate><DataTemplate>
+      <Button Content="▤" Tag="{Binding Id}" Click="ToggleDetails_Click" Width="58" Height="42" FontSize="22" ToolTip="Показать заказы"/>
+     </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+    </DataGrid.Columns>
+    <DataGrid.RowDetailsTemplate><DataTemplate>
+     <Border Background="#FF100B0E" BorderBrush="#FF4D252D" BorderThickness="1" CornerRadius="8" Padding="10" Margin="8">
+      <StackPanel>
+       <TextBlock Text="ЗАКАЗЫ ГОСТЯ" Foreground="#FFFF8994" FontWeight="Bold" Margin="2,0,2,7"/>
+       <ItemsControl ItemsSource="{Binding Orders}">
+        <ItemsControl.ItemTemplate><DataTemplate>
+         <Grid Margin="2,4"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Number, StringFormat=ЗАКАЗ № {0}}" Foreground="White"/>
+          <TextBlock Grid.Column="1" Text="{Binding Sum}" Foreground="#FFFFD18B" Margin="12,0"/>
+          <TextBlock Grid.Column="2" Text="{Binding Status}" Foreground="#FFFFA1AA" Margin="12,0"/>
+         </Grid>
+        </DataTemplate></ItemsControl.ItemTemplate>
+       </ItemsControl>
+      </StackPanel>
+     </Border>
+    </DataTemplate></DataGrid.RowDetailsTemplate>
+   </DataGrid>
   </Border>
   <Grid Grid.Row="1" Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
    <Border Background="#FF211116" BorderBrush="#FF9B2639" BorderThickness="1" CornerRadius="10" Margin="0,0,7,0" Padding="8">
