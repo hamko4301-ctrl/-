@@ -41,6 +41,18 @@ public static class UserRepository
         return r.Read() && PasswordHasher.Verify(password, r.GetString(0), r.GetString(1));
     }
 
+    public static AppUser? AuthenticateAdministrator(string password)
+    {
+        using var c = new SqliteConnection(Database.ConnectionString); c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = "SELECT Id,DisplayName,Login,Role,CredentialSalt,CredentialHash FROM Users WHERE Role='Administrator' AND IsActive=1 ORDER BY Id";
+        using var r = q.ExecuteReader();
+        while (r.Read())
+            if (PasswordHasher.Verify(password, r.GetString(4), r.GetString(5)))
+                return new AppUser(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3));
+        return null;
+    }
+
     public static AppUser? Authenticate(string login, string password)
     {
         using var c = new SqliteConnection(Database.ConnectionString); c.Open();
