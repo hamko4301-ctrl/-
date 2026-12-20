@@ -27,6 +27,7 @@ public partial class SettingsWindow : Window
         AdminMenu.Initialize(_user);
         MenuImport.Initialize(_user);
         LoyaltySettings.Initialize(_user);
+        PrinterSettings.InitializeForUser(_user);
         CategoryList.SelectedIndex = 0;
     }
     private void LoadSettings()
@@ -89,7 +90,6 @@ public partial class SettingsWindow : Window
     private static string PickImage(){var d=new OpenFileDialog{Filter="Изображения|*.png;*.jpg;*.jpeg;*.bmp"};return d.ShowDialog()==true?d.FileName:"";}
     private void Guests_Click(object s,RoutedEventArgs e)=>new GuestsWindow(_user){Owner=this}.ShowDialog();
     private void Delivery_Click(object s,RoutedEventArgs e)=>new DeliverySettingsWindow(_user){Owner=this}.ShowDialog();
-    private void Printers_Click(object s,RoutedEventArgs e)=>new PrinterSettingsWindow(_user){Owner=this}.ShowDialog();
     private void StaffShift_Click(object s,RoutedEventArgs e)=>new StaffShiftWindow(_user){Owner=this}.ShowDialog();
     private void MenuImport_Click(object s,RoutedEventArgs e)
     {
