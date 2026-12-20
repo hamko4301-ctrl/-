@@ -53,7 +53,6 @@ jobs:
       - name: Build Debug
         run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
       - name: Fiscal core smoke test
-        if: github.head_ref != 'polirovka-2026'
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST = "1"
