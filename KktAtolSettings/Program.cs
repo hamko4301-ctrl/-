@@ -316,16 +316,18 @@ internal sealed class MainWindow : Window
             report.AppendLine("SERVER INFO"); report.AppendLine(Pretty(server));
             report.AppendLine(); report.AppendLine("DEVICE INFO"); report.AppendLine(Pretty(device));
             report.AppendLine(); report.AppendLine("READ-ONLY DEVICE / SHIFT / FN / OFD DIAGNOSTICS");
-            report.AppendLine(await RunReadOnlyDiagnosticsAsync(client, root, deviceId));
+            var diagnostics = await RunReadOnlyDiagnosticsAsync(client, root, deviceId);
+            report.AppendLine(diagnostics.Report);
             _details.Text = report.ToString();
             _status.Text = "Диагностика завершена. Статус каждого запроса указан в отчёте; ошибки не считаются подтверждением готовности. Смена не открывалась, фискальные документы не отправлялись.";
             ApplyDeviceFacts(device);
+            ApplyReadOnlyDiagnostics(diagnostics.ResultJson);
         }
         catch (Exception ex) { _status.Text = "Проверка не пройдена: " + ex.Message; }
         finally { _check.IsEnabled = true; }
     }
 
-    private static async Task<string> RunReadOnlyDiagnosticsAsync(HttpClient client, string root, string deviceId)
+    private static async Task<(string Report, string ResultJson)> RunReadOnlyDiagnosticsAsync(HttpClient client, string root, string deviceId)
     {
         var requestId = Guid.NewGuid().ToString("D");
         var payload = JsonSerializer.Serialize(new
@@ -396,7 +398,106 @@ internal sealed class MainWindow : Window
             }
         }
         else report.AppendLine(Pretty(resultJson));
-        return report.ToString();
+        return (report.ToString(), resultJson);
+    }
+
+    private void ApplyReadOnlyDiagnostics(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            var deviceInfo = FindObject(root, "deviceInfo");
+            if (deviceInfo.HasValue)
+            {
+                var modelName = FindValue(deviceInfo.Value, "modelName");
+                if (!string.IsNullOrWhiteSpace(modelName)) _model.Text = modelName;
+                _kktSerial.Text = FindValue(deviceInfo.Value, "serial") ?? "Не определён";
+                var kktFfd = FindValue(deviceInfo.Value, "ffdVersion") ?? "—";
+                var fnFfd = FindValue(deviceInfo.Value, "fnFfdVersion") ?? "—";
+                _ffdVersion.Text = "ККТ: " + kktFfd + " / ФН: " + fnFfd;
+            }
+
+            var fnInfo = FindObject(root, "fnInfo");
+            if (fnInfo.HasValue)
+            {
+                _fnSerial.Text = FindValue(fnInfo.Value, "serial") ?? "Не определён";
+                _fnExpiry.Text = FindValue(fnInfo.Value, "validityDate") ?? "Не определён";
+                var warnings = FindObject(fnInfo.Value, "warnings");
+                _fnWarnings.Text = warnings.HasValue
+                    ? string.Join("; ", new[]
+                    {
+                        Flag(warnings.Value, "criticalError", "Критическая ошибка"),
+                        Flag(warnings.Value, "needReplacement", "Требуется замена ФН"),
+                        Flag(warnings.Value, "ofdTimeout", "Нет связи с ОФД"),
+                        Flag(warnings.Value, "resourceExhausted", "Ресурс ФН исчерпан"),
+                        Flag(warnings.Value, "memoryOverflow", "Память ФН переполнена")
+                    }.Where(x => x is not null)!)
+                    : "Предупреждения не получены";
+            }
+
+            var shift = FindObject(root, "shiftStatus");
+            if (shift.HasValue)
+            {
+                var state = FindValue(shift.Value, "state", "status") ?? "не определено";
+                var number = FindValue(shift.Value, "number");
+                var expired = FindValue(shift.Value, "expiredTime");
+                _shiftState.Text = state + (number is null ? "" : " №" + number) +
+                    (expired is null ? "" : " до " + expired);
+            }
+
+            var ofdStatus = FindObject(root, "status");
+            var ofdErrors = FindObject(root, "errors");
+            var ofd = ofdErrors.HasValue ? FindObject(ofdErrors.Value, "ofd") : null;
+            var network = ofdErrors.HasValue ? FindObject(ofdErrors.Value, "network") : null;
+            var unsent = ofdStatus.HasValue ? FindValue(ofdStatus.Value, "notSentCount") : null;
+            var ofdDescription = ofd.HasValue ? FindValue(ofd.Value, "description") : null;
+            var networkDescription = network.HasValue ? FindValue(network.Value, "description") : null;
+            _ofdState.Text = string.Join("; ", new[]
+            {
+                unsent is null ? null : "Не отправлено ФД: " + unsent,
+                ofdDescription,
+                networkDescription
+            }.Where(x => !string.IsNullOrWhiteSpace(x))!);
+            if (string.IsNullOrWhiteSpace(_ofdState.Text)) _ofdState.Text = "Данные ОФД не получены";
+        }
+        catch (Exception ex)
+        {
+            _status.Text += " Не удалось разобрать считанные данные: " + ex.Message;
+        }
+    }
+
+    private static JsonElement? FindObject(JsonElement element, string name)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase) &&
+                    property.Value.ValueKind == JsonValueKind.Object)
+                    return property.Value.Clone();
+                if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                {
+                    var found = FindObject(property.Value, name);
+                    if (found.HasValue) return found;
+                }
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+            {
+                var found = FindObject(item, name);
+                if (found.HasValue) return found;
+            }
+        }
+        return null;
+    }
+
+    private static string? Flag(JsonElement element, string name, string label)
+    {
+        var value = FindValue(element, name);
+        return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) ? label : null;
     }
 
     private async Task ReadDeviceAsync(HttpClient client, int port, string id, StringBuilder report)
