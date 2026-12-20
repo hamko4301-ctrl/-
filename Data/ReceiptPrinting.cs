@@ -225,12 +225,10 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             AddLine(doc, "САМОВЫВОЗ", true, setting, 14);
             AddLine(doc, "ВЫДАЧА: 20.12.2026 · 20:45", true, setting, 17);
             AddLine(doc, "Создан: 20.12.2026 20:10", false, setting);
-            AddLine(doc, "Гость: Тестовый гость", true, setting, 13);
-            AddLine(doc, "Телефон: +7 900 000-00-00", true, setting, 12);
+            AddLine(doc, "Гость: Тестовый гость", false, setting);
+            AddLine(doc, "Телефон: +7 900 000-00-00", false, setting);
             AddKitchenItemCard(doc, "ТЕСТОВОЕ БЛЮДО", 2, "без лука", setting);
-            AddLine(doc, "--------------------------------", false, setting, 9);
-            AddLine(doc, "Комментарий:", true, setting);
-            AddLine(doc, "Соус отдельно", false, setting);
+            AddLine(doc, "Комментарий: соус отдельно", false, setting, 10);
             AddLine(doc, "КОНЕЦ ЗАКАЗА", true, setting, 12);
             return doc;
         }
@@ -264,16 +262,15 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             AddLine(doc, $"ЗАКАЗ № {o.Number}", true, setting, 19);
             AddLine(doc, o.PickupDisplay.ToUpperInvariant(), true, setting, 14);
             AddLine(doc, $"ВЫДАЧА: {FormatPickupDate(o.PickupDate)} · {o.PickupTime}", true, setting, 17);
-            AddLine(doc, $"Создан: {FormatReceiptDate(o.CreatedAt)}", false, setting);
-            AddLine(doc, $"Гость: {o.Guest}", true, setting, 13);
-            if (!string.IsNullOrWhiteSpace(o.Phone)) AddLine(doc, $"Телефон: {o.Phone}", true, setting, 12);
-            if (!string.IsNullOrWhiteSpace(o.DeliveryAddress)) AddLine(doc, "Адрес: " + o.DeliveryAddress, true, setting);
-            AddLine(doc, "--------------------------------", false, setting, 9);
+            AddLine(doc, $"Создан: {FormatReceiptDate(o.CreatedAt)}", false, setting, 10);
+            AddLine(doc, $"Гость: {o.Guest}", false, setting, 10);
+            if (!string.IsNullOrWhiteSpace(o.Phone)) AddLine(doc, $"Телефон: {o.Phone}", false, setting, 10);
+            if (!string.IsNullOrWhiteSpace(o.DeliveryAddress)) AddLine(doc, "Адрес: " + o.DeliveryAddress, false, setting, 10);
         }
         else
         {
             AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
-            AddLine(doc, type switch { "Payment" => "ЧЕК ОПЛАТЫ", _ => "КЛИЕНТСКИЙ ЧЕК" }, true, setting);
+            AddLine(doc, type == "Payment" ? "ЧЕК ОПЛАТЫ" : "КЛИЕНТСКИЙ ЧЕК", true, setting);
             AddLine(doc, $"Заказ № {o.Number}", true, setting);
             AddLine(doc, $"Создан: {o.CreatedAt}", false, setting);
             AddLine(doc, $"Выдача: {o.PickupDate} · {o.PickupTime}", false, setting);
@@ -314,8 +311,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             }
         }
         if (!string.IsNullOrWhiteSpace(o.Comment)) { AddLine(doc, "Комментарий:", true, setting); AddLine(doc, o.Comment, false, setting); }
-        if (isKitchen) AddLine(doc, "КОНЕЦ ЗАКАЗА", true, setting, 12);
-        else AddLine(doc, "Спасибо за заказ!", true, setting);
+        AddLine(doc, "Спасибо за заказ!", true, setting);
         return doc;
     }
 
@@ -415,3 +411,12 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         q.CommandText = @"INSERT INTO ReceiptPrintJobs(OrderId,PaymentId,ReceiptType,Status,PrinterName,ErrorMessage,CreatedAt,PrintedAt)
 VALUES($order,$payment,$type,$status,$printer,$error,$created,$printed)";
         q.Parameters.AddWithValue("$order", (object?)orderId ?? DBNull.Value); q.Parameters.AddWithValue("$payment", (object?)paymentId ?? DBNull.Value);
+        q.Parameters.AddWithValue("$type", type); q.Parameters.AddWithValue("$status", status); q.Parameters.AddWithValue("$printer", printer);
+        q.Parameters.AddWithValue("$error", (object?)error ?? DBNull.Value); q.Parameters.AddWithValue("$created", DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture));
+        q.Parameters.AddWithValue("$printed", status == "Printed" ? DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture) : DBNull.Value);
+        q.ExecuteNonQuery();
+    }
+
+    private static void RequireAdmin(AppUser actor) => RoleAccess.Require(actor, "Administrator");
+    private static void RequireCashier(AppUser actor) => RoleAccess.Require(actor, "Administrator", "Cashier");
+}
