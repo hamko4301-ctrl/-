@@ -390,7 +390,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
                     if (layout.ShowTotal) AddClientLine(doc, "Сумма заказа: " + o.Total.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout);
                     break;
                 case "Prepayment":
-                    if (layout.ShowPrepayment && paid > 0m) AddClientLine(doc, "Предоплата: " + paid.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting, layout);
+                    if (layout.ShowPrepayment && paid > 0m && remaining > 0m) AddClientLine(doc, "Предоплата: " + paid.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting, layout);
                     break;
                 case "Balance":
                     if (layout.ShowBalance) AddClientLine(doc, "Остаток: " + remaining.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout);
