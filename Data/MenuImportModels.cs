@@ -52,7 +52,7 @@ public sealed record MenuImportPreview(
         .Where(x => x.Action == MenuImportAction.Error)
         .ToArray();
 
-    public bool CanImport => Summary.ErrorCount == 0 && Summary.CreateCount + Summary.UpdateCount > 0;
+    public bool CanImport => Summary.CreateCount + Summary.UpdateCount > 0;
 }
 
 public sealed record MenuImportApplyResult(
