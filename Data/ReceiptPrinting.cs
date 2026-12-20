@@ -168,6 +168,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         try
         {
             var setting = GetSettings().First(s => s.ReceiptType == receiptType);
+            if (receiptType == "Kitchen") setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
             var printers = SelectedPrinters(setting);
             if (!setting.IsEnabled || printers.Length == 0) return new(false, "Принтер не настроен или отключён.");
             var errors = new List<string>();
@@ -188,6 +189,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     {
         var settingType = type == "Kitchen" ? "Kitchen" : "Client";
         var setting = GetSettings().First(s => s.ReceiptType == settingType);
+        if (type == "Kitchen") setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
         var printers = SelectedPrinters(setting);
         if (!setting.IsEnabled || printers.Length == 0)
         {
@@ -245,7 +247,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             AddLine(doc, "ФЕНИКС-БАГАН · КУХНЯ", true, setting, 13);
             AddLine(doc, $"ЗАКАЗ № {o.Number}", true, setting, 19);
             AddLine(doc, o.PickupDisplay.ToUpperInvariant(), true, setting, 14);
-            AddLine(doc, $"ВЫДАЧА: {o.PickupDate} · {o.PickupTime}", true, setting, 17);
+            AddLine(doc, $"ВЫДАЧА: {FormatPickupDate(o.PickupDate)} · {o.PickupTime}", true, setting, 17);
             AddLine(doc, $"Создан: {FormatReceiptDate(o.CreatedAt)}", false, setting);
             AddLine(doc, $"Гость: {o.Guest}", true, setting, 13);
             if (!string.IsNullOrWhiteSpace(o.Phone)) AddLine(doc, $"Телефон: {o.Phone}", true, setting, 12);
@@ -302,6 +304,12 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     {
         return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var parsed)
             ? parsed.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : value;
+    }
+
+    private static string FormatPickupDate(string value)
+    {
+        return DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            ? parsed.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : value;
     }
 
     private static FlowDocument NewDocument(ReceiptPrinterSetting s)
