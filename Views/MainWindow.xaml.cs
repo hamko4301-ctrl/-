@@ -285,7 +285,7 @@ public partial class MainWindow : Window
         }
     }
     private void Printers_Click(object sender, RoutedEventArgs e)
-    { if (_user.Role != "Administrator") { MessageBox.Show("Настраивать принтеры может только администратор.", "Доступ запрещён"); return; } new PrinterSettingsWindow(_user) { Owner = this }.ShowDialog(); }
+    { if (_user.Role != "Administrator") { MessageBox.Show("Настраивать принтеры может только администратор.", "Доступ запрещён"); return; } new SettingsWindow(_user, "Printing") { Owner = this }.ShowDialog(); }
     private void Exit_Click(object sender, RoutedEventArgs e)
     { if (_user.Role != "Administrator") { MessageBox.Show("Закрыть программу может только администратор.", "Доступ запрещён"); return; } if (MessageBox.Show("Закрыть программу?", "Выход", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) Application.Current.Shutdown(); }
 }
