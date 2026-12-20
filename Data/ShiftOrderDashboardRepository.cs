@@ -19,7 +19,17 @@ public static class ShiftOrderDashboardRepository
         command.CommandText = @"
 SELECT COUNT(o.Id),
        COALESCE(SUM(CAST(o.TotalAmount AS NUMERIC)), 0)
-       - COALESCE((SELECT SUM(CAST(r.Amount AS NUMERIC)) FROM Refunds r WHERE r.ShiftId=s.Id), 0)
+       - COALESCE((
+           SELECT SUM(CAST(r.Amount AS NUMERIC))
+           FROM Refunds r
+           WHERE r.ShiftId=s.Id
+             AND NOT EXISTS (
+                 SELECT 1 FROM Orders refundedOrder
+                 WHERE refundedOrder.Id=r.OrderId
+                   AND refundedOrder.ShiftId=s.Id
+                   AND refundedOrder.IsCancelled=1
+             )
+       ), 0)
 FROM Shifts s
 LEFT JOIN Orders o ON o.ShiftId=s.Id AND o.IsCancelled=0
 WHERE s.Status='Open'
