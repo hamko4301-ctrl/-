@@ -68,16 +68,16 @@ public partial class GuestDirectoryControl : UserControl
                 IsExpanded = expanded.Contains(guest.Id), Orders = orders
             });
         }
-        GuestsGrid.ItemsSource = rows;
+        GuestsList.ItemsSource = rows;
         if (selectedId.HasValue)
-            GuestsGrid.SelectedItem = rows.FirstOrDefault(x => x.Id == selectedId.Value);
+            GuestsList.SelectedItem = rows.FirstOrDefault(x => x.Id == selectedId.Value);
     }
 
     private void ToggleDetails_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: GuestCard row }) return;
         row.IsExpanded = !row.IsExpanded;
-        GuestsGrid.Items.Refresh();
+        GuestsList.Items.Refresh();
     }
 
     private void Create_Click(object sender, RoutedEventArgs e)
@@ -88,7 +88,7 @@ public partial class GuestDirectoryControl : UserControl
 
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
-        if (GuestsGrid.SelectedItem is not GuestCard row)
+        if (GuestsList.SelectedItem is not GuestCard row)
         {
             MessageBox.Show("Сначала выберите гостя.", "Редактирование гостя", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
