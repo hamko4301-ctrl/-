@@ -67,15 +67,15 @@ jobs:
           [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_CERTIFICATE_PFX_BASE64))
 
           $securePassword = ConvertTo-SecureString $env:SIGNING_CERTIFICATE_PASSWORD -AsPlainText -Force
-          $certificate = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation "Cert:\\CurrentUser\\My" -Password $securePassword
+          $certificate = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation "Cert:\CurrentUser\My" -Password $securePassword
           if (-not $certificate -or $certificate.Subject -ne "CN=By Hamko") {
             throw "The signing certificate subject must be exactly CN=By Hamko."
           }
           Export-Certificate -Cert $certificate -FilePath $cerPath -Type CERT | Out-Null
-          Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\\CurrentUser\\Root" | Out-Null
-          Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\\CurrentUser\\TrustedPublisher" | Out-Null
+          Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\CurrentUser\Root" | Out-Null
+          Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\CurrentUser\TrustedPublisher" | Out-Null
 
-          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\\10\\bin"
+          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
           $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction Stop |
             Where-Object { $_.FullName -match '\\x64\\signtool\.exe |
             Sort-Object FullName -Descending |
@@ -135,7 +135,7 @@ jobs:
           $signingDir = Join-Path $env:RUNNER_TEMP "feniks-signing"
           $pfxPath = Join-Path $signingDir "By-Hamko-CodeSigning.pfx"
           $setupPath = "artifacts/installer/FeniksBagan-Setup-win-x64.exe"
-          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\\10\\bin"
+          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
           $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction Stop |
             Where-Object { $_.FullName -match "\\\\x64\\signtool.exe$" } |
             Sort-Object FullName -Descending |
@@ -278,7 +278,7 @@ jobs:
           $signingDir = Join-Path $env:RUNNER_TEMP "feniks-signing"
           $pfxPath = Join-Path $signingDir "By-Hamko-CodeSigning.pfx"
           $setupPath = "artifacts/installer/FeniksBagan-Setup-win-x64.exe"
-          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\\10\\bin"
+          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
           $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction Stop |
             Where-Object { $_.FullName -match '\\x64\\signtool\.exe |
             Sort-Object FullName -Descending |
