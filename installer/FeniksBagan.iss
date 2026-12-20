@@ -27,7 +27,6 @@ RestartApplications=no
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
 Name: "kktdesktopicon"; Description: "Создать ярлык KKT ATOL SETTINGS на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
 Name: "uninstalldesktopicon"; Description: "Создать ярлык удаления Феникс-Баган на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
 
@@ -38,9 +37,9 @@ Source: "..\artifacts\FeniksBagan-Data-Reset-win-x64\*"; DestDir: "{app}\FeniksB
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autoprograms}\\{#MyAppName}\\Удалить Феникс-Баган"; Filename: "{uninstallexe}"; WorkingDir: "{app}"
-Name: "{autodesktop}\\Удалить Феникс-Баган"; Filename: "{uninstallexe}"; WorkingDir: "{app}"; Tasks: uninstalldesktopicon
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}\Удалить Феникс-Баган"; Filename: "{uninstallexe}"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\Удалить Феникс-Баган"; Filename: "{uninstallexe}"; WorkingDir: "{app}"; Tasks: uninstalldesktopicon
 Name: "{autoprograms}\{#MyAppName}\KKT ATOL SETTINGS"; Filename: "{app}\KKT ATOL SETTINGS\{#KktSettingsExeName}"
 Name: "{autoprograms}\{#MyAppName}\СБРОС ДАННЫХ И АДМИНИСТРАТОР"; Filename: "{app}\FeniksBagan DATA RESET\FeniksBagan Data Reset.exe"
 Name: "{autodesktop}\KKT ATOL SETTINGS"; Filename: "{app}\KKT ATOL SETTINGS\{#KktSettingsExeName}"; Tasks: kktdesktopicon
