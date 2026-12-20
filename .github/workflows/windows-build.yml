@@ -52,6 +52,20 @@ jobs:
           name: FeniksBagan-win-x64
           path: artifacts/FeniksBagan-win-x64/
           if-no-files-found: error
+      - name: Restore database reset utility
+        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj
+      - name: Build database reset utility
+        run: dotnet build FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --no-restore
+      - name: Restore database reset utility Windows x64 runtime
+        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj --runtime win-x64
+      - name: Publish database reset utility
+        run: dotnet publish FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -o artifacts/FeniksBagan-Data-Reset-win-x64
+      - name: Upload database reset utility
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeniksBagan-Data-Reset-win-x64
+          path: artifacts/FeniksBagan-Data-Reset-win-x64/
+          if-no-files-found: error
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --no-progress -y
@@ -67,20 +81,6 @@ jobs:
         with:
           name: FeniksBagan-Setup-win-x64
           path: artifacts/installer/FeniksBagan-Setup-win-x64.exe
-          if-no-files-found: error
-      - name: Restore database reset utility
-        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj
-      - name: Build database reset utility
-        run: dotnet build FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --no-restore
-      - name: Restore database reset utility Windows x64 runtime
-        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj --runtime win-x64
-      - name: Publish database reset utility
-        run: dotnet publish FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -o artifacts/FeniksBagan-Data-Reset-win-x64
-      - name: Upload database reset utility
-        uses: actions/upload-artifact@v4
-        with:
-          name: FeniksBagan-Data-Reset-win-x64
-          path: artifacts/FeniksBagan-Data-Reset-win-x64/
           if-no-files-found: error
       - name: Build Debug
         run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
