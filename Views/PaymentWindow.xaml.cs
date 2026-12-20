@@ -249,21 +249,25 @@ public partial class PaymentWindow : Window
                 : FiscalRepository.GetUserStatusText("fiscal:payment:" + batchKey);
 
             var latest = PaymentRepository.GetOrder(_user, _orderId);
-            if (latest?.Remaining == 0m)
+            var fullyPaid = latest?.Remaining == 0m;
+            FeedbackText.Text = (fullyPaid ? "Заказ полностью оплачен. " : "Частичная оплата зарегистрирована. ") + fiscalStatus;
+
+            // Гостевой чек печатается только по явному подтверждению кассира.
+            var printClientReceipt = new ClientReceiptPromptWindow { Owner = this }.ShowDialog() == true;
+            if (printClientReceipt)
             {
                 var receipt = ReceiptPrintingRepository.PrintOrder(_user, _orderId, "Client");
-                FeedbackText.Text = "Заказ полностью оплачен. " + fiscalStatus;
-                MessageBox.Show(this,
-                    (_user.IsTestMode ? "Тестовая оплата сохранена." : "Финансовая оплата сохранена.") +
-                    "\n\n" + fiscalStatus + "\n\n" + receipt.Message,
-                    "Оплата", MessageBoxButton.OK,
+                MessageBox.Show(this, receipt.Message, "Гостевой чек", MessageBoxButton.OK,
                     receipt.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            }
+
+            if (fullyPaid)
+            {
                 RefreshData();
                 DialogResult = true;
                 return;
             }
 
-            FeedbackText.Text = "Частичная оплата зарегистрирована. " + fiscalStatus;
             RefreshData();
             CashCheck.IsChecked = CardCheck.IsChecked = TransferCheck.IsChecked = false;
             CashAmount.Text = CardAmount.Text = TransferAmount.Text = "0";
