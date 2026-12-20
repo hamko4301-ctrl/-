@@ -14,11 +14,13 @@ namespace FeniksBagan.Data;
 /// Production adapter for the local ATOL DTO 10 WebRequests queue.
 /// It never retries a request after an ambiguous response; the fiscal coordinator reconciles by the stable UUID.
 /// </summary>
-public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShiftProvider, IDisposable
+public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShiftProvider, IFiscalConfigurationValidator, IDisposable
 {
     private readonly HttpClient _client;
     private readonly Uri _apiBase;
     private readonly string _deviceId;
+    private readonly string _login;
+    private readonly byte[] _passwordFingerprint;
     private readonly string _taxSystem;
     private readonly string _vatMode;
     private readonly string _subjectType;
@@ -36,6 +38,8 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
     {
         _apiBase = apiBase;
         _deviceId = deviceId;
+        _login = login;
+        _passwordFingerprint = SHA256.HashData(Encoding.UTF8.GetBytes(password));
         _taxSystem = taxSystem;
         _vatMode = vatMode;
         _subjectType = subjectType;
@@ -52,6 +56,39 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
 
     public string ProviderName => "ATOL WebRequests";
     public bool IsTestProvider => false;
+
+    public void ValidateConfiguration(FiscalTaxAttributesSnapshot attributes)
+    {
+        if (attributes.Status != "Configured" ||
+            !string.Equals(attributes.TaxSystem, _taxSystem, StringComparison.Ordinal) ||
+            !string.Equals(attributes.VatMode, _vatMode, StringComparison.Ordinal) ||
+            !string.Equals(attributes.SubjectType, _subjectType, StringComparison.Ordinal) ||
+            !string.Equals(attributes.DeviceId, _deviceId, StringComparison.Ordinal) ||
+            !string.Equals(attributes.OperatorName, _operatorName, StringComparison.Ordinal) ||
+            !string.Equals(attributes.OperatorInn ?? string.Empty, _operatorInn, StringComparison.Ordinal))
+            throw new InvalidOperationException("Налоговые реквизиты или кассир изменились после запуска FeniksBagan. Перезапустите программу после проверки настроек ККТ.");
+
+        var settings = SettingsRepository.GetAll();
+        string Get(string key) => settings.TryGetValue(key, out var value) ? value.Trim() : string.Empty;
+        if (Get("AtolFiscalProviderEnabled") != "1" ||
+            !string.Equals(Get("AtolHost"), _apiBase.Host, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(Get("AtolDeviceId"), _deviceId, StringComparison.Ordinal) ||
+            !string.Equals(Get("AtolAuthUser"), _login, StringComparison.Ordinal) ||
+            !string.Equals(Get("AtolSettlementAddress"), _settlementAddress, StringComparison.Ordinal) ||
+            !string.Equals(Get("AtolSettlementPlace"), _settlementPlace, StringComparison.Ordinal) ||
+            !int.TryParse(Get("AtolPort"), NumberStyles.None, CultureInfo.InvariantCulture, out var currentPort) ||
+            currentPort != _apiBase.Port)
+            throw new InvalidOperationException("Параметры подключения АТОЛ изменились. Перезапустите FeniksBagan для применения новой конфигурации.");
+
+        var protectedPassword = Get("AtolAuthPasswordProtected");
+        if (string.IsNullOrWhiteSpace(protectedPassword))
+            throw new InvalidOperationException("Пароль WebRequests отсутствует. Повторно сохраните настройки ККТ.");
+        var currentPassword = Encoding.UTF8.GetString(ProtectedData.Unprotect(
+            Convert.FromBase64String(protectedPassword), null, DataProtectionScope.CurrentUser));
+        var currentFingerprint = SHA256.HashData(Encoding.UTF8.GetBytes(currentPassword));
+        if (!CryptographicOperations.FixedTimeEquals(_passwordFingerprint, currentFingerprint))
+            throw new InvalidOperationException("Пароль WebRequests изменён. Перезапустите FeniksBagan.");
+    }
 
     public bool IsAvailable
     {
@@ -403,7 +440,7 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
         using var json = JsonDocument.Parse(resultJson);
         if (!json.RootElement.TryGetProperty("shiftStatus", out var shiftStatus))
             throw new InvalidOperationException("АТОЛ не вернул объект shiftStatus.");
-        return GetString(shiftStatus, "state") ?? GetString(shiftStatus, "status") ?? "unknown";
+        return (GetString(shiftStatus, "state") ?? GetString(shiftStatus, "status") ?? "unknown").ToLowerInvariant();
     }
 
     private static string? ReadShiftNumber(string resultJson)
@@ -486,7 +523,9 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
             !string.Equals(document.TaxAttributes.TaxSystem, taxSystem, StringComparison.Ordinal) ||
             !string.Equals(document.TaxAttributes.VatMode, vatMode, StringComparison.Ordinal) ||
             !string.Equals(document.TaxAttributes.SubjectType, subjectType, StringComparison.Ordinal) ||
-            !string.Equals(document.TaxAttributes.DeviceId, deviceId, StringComparison.Ordinal))
+            !string.Equals(document.TaxAttributes.DeviceId, deviceId, StringComparison.Ordinal) ||
+            !string.Equals(document.TaxAttributes.OperatorName, operatorName, StringComparison.Ordinal) ||
+            !string.Equals(document.TaxAttributes.OperatorInn ?? string.Empty, operatorInn ?? string.Empty, StringComparison.Ordinal))
             throw new InvalidOperationException("Реквизиты налоговой настройки снимка не совпадают с текущей конфигурацией АТОЛ.");
 
         var atolType = document.OperationType switch
