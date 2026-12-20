@@ -2,6 +2,7 @@
 #define MyAppVersion "1.0.0"
 #define MyAppPublisher "FeniksBagan"
 #define MyAppExeName "FeniksBagan.exe"
+#define KktSettingsExeName "KKT ATOL SETTINGS.exe"
 
 [Setup]
 AppId={{B1E3D8C2-9A74-4F8D-AE52-6DCE5F0B77A1}
@@ -27,14 +28,18 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
+Name: "kktdesktopicon"; Description: "Создать ярлык KKT ATOL SETTINGS на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
 
 [Files]
 Source: "..\artifacts\FeniksBagan-win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\artifacts\KKT-ATOL-SETTINGS-win-x64\*"; DestDir: "{app}\KKT ATOL SETTINGS"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\tools\Clear-FeniksBaganData.bat"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}\KKT ATOL SETTINGS"; Filename: "{app}\KKT ATOL SETTINGS\{#KktSettingsExeName}"
+Name: "{autodesktop}\KKT ATOL SETTINGS"; Filename: "{app}\KKT ATOL SETTINGS\{#KktSettingsExeName}"; Tasks: kktdesktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Запустить {#MyAppName}"; Flags: postinstall nowait skipifsilent

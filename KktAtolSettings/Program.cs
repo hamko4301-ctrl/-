@@ -1,0 +1,351 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Data.Sqlite;
+using Microsoft.Win32;
+
+namespace KktAtolSettings;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+        app.Run(new MainWindow());
+    }
+}
+
+internal sealed class MainWindow : Window
+{
+    private static readonly string DbPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FeniksBagan", "feniksbagan.db");
+    private readonly TextBox _host = Field("127.0.0.1");
+    private readonly TextBox _port = Field("16732");
+    private readonly TextBox _deviceId = Field("");
+    private readonly TextBox _model = Field("АТОЛ 77Ф");
+    private readonly TextBox _cashier = Field("");
+    private readonly TextBox _inn = Field("");
+    private readonly TextBox _tax = Field("ПСН — патент");
+    private readonly TextBox _vat = Field("");
+    private readonly TextBox _subject = Field("");
+    private readonly TextBox _address = Field("");
+    private readonly TextBox _place = Field("");
+    private readonly TextBox _email = Field("");
+    private readonly TextBox _phone = Field("");
+    private readonly TextBox _login = Field("");
+    private readonly PasswordBox _password = new() { Height = 38, FontSize = 16, Margin = new Thickness(0, 4, 0, 10), Background = Brush("#171014"), Foreground = Brushes.White, BorderBrush = Brush("#75404A") };
+    private readonly TextBlock _status = new() { Text = "Готов к поиску оборудования.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#FFE1A6"), Margin = new Thickness(0, 10, 0, 10) };
+    private readonly TextBox _details = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 170, Background = Brush("#090708"), Foreground = Brush("#D8CDD0"), BorderBrush = Brush("#493039"), FontFamily = new FontFamily("Consolas") };
+    private readonly Button _scan = ActionButton("АВТОПОИСК И НАСТРОЙКА");
+    private readonly Button _check = ActionButton("ПРОВЕРИТЬ ПОДКЛЮЧЕНИЕ");
+    private readonly Button _save = ActionButton("СОХРАНИТЬ В ОБЩУЮ КОНФИГУРАЦИЮ");
+
+    public MainWindow()
+    {
+        Title = "KKT ATOL SETTINGS — PHOENIX";
+        Width = 1120; Height = 900; MinWidth = 900; MinHeight = 700;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Background = Brush("#0B080A"); Foreground = Brushes.White;
+        Content = BuildUi();
+        Loaded += (_, _) => LoadSharedSettings();
+        _scan.Click += async (_, _) => await ScanAsync();
+        _check.Click += async (_, _) => await CheckDeviceAsync();
+        _save.Click += (_, _) => SaveSharedSettings();
+    }
+
+    private UIElement BuildUi()
+    {
+        var root = new DockPanel { Margin = new Thickness(20) };
+        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
+        header.Children.Add(new TextBlock { Text = "KKT ATOL SETTINGS", FontSize = 30, FontWeight = FontWeights.Bold, Foreground = Brush("#FF5968") });
+        header.Children.Add(new TextBlock { Text = "Автоматический поиск · диагностика · единая конфигурация FeniksBagan", Foreground = Brush("#B9AEB0"), FontSize = 14 });
+        DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
+
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        footer.Children.Add(_scan); footer.Children.Add(_check); footer.Children.Add(_save);
+        DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
+
+        var body = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var stack = new StackPanel();
+        stack.Children.Add(Panel("ПОИСК И ПОДКЛЮЧЕНИЕ", Grid(
+            ("Компьютер / IP службы WebRequests", _host), ("Порт службы", _port),
+            ("Идентификатор устройства (Device ID)", _deviceId), ("Модель ККТ", _model),
+            ("Локальные USB/COM-порты Windows", new TextBox { Text = ReadComPorts(), IsReadOnly = true, MinHeight = 54, TextWrapping = TextWrapping.Wrap }))));
+        stack.Children.Add(Panel("ДАННЫЕ КАССИРА И НАЛОГОВЫЕ НАСТРОЙКИ", Grid(
+            ("Имя кассира", _cashier), ("ИНН кассира (если требуется)", _inn),
+            ("Система налогообложения (проверить по патенту)", _tax), ("НДС (не выбирается автоматически)", _vat),
+            ("Предмет расчёта (по фактической деятельности)", _subject))));
+        stack.Children.Add(Panel("РЕКВИЗИТЫ МЕСТА РАСЧЁТА", Grid(
+            ("Адрес места расчёта", _address), ("Место расчёта / торговый объект", _place),
+            ("E-mail для электронных чеков", _email), ("Телефон для электронных чеков", _phone))));
+        stack.Children.Add(Panel("АВТОРИЗАЦИЯ WEBREQUESTS (ЕСЛИ ВКЛЮЧЕНА)", Grid(
+            ("Логин WebRequests", _login), ("Пароль WebRequests", _password))));
+        stack.Children.Add(new TextBlock { Text = "ДИАГНОСТИКА", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brush("#FF8994"), Margin = new Thickness(4, 12, 4, 6) });
+        stack.Children.Add(_status); stack.Children.Add(_details);
+        stack.Children.Add(new TextBlock { Text = "Автоматически определяются только данные, которые реально возвращает служба/ККТ. Налоговый режим, НДС и предмет расчёта не угадываются и не меняются без подтверждения по документам ИП и регистрации ККТ. Утилита не открывает смену, не печатает и не отправляет реальные фискальные чеки.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0"), Margin = new Thickness(4, 12, 4, 16) });
+        body.Content = stack; root.Children.Add(body);
+        return root;
+    }
+
+    private static UIElement Grid(params (string Label, Control Control)[] fields)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < fields.Length; i++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var label = new TextBlock { Text = fields[i].Label, VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#D8CDD0"), Margin = new Thickness(4, 5, 14, 5), TextWrapping = TextWrapping.Wrap };
+            Grid.SetRow(label, i); Grid.SetColumn(label, 0); grid.Children.Add(label);
+            fields[i].Control.Margin = new Thickness(0, 4, 0, 6);
+            Grid.SetRow(fields[i].Control, i); Grid.SetColumn(fields[i].Control, 1); grid.Children.Add(fields[i].Control);
+        }
+        return grid;
+    }
+
+    private static Border Panel(string title, UIElement content)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeights.Bold, Foreground = Brush("#FF8994"), Margin = new Thickness(0, 0, 0, 10) });
+        stack.Children.Add(content);
+        return new Border { Background = Brush("#171014"), BorderBrush = Brush("#55303A"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 12), Child = stack };
+    }
+
+    private static TextBox Field(string value) => new() { Text = value, Height = 38, FontSize = 16, Padding = new Thickness(8, 5, 8, 5), Background = Brush("#171014"), Foreground = Brushes.White, BorderBrush = Brush("#75404A") };
+    private static Button ActionButton(string text) => new() { Content = text, Height = 44, MinWidth = 190, Margin = new Thickness(5), Padding = new Thickness(12, 5, 12, 5), Background = Brush("#4A1723"), Foreground = Brushes.White, BorderBrush = Brush("#FF5968"), FontWeight = FontWeights.Bold };
+    private static SolidColorBrush Brush(string color) => new((Color)ColorConverter.ConvertFromString(color));
+
+    private void LoadSharedSettings()
+    {
+        if (!File.Exists(DbPath))
+        {
+            _status.Text = "База FeniksBagan не найдена. Сначала установите и один раз запустите основную программу.";
+            return;
+        }
+        try
+        {
+            var values = ReadSettings();
+            Set(_host, values, "AtolHost", "127.0.0.1"); Set(_port, values, "AtolPort", "16732");
+            Set(_deviceId, values, "AtolDeviceId", ""); Set(_model, values, "AtolModel", "АТОЛ 77Ф");
+            Set(_cashier, values, "AtolOperatorName", ""); Set(_inn, values, "AtolOperatorInn", "");
+            Set(_tax, values, "FiscalTaxSystem", "ПСН — патент"); Set(_vat, values, "FiscalVatMode", "");
+            Set(_subject, values, "FiscalSubjectType", ""); Set(_address, values, "AtolSettlementAddress", "");
+            Set(_place, values, "AtolSettlementPlace", ""); Set(_email, values, "AtolReceiptEmail", "");
+            Set(_phone, values, "AtolReceiptPhone", ""); Set(_login, values, "AtolAuthUser", "");
+            if (values.TryGetValue("AtolAuthPasswordProtected", out var protectedValue) && protectedValue.Length > 0)
+            {
+                try { _password.Password = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(protectedValue), null, DataProtectionScope.CurrentUser)); }
+                catch { _status.Text = "Не удалось расшифровать сохранённый пароль WebRequests. Введите его заново."; }
+            }
+            _status.Text = "Общая конфигурация загружена из базы FeniksBagan.";
+        }
+        catch (Exception ex) { _status.Text = "Ошибка чтения общей конфигурации: " + ex.Message; }
+    }
+
+    private async Task ScanAsync()
+    {
+        _scan.IsEnabled = false; _status.Text = "Ищу локальную службу АТОЛ WebRequests и подключённые устройства…";
+        var report = new StringBuilder();
+        try
+        {
+            var ports = new[] { 16732, 16731, 16730, 16733, 16734, 16735, 16736 };
+            foreach (var port in ports)
+            {
+                using var client = CreateClient();
+                try
+                {
+                    using var response = await client.GetAsync($"http://127.0.0.1:{port}/api/v2/serverInfo");
+                    if (!response.IsSuccessStatusCode) continue;
+                    var serverJson = await response.Content.ReadAsStringAsync();
+                    _host.Text = "127.0.0.1"; _port.Text = port.ToString();
+                    report.AppendLine($"WebRequests найден: 127.0.0.1:{port}");
+                    report.AppendLine("Информация службы: " + Compact(serverJson));
+                    var devicesJson = await TryGetAsync(client, $"http://127.0.0.1:{port}/api/v2/devices");
+                    if (devicesJson is not null)
+                    {
+                        report.AppendLine("Список устройств: " + Compact(devicesJson));
+                        var ids = ExtractDeviceIds(devicesJson).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                        if (ids.Length == 1) _deviceId.Text = ids[0];
+                        else if (ids.Length > 1) report.AppendLine("Найдено несколько Device ID: " + string.Join(", ", ids) + ". Выберите нужный вручную.");
+                        if (ids.Length == 1) await ReadDeviceAsync(client, port, ids[0], report);
+                    }
+                    else report.AppendLine("Служба отвечает; список устройств не выдан endpoint /devices. Введите Device ID и нажмите проверку.");
+                    _status.Text = "Служба WebRequests найдена. Автоматически заполнены подтверждённые параметры подключения.";
+                    _details.Text = report.ToString(); return;
+                }
+                catch (HttpRequestException) { }
+                catch (TaskCanceledException) { }
+            }
+            _status.Text = "Локальная служба WebRequests не найдена. Проверьте установку драйвера АТОЛ и службу WebRequests.";
+            report.AppendLine("Проверены localhost/127.0.0.1, порты: " + string.Join(", ", ports));
+            report.AppendLine("COM-порты Windows: " + ReadComPorts());
+        }
+        catch (Exception ex) { _status.Text = "Ошибка поиска: " + ex.Message; }
+        finally { _details.Text = report.ToString(); _scan.IsEnabled = true; }
+    }
+
+    private async Task CheckDeviceAsync()
+    {
+        if (!int.TryParse(_port.Text.Trim(), out var port) || port is < 1 or > 65535 || string.IsNullOrWhiteSpace(_deviceId.Text))
+        { _status.Text = "Укажите корректный порт и Device ID."; return; }
+        _check.IsEnabled = false; _status.Text = "Проверяю службу и устройство. Фискальные операции не выполняются.";
+        try
+        {
+            using var client = CreateClient();
+            var root = $"http://{_host.Text.Trim()}:{port}/api/v2/";
+            var server = await client.GetStringAsync(root + "serverInfo");
+            var device = await client.GetStringAsync(root + "devices/" + Uri.EscapeDataString(_deviceId.Text.Trim()));
+            var report = new StringBuilder();
+            report.AppendLine("SERVER INFO"); report.AppendLine(Pretty(server));
+            report.AppendLine(); report.AppendLine("DEVICE INFO"); report.AppendLine(Pretty(device));
+            _details.Text = report.ToString();
+            _status.Text = "Связь со службой и выбранным устройством подтверждена. Это не тест печати и не фискализация.";
+            ApplyDeviceFacts(device);
+        }
+        catch (Exception ex) { _status.Text = "Проверка не пройдена: " + ex.Message; }
+        finally { _check.IsEnabled = true; }
+    }
+
+    private async Task ReadDeviceAsync(HttpClient client, int port, string id, StringBuilder report)
+    {
+        try
+        {
+            var json = await client.GetStringAsync($"http://127.0.0.1:{port}/api/v2/devices/{Uri.EscapeDataString(id)}");
+            report.AppendLine("Сведения устройства: " + Compact(json)); ApplyDeviceFacts(json);
+        }
+        catch (Exception ex) { report.AppendLine("Не удалось прочитать сведения устройства: " + ex.Message); }
+    }
+
+    private void ApplyDeviceFacts(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var model = FindValue(doc.RootElement, "model", "modelName", "deviceModel");
+        if (!string.IsNullOrWhiteSpace(model)) _model.Text = model;
+        // Fiscal registration, FN and OFD data are displayed for verification, never used to overwrite tax choices.
+    }
+
+    private HttpClient CreateClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        if (!string.IsNullOrWhiteSpace(_login.Text))
+        {
+            var raw = Encoding.UTF8.GetBytes(_login.Text.Trim() + ":" + _password.Password);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(raw));
+        }
+        return client;
+    }
+
+    private void SaveSharedSettings()
+    {
+        if (!File.Exists(DbPath)) { _status.Text = "Общая база FeniksBagan не найдена."; return; }
+        if (!int.TryParse(_port.Text.Trim(), out var port) || port is < 1 or > 65535) { _status.Text = "Порт должен быть от 1 до 65535."; return; }
+        if (string.IsNullOrWhiteSpace(_host.Text) || string.IsNullOrWhiteSpace(_deviceId.Text)) { _status.Text = "Для сохранения нужны адрес службы и Device ID."; return; }
+        if (_inn.Text.Length > 0 && (_inn.Text.Length is not (10 or 12) || !_inn.Text.All(char.IsDigit))) { _status.Text = "ИНН кассира должен содержать 10 или 12 цифр."; return; }
+        try
+        {
+            var values = new Dictionary<string, string>
+            {
+                ["AtolHost"] = _host.Text.Trim(), ["AtolPort"] = port.ToString(),
+                ["AtolDeviceId"] = _deviceId.Text.Trim(), ["AtolModel"] = "ATOL_77F",
+                ["AtolConnection"] = "WebRequests", ["AtolOperatorName"] = _cashier.Text.Trim(),
+                ["AtolOperatorInn"] = _inn.Text.Trim(), ["FiscalTaxSystem"] = _tax.Text.Trim(),
+                ["FiscalVatMode"] = _vat.Text.Trim(), ["FiscalSubjectType"] = _subject.Text.Trim(),
+                ["AtolSettlementAddress"] = _address.Text.Trim(), ["AtolSettlementPlace"] = _place.Text.Trim(),
+                ["AtolReceiptEmail"] = _email.Text.Trim(), ["AtolReceiptPhone"] = _phone.Text.Trim(),
+                ["AtolAuthUser"] = _login.Text.Trim(),
+                ["AtolAuthPasswordProtected"] = _password.Password.Length == 0 ? "" :
+                    Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(_password.Password), null, DataProtectionScope.CurrentUser))
+            };
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DbPath, ForeignKeys = true, Pooling = false }.ToString());
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            foreach (var pair in values)
+            {
+                using var command = connection.CreateCommand(); command.Transaction = transaction;
+                command.CommandText = "INSERT INTO AppSettings(Key,Value,UpdatedAt) VALUES($k,$v,$t) ON CONFLICT(Key) DO UPDATE SET Value=excluded.Value,UpdatedAt=excluded.UpdatedAt";
+                command.Parameters.AddWithValue("$k", pair.Key); command.Parameters.AddWithValue("$v", pair.Value);
+                command.Parameters.AddWithValue("$t", DateTimeOffset.Now.ToString("O")); command.ExecuteNonQuery();
+            }
+            transaction.Commit();
+            _status.Text = "Настройки сохранены в общей базе FeniksBagan. Перезапустите основную программу, если она была открыта.";
+        }
+        catch (Exception ex) { _status.Text = "Не удалось сохранить общую конфигурацию: " + ex.Message; }
+    }
+
+    private static Dictionary<string, string> ReadSettings()
+    {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DbPath, Mode = SqliteOpenMode.ReadOnly }.ToString());
+        connection.Open(); using var command = connection.CreateCommand(); command.CommandText = "SELECT Key,Value FROM AppSettings";
+        using var reader = command.ExecuteReader(); var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        while (reader.Read()) values[reader.GetString(0)] = reader.GetString(1);
+        return values;
+    }
+
+    private static void Set(TextBox box, Dictionary<string, string> values, string key, string fallback)
+    { if (values.TryGetValue(key, out var value)) box.Text = value; else box.Text = fallback; }
+
+    private static async Task<string?> TryGetAsync(HttpClient client, string url)
+    {
+        try { using var response = await client.GetAsync(url); return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync() : null; }
+        catch { return null; }
+    }
+
+    private static IEnumerable<string> ExtractDeviceIds(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var ids = new List<string>();
+        Walk(doc.RootElement, ids);
+        return ids.Where(x => x.Length is > 0 and < 128);
+        static void Walk(JsonElement element, List<string> ids)
+        {
+            if (element.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in element.EnumerateObject())
+                {
+                    if (property.Name.Equals("deviceId", StringComparison.OrdinalIgnoreCase) ||
+                        property.Name.Equals("device_id", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var value = property.Value.ToString(); if (!string.IsNullOrWhiteSpace(value)) ids.Add(value);
+                    }
+                    else if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array) Walk(property.Value, ids);
+                }
+            }
+            else if (element.ValueKind == JsonValueKind.Array) foreach (var item in element.EnumerateArray()) Walk(item, ids);
+        }
+    }
+
+    private static string? FindValue(JsonElement element, params string[] names)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+            foreach (var property in element.EnumerateObject())
+            {
+                if (names.Contains(property.Name, StringComparer.OrdinalIgnoreCase)) return property.Value.ToString();
+                if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                { var found = FindValue(property.Value, names); if (found is not null) return found; }
+            }
+        else if (element.ValueKind == JsonValueKind.Array)
+            foreach (var item in element.EnumerateArray()) { var found = FindValue(item, names); if (found is not null) return found; }
+        return null;
+    }
+
+    private static string ReadComPorts()
+    {
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM");
+            var ports = key?.GetValueNames().Select(name => Convert.ToString(key.GetValue(name))).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray() ?? Array.Empty<string>();
+            return ports.Length == 0 ? "COM-порты не обнаружены" : string.Join(", ", ports);
+        }
+        catch { return "Не удалось прочитать список COM-портов Windows"; }
+    }
+
+    private static string Compact(string json) => json.Length > 4000 ? json[..4000] + " …" : json;
+    private static string Pretty(string json)
+    { try { using var doc = JsonDocument.Parse(json); return JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true }); } catch { return json; } }
+}

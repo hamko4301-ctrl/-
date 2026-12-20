@@ -28,6 +28,20 @@ jobs:
         run: dotnet restore FeniksBagan.csproj --runtime win-x64
       - name: Publish Windows x64
         run: dotnet publish FeniksBagan.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=false -o artifacts/FeniksBagan-win-x64
+      - name: Restore KKT utility
+        run: dotnet restore KktAtolSettings/KktAtolSettings.csproj
+      - name: Build KKT utility
+        run: dotnet build KktAtolSettings/KktAtolSettings.csproj --configuration Release --no-restore
+      - name: Restore KKT utility Windows x64 runtime
+        run: dotnet restore KktAtolSettings/KktAtolSettings.csproj --runtime win-x64
+      - name: Publish KKT utility
+        run: dotnet publish KktAtolSettings/KktAtolSettings.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -o artifacts/KKT-ATOL-SETTINGS-win-x64
+      - name: Upload KKT utility
+        uses: actions/upload-artifact@v4
+        with:
+          name: KKT-ATOL-SETTINGS-win-x64
+          path: artifacts/KKT-ATOL-SETTINGS-win-x64/
+          if-no-files-found: error
       - name: Upload Windows x64 package
         uses: actions/upload-artifact@v4
         with:
@@ -57,6 +71,9 @@ jobs:
         run: |
           $env:FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $report = Join-Path $env:TEMP "feniksbagan-fiscal-core-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Fiscal core smoke test reported FAIL" } }
+          else { throw "Fiscal core smoke report was not created: $report" }
       - name: Fiscal shift reconciliation smoke test
         if: github.head_ref != 'polirovka-2026'
         shell: pwsh
