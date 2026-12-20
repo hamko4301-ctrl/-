@@ -312,6 +312,14 @@ public static class RefundRepository
         }
     }
 
+    public static IReadOnlyDictionary<string, decimal> GetRefundableMethodBalances(AppUser actor, long orderId)
+    {
+        RequireRefundRole(actor);
+        using var c = new SqliteConnection(Database.ConnectionString);
+        c.Open();
+        return GetMethodRefundAvailability(c, orderId);
+    }
+
     private static Dictionary<string, decimal> GetMethodRefundAvailability(SqliteConnection c, long orderId)
     {
         var result = new Dictionary<string, decimal>(StringComparer.Ordinal)
