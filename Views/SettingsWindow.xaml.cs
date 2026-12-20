@@ -16,7 +16,7 @@ public partial class SettingsWindow : Window
     private bool _isSwitchingNavigation;
     private bool _settingsDirty;
 
-    public SettingsWindow(AppUser user)
+    public SettingsWindow(AppUser user, string initialCategory = "System")
     {
         InitializeComponent(); _user = user;
         try { RoleAccess.Require(user, "Administrator"); }
@@ -28,7 +28,8 @@ public partial class SettingsWindow : Window
         MenuImport.Initialize(_user);
         LoyaltySettings.Initialize(_user);
         PrinterSettings.InitializeForUser(_user);
-        CategoryList.SelectedIndex = 0;
+        var target = CategoryList.Items.OfType<ListBoxItem>().FirstOrDefault(x => string.Equals(x.Tag?.ToString(), initialCategory, StringComparison.Ordinal));
+        CategoryList.SelectedItem = target ?? CategoryList.Items[0];
     }
     private void LoadSettings()
     {
