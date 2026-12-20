@@ -17,7 +17,7 @@ public partial class SettingsWindow : Window
     private bool _isSwitchingNavigation;
     private bool _settingsDirty;
 
-    public SettingsWindow(AppUser user, string initialCategory = "System")
+    public SettingsWindow(AppUser user, string initialCategory = "System", string? initialSubsection = null)
     {
         InitializeComponent(); _user = user;
         try { RoleAccess.Require(user, "Administrator"); }
@@ -30,8 +30,14 @@ public partial class SettingsWindow : Window
         LoyaltySettings.Initialize(_user);
         GuestDirectory.Initialize(_user);
         PrinterSettings.InitializeForUser(_user);
+        StaffShiftControl.Initialize(_user);
         var target = CategoryList.Items.OfType<ListBoxItem>().FirstOrDefault(x => string.Equals(x.Tag?.ToString(), initialCategory, StringComparison.Ordinal));
         CategoryList.SelectedItem = target ?? CategoryList.Items[0];
+        if (!string.IsNullOrWhiteSpace(initialSubsection))
+        {
+            var subsection = SubsectionList.Items.OfType<ListBoxItem>().FirstOrDefault(x => string.Equals(x.Tag?.ToString(), initialSubsection, StringComparison.Ordinal));
+            if (subsection is not null) SubsectionList.SelectedItem = subsection;
+        }
     }
     private void LoadSettings()
     {
@@ -159,7 +165,7 @@ public partial class SettingsWindow : Window
     private static string PickImage(){var d=new OpenFileDialog{Filter="Изображения|*.png;*.jpg;*.jpeg;*.bmp"};return d.ShowDialog()==true?d.FileName:"";}
     private void Guests_Click(object s,RoutedEventArgs e)=>new GuestsWindow(_user){Owner=this}.ShowDialog();
     private void Delivery_Click(object s,RoutedEventArgs e)=>new DeliverySettingsWindow(_user){Owner=this}.ShowDialog();
-    private void StaffShift_Click(object s,RoutedEventArgs e)=>new StaffShiftWindow(_user){Owner=this}.ShowDialog();
+
     private void MenuImport_Click(object s,RoutedEventArgs e)
     {
         try { RoleAccess.Require(_user, "Administrator"); }
