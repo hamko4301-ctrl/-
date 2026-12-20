@@ -105,6 +105,12 @@ internal sealed class MainWindow : Window
     private readonly Button _scan = ActionButton("АВТОПОИСК И НАСТРОЙКА");
     private readonly Button _check = ActionButton("ПРОВЕРИТЬ ПОДКЛЮЧЕНИЕ");
     private readonly Button _save = ActionButton("СОХРАНИТЬ В ОБЩУЮ КОНФИГУРАЦИЮ");
+    private readonly CheckBox _enableFiscal = new()
+    {
+        Content = "Разрешить реальную фискализацию в основной программе (включать только после аппаратной проверки ККТ и проверки налоговых реквизитов)",
+        IsChecked = false, Foreground = Brush("#FFFFD18B"), FontSize = 14,
+        TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8, 4, 8)
+    };
 
     public MainWindow()
     {
@@ -146,6 +152,7 @@ internal sealed class MainWindow : Window
             ("E-mail для электронных чеков", _email), ("Телефон для электронных чеков", _phone))));
         stack.Children.Add(Panel("АВТОРИЗАЦИЯ WEBREQUESTS (ОБЯЗАТЕЛЬНА)", MakeGrid(
             ("Логин WebRequests", _login), ("Пароль WebRequests", _password))));
+        stack.Children.Add(Panel("РЕЖИМ ФИСКАЛИЗАЦИИ", _enableFiscal));
         stack.Children.Add(new TextBlock { Text = "ДИАГНОСТИКА", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brush("#FF8994"), Margin = new Thickness(4, 12, 4, 6) });
         stack.Children.Add(_status); stack.Children.Add(_details);
         stack.Children.Add(new TextBlock { Text = "WebRequests устанавливается отдельным компонентом драйвера АТОЛ и требует учётные данные Basic Auth; проверьте наличие лицензии WebRequests. Автоматически определяются только данные, которые реально возвращает служба/ККТ. Налоговый режим, НДС и предмет расчёта не угадываются и не меняются без подтверждения по документам ИП и регистрации ККТ. Диагностика выполняет только запросы чтения: не открывает/закрывает смену, не печатает и не отправляет фискальные чеки.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0"), Margin = new Thickness(4, 12, 4, 16) });
@@ -212,6 +219,7 @@ internal sealed class MainWindow : Window
             SetChoice(_subject, values, "FiscalSubjectType", ""); Set(_address, values, "AtolSettlementAddress", "");
             Set(_place, values, "AtolSettlementPlace", ""); Set(_email, values, "AtolReceiptEmail", "");
             Set(_phone, values, "AtolReceiptPhone", ""); Set(_login, values, "AtolAuthUser", "");
+            _enableFiscal.IsChecked = values.TryGetValue("AtolFiscalProviderEnabled", out var enabled) && enabled == "1";
             if (values.TryGetValue("AtolAuthPasswordProtected", out var protectedValue) && protectedValue.Length > 0)
             {
                 try { _password.Password = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(protectedValue), null, DataProtectionScope.CurrentUser)); }
@@ -409,6 +417,12 @@ internal sealed class MainWindow : Window
         if (!int.TryParse(_port.Text.Trim(), out var port) || port is < 1 or > 65535) { _status.Text = "Порт должен быть от 1 до 65535."; return; }
         if (string.IsNullOrWhiteSpace(_host.Text) || string.IsNullOrWhiteSpace(_deviceId.Text)) { _status.Text = "Для сохранения нужны адрес службы и Device ID."; return; }
         if (_inn.Text.Length > 0 && (_inn.Text.Length is not (10 or 12) || !_inn.Text.All(char.IsDigit))) { _status.Text = "ИНН кассира должен содержать 10 или 12 цифр."; return; }
+        if (_enableFiscal.IsChecked == true &&
+            (string.IsNullOrWhiteSpace(_login.Text) || string.IsNullOrWhiteSpace(_password.Password) ||
+             string.IsNullOrWhiteSpace(_cashier.Text) || string.IsNullOrWhiteSpace(_address.Text) ||
+             string.IsNullOrWhiteSpace(SelectedTag(_tax)) || string.IsNullOrWhiteSpace(SelectedTag(_vat)) ||
+             string.IsNullOrWhiteSpace(SelectedTag(_subject))))
+        { _status.Text = "Для включения фискализации заполните авторизацию, кассира, адрес расчётов, СНО, НДС и предмет расчёта."; return; }
         try
         {
             var values = new Dictionary<string, string>
@@ -421,6 +435,7 @@ internal sealed class MainWindow : Window
                 ["AtolSettlementAddress"] = _address.Text.Trim(), ["AtolSettlementPlace"] = _place.Text.Trim(),
                 ["AtolReceiptEmail"] = _email.Text.Trim(), ["AtolReceiptPhone"] = _phone.Text.Trim(),
                 ["AtolAuthUser"] = _login.Text.Trim(),
+                ["AtolFiscalProviderEnabled"] = _enableFiscal.IsChecked == true ? "1" : "0",
                 ["AtolAuthPasswordProtected"] = _password.Password.Length == 0 ? "" :
                     Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(_password.Password), null, DataProtectionScope.CurrentUser))
             };
