@@ -306,12 +306,25 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IDisposable
 
     private static List<LineBase> GetLineBases(FiscalDocumentSnapshot document, string vatMode, string subjectType)
     {
-        var lines = document.Items.Select(item => new LineBase(
-            BuildItemName(item.Name, item.Modifiers),
-            item.Quantity,
-            item.GrossLineTotal,
-            MapSubject(subjectType),
-            MapVat(vatMode))).ToList();
+        var rawItemsTotal = document.Items.Sum(item => item.GrossLineTotal);
+        var netItemsTotal = decimal.Round(Math.Max(0m, document.OrderSubtotal - document.OrderDiscountAmount),
+            2, MidpointRounding.AwayFromZero);
+        if (document.Items.Count > 0 && rawItemsTotal <= 0m && netItemsTotal > 0m)
+            throw new InvalidOperationException("Невозможно распределить скидку по позициям заказа.");
+
+        var lines = new List<LineBase>();
+        decimal allocated = 0m;
+        for (var index = 0; index < document.Items.Count; index++)
+        {
+            var item = document.Items[index];
+            var amount = index == document.Items.Count - 1
+                ? decimal.Round(netItemsTotal - allocated, 2, MidpointRounding.AwayFromZero)
+                : rawItemsTotal <= 0m ? 0m
+                : decimal.Round(netItemsTotal * item.GrossLineTotal / rawItemsTotal, 2, MidpointRounding.AwayFromZero);
+            allocated += amount;
+            lines.Add(new LineBase(BuildItemName(item.Name, item.Modifiers), item.Quantity,
+                amount, MapSubject(subjectType), MapVat(vatMode)));
+        }
         if (document.DeliveryAmount > 0m)
             lines.Add(new LineBase("Доставка", 1, document.DeliveryAmount, "service", MapVat(vatMode)));
         if (lines.Count == 0) throw new InvalidOperationException("Фискальный документ не содержит позиций.");
