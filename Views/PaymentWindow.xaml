@@ -119,7 +119,7 @@
        <Button Content="1" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="2" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="3" Style="{StaticResource KeyButton}" Click="Key_Click"/>
        <Button Content="4" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="5" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="6" Style="{StaticResource KeyButton}" Click="Key_Click"/>
        <Button Content="7" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="8" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="9" Style="{StaticResource KeyButton}" Click="Key_Click"/>
-       <Button Content="0" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="00" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="⌫" Style="{StaticResource KeyButton}" Click="Key_Click"/>
+       <Button Content="0" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="," Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="⌫" Style="{StaticResource KeyButton}" Click="Key_Click"/>
       </UniformGrid>
       <TextBlock x:Name="FeedbackText" Foreground="#FF9BE39B" TextWrapping="Wrap" Margin="0,8,0,4"/>
       <TextBlock Text="ИСТОРИЯ ПЛАТЕЖЕЙ" Foreground="#FFFFA1AB" FontWeight="Bold" Margin="0,8,0,4"/>
