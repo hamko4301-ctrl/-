@@ -359,7 +359,7 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
                 ResponsePayload: body);
 
         var document = new FiscalDocumentResult(fd, sign,
-            GetString(fiscalParams, "receiptNumber"),
+            GetString(fiscalParams, "fiscalReceiptNumber"),
             GetString(fiscalParams, "shiftNumber"),
             GetString(fiscalParams, "fiscalDocumentDateTime"),
             body, IsTestDocument: false);
