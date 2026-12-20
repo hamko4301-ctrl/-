@@ -135,6 +135,16 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
             var acceptedBody = accepted.Content.ReadAsStringAsync().GetAwaiter().GetResult();
             if (accepted.StatusCode != HttpStatusCode.Created)
             {
+                if (accepted.StatusCode == HttpStatusCode.Conflict)
+                {
+                    var duplicateResult = ReadQueuedResult(uuid);
+                    if (duplicateResult.Kind == FiscalProviderCheckKind.Confirmed)
+                        return new FiscalProviderResult(FiscalProviderResultKind.Confirmed,
+                            Document: duplicateResult.Document, ResponsePayload: duplicateResult.ResponsePayload);
+                    return Unknown("ATOL_DUPLICATE_UUID_UNRESOLVED",
+                        "АТОЛ сообщает о повторном UUID, но существующий результат пока не подтверждён. Повторная отправка запрещена.",
+                        duplicateResult.ResponsePayload ?? acceptedBody);
+                }
                 if ((int)accepted.StatusCode is >= 400 and < 500 && accepted.StatusCode is not HttpStatusCode.RequestTimeout)
                     return new FiscalProviderResult(FiscalProviderResultKind.Rejected, "ATOL_REQUEST_REJECTED",
                         Limit(acceptedBody), DefinitelyNotCreated: true, ResponsePayload: acceptedBody);
