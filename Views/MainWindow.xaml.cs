@@ -310,6 +310,15 @@ public partial class MainWindow : Window
     {
         Settings_Click(sender, e);
     }
+
+    private void ShiftManagement_Click(object sender, RoutedEventArgs e)
+    {
+        var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
+        if (actor is null) return;
+        new SettingsWindow(actor, "System", "Staff") { Owner = this }.ShowDialog();
+        _runtimeSettings = SettingsRepository.GetAll();
+        RefreshScreen();
+    }
     private void SwitchUser_Click(object sender, RoutedEventArgs e)
     {
         if (MessageBox.Show("Вернуться к окну авторизации?", "Смена пользователя", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
