@@ -10,14 +10,19 @@ public sealed record StaffGridItem(long Id,string Name,string Role,bool IsActive
 }
 public sealed record CookGridItem(long Id,string Name,string StartedText,string EndedText,string TypeText);
 
-public partial class StaffShiftWindow : Window
+public partial class StaffShiftWindow : UserControl
 {
-    private readonly AppUser _actor;
-    public StaffShiftWindow(AppUser actor)
+    private AppUser _actor = null!;
+
+    public StaffShiftWindow()
     {
-        InitializeComponent(); _actor=actor;
-        try { RoleAccess.Require(actor, "Administrator"); }
-        catch (UnauthorizedAccessException ex) { MessageBox.Show(ex.Message); Close(); return; }
+        InitializeComponent();
+    }
+
+    public void Initialize(AppUser actor)
+    {
+        RoleAccess.Require(actor, "Administrator");
+        _actor = actor;
         RefreshAll();
     }
 
@@ -96,7 +101,7 @@ public partial class StaffShiftWindow : Window
             var shiftId=StaffShiftRepository.GetOpenShiftId();
             if(!shiftId.HasValue)throw new InvalidOperationException("Нет открытой смены.");
             var preview=StaffShiftRepository.GetShiftCloseSummary(_actor,shiftId.Value);
-            var confirmation=new ShiftCloseConfirmationWindow(preview){Owner=this};
+            var confirmation=new ShiftCloseConfirmationWindow(preview){Owner=Window.GetWindow(this)};
             if(confirmation.ShowDialog()!=true)return;
             var s=StaffShiftRepository.CloseShift(_actor,confirmation.CountedCashAmount,preview); RefreshAll();
             var cookLines=StaffShiftRepository.GetCookPayrollLines(_actor,s.Id);
@@ -105,5 +110,4 @@ public partial class StaffShiftWindow : Window
         }
         catch(Exception ex){RefreshAll();MessageBox.Show(ex.Message,"Нельзя закрыть смену",MessageBoxButton.OK,MessageBoxImage.Warning);}
     }
-    private void Close_Click(object sender,RoutedEventArgs e)=>Close();
 }
