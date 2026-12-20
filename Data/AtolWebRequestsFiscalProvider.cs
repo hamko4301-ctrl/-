@@ -54,6 +54,10 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
         _client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
 
+    private static bool IsLoopbackHost(string host) =>
+        string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+        (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address));
+
     public string ProviderName => "ATOL WebRequests";
     public bool IsTestProvider => false;
 
@@ -116,6 +120,7 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
 
             string Get(string key) => settings.TryGetValue(key, out var value) ? value.Trim() : string.Empty;
             var host = Get("AtolHost");
+            if (!IsLoopbackHost(host)) throw new InvalidOperationException("Basic Auth по HTTP разрешён только для локального WebRequests: localhost, 127.0.0.1 или ::1.");
             var portText = Get("AtolPort");
             var deviceId = Get("AtolDeviceId");
             var login = Get("AtolAuthUser");
