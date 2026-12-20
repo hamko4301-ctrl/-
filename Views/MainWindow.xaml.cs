@@ -317,14 +317,14 @@ public partial class MainWindow : Window
     {
         var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
         if (actor is null) return;
-        new AdminMenuWindow(actor) { Owner = this }.ShowDialog();
+        new SettingsWindow(actor, "Menu", "MenuDishes") { Owner = this }.ShowDialog();
     }
     private void Orders_Click(object sender, RoutedEventArgs e) => OpenOrders("Заказы");
     private void Staff_Click(object sender, RoutedEventArgs e)
     {
         var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
         if (actor is null) return;
-        new StaffShiftWindow(actor) { Owner = this }.ShowDialog();
+        new SettingsWindow(actor, "System", "Staff") { Owner = this }.ShowDialog();
     }
     private void Reports_Click(object sender, RoutedEventArgs e)
     {
