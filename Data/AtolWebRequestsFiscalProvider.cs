@@ -1,0 +1,433 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+
+namespace FeniksBagan.Data;
+
+/// <summary>
+/// Production adapter for the local ATOL DTO 10 WebRequests queue.
+/// It never retries a request after an ambiguous response; the fiscal coordinator reconciles by the stable UUID.
+/// </summary>
+public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IDisposable
+{
+    private readonly HttpClient _client;
+    private readonly Uri _apiBase;
+    private readonly string _deviceId;
+    private readonly string _taxSystem;
+    private readonly string _vatMode;
+    private readonly string _subjectType;
+    private readonly string _operatorName;
+    private readonly string _operatorInn;
+    private readonly string _settlementAddress;
+    private readonly string _settlementPlace;
+    private readonly bool _ownsClient;
+
+    private AtolWebRequestsFiscalProvider(
+        Uri apiBase, string deviceId, string login, string password,
+        string taxSystem, string vatMode, string subjectType,
+        string operatorName, string operatorInn, string settlementAddress,
+        string settlementPlace, HttpClient? client = null)
+    {
+        _apiBase = apiBase;
+        _deviceId = deviceId;
+        _taxSystem = taxSystem;
+        _vatMode = vatMode;
+        _subjectType = subjectType;
+        _operatorName = operatorName;
+        _operatorInn = operatorInn;
+        _settlementAddress = settlementAddress;
+        _settlementPlace = settlementPlace;
+        _client = client ?? new HttpClient { Timeout = TimeSpan.FromSeconds(65) };
+        _ownsClient = client is null;
+        var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes(login + ":" + password));
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", credentials);
+        _client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+    }
+
+    public string ProviderName => "ATOL WebRequests";
+    public bool IsTestProvider => false;
+
+    public bool IsAvailable
+    {
+        get
+        {
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                using var server = _client.GetAsync(new Uri(_apiBase, "serverInfo"), timeout.Token).GetAwaiter().GetResult();
+                if (!server.IsSuccessStatusCode) return false;
+                using var device = _client.GetAsync(new Uri(_apiBase, "devices/" + Uri.EscapeDataString(_deviceId)), timeout.Token).GetAwaiter().GetResult();
+                return device.IsSuccessStatusCode;
+            }
+            catch { return false; }
+        }
+    }
+
+    public static AtolWebRequestsFiscalProvider? TryCreateFromSettings()
+    {
+        try
+        {
+            var settings = SettingsRepository.GetAll();
+            if (!settings.TryGetValue("AtolFiscalProviderEnabled", out var enabled) || enabled != "1")
+                return null;
+
+            string Get(string key) => settings.TryGetValue(key, out var value) ? value.Trim() : string.Empty;
+            var host = Get("AtolHost");
+            var portText = Get("AtolPort");
+            var deviceId = Get("AtolDeviceId");
+            var login = Get("AtolAuthUser");
+            var protectedPassword = Get("AtolAuthPasswordProtected");
+            if (string.IsNullOrWhiteSpace(host) || !int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out var port) ||
+                port is < 1 or > 65535 || string.IsNullOrWhiteSpace(deviceId) || string.IsNullOrWhiteSpace(login) ||
+                string.IsNullOrWhiteSpace(protectedPassword))
+                return null;
+
+            var password = Encoding.UTF8.GetString(ProtectedData.Unprotect(
+                Convert.FromBase64String(protectedPassword), null, DataProtectionScope.CurrentUser));
+            var taxSystem = Get("FiscalTaxSystem");
+            var vatMode = Get("FiscalVatMode");
+            var subjectType = Get("FiscalSubjectType");
+            var operatorName = Get("AtolOperatorName");
+            var settlementAddress = Get("AtolSettlementAddress");
+            if (string.IsNullOrWhiteSpace(taxSystem) || string.IsNullOrWhiteSpace(vatMode) ||
+                string.IsNullOrWhiteSpace(subjectType) || string.IsNullOrWhiteSpace(operatorName) ||
+                string.IsNullOrWhiteSpace(settlementAddress))
+                return null;
+
+            var uri = new UriBuilder(Uri.UriSchemeHttp, host, port, "/api/v2/").Uri;
+            return new AtolWebRequestsFiscalProvider(uri, deviceId, login, password,
+                taxSystem, vatMode, subjectType, operatorName, Get("AtolOperatorInn"),
+                settlementAddress, Get("AtolSettlementPlace"));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceError("ATOL provider configuration is unavailable: {0}", ex);
+            return null;
+        }
+    }
+
+    public FiscalProviderResult Send(FiscalOperationSnapshot snapshot)
+    {
+        try
+        {
+            if (snapshot.Document is null)
+                return Unknown("SNAPSHOT_MISSING", "Фискальный снимок не содержит документа.");
+            var uuid = CreateStableUuid(snapshot.OperationKey, FiscalRepository.ComputeSnapshotHash(snapshot.PayloadJson));
+            var body = BuildRequestPayload(snapshot.Document, _deviceId, uuid, _taxSystem,
+                _vatMode, _subjectType, _operatorName, _operatorInn, _settlementAddress, _settlementPlace);
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_apiBase, "requests"))
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json")
+            };
+            request.Headers.ExpectContinue = false;
+            using var accepted = _client.Send(request);
+            var acceptedBody = accepted.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (accepted.StatusCode != HttpStatusCode.Created)
+            {
+                if ((int)accepted.StatusCode is >= 400 and < 500 && accepted.StatusCode is not HttpStatusCode.RequestTimeout)
+                    return new FiscalProviderResult(FiscalProviderResultKind.Rejected, "ATOL_REQUEST_REJECTED",
+                        Limit(acceptedBody), DefinitelyNotCreated: true, ResponsePayload: acceptedBody);
+                return Unknown("ATOL_QUEUE_UNKNOWN", "Не удалось достоверно определить, принято ли задание АТОЛ: HTTP " +
+                    (int)accepted.StatusCode + ". " + Limit(acceptedBody), acceptedBody);
+            }
+
+            var acceptedUuid = ReadString(acceptedBody, "uuid");
+            if (!string.IsNullOrWhiteSpace(acceptedUuid) &&
+                !string.Equals(acceptedUuid, uuid, StringComparison.OrdinalIgnoreCase))
+                return Unknown("ATOL_UUID_MISMATCH", "АТОЛ вернул другой UUID задания; требуется сверка.", acceptedBody);
+
+            for (var attempt = 0; attempt < 60; attempt++)
+            {
+                var check = ReadQueuedResult(uuid);
+                if (check.Kind != FiscalProviderCheckKind.Unknown || !string.IsNullOrWhiteSpace(check.ErrorCode))
+                {
+                    if (check.Kind == FiscalProviderCheckKind.Confirmed)
+                        return new FiscalProviderResult(FiscalProviderResultKind.Confirmed,
+                            Document: check.Document, ResponsePayload: check.ResponsePayload);
+                    if (check.Kind == FiscalProviderCheckKind.DefinitelyNotCreated)
+                        return new FiscalProviderResult(FiscalProviderResultKind.Rejected, check.ErrorCode,
+                            check.ErrorMessage, DefinitelyNotCreated: true, ResponsePayload: check.ResponsePayload);
+                    if (!string.IsNullOrWhiteSpace(check.ErrorCode) && check.ErrorCode != "ATOL_IN_PROGRESS")
+                        return Unknown(check.ErrorCode, check.ErrorMessage ?? "Результат задания АТОЛ неоднозначен.", check.ResponsePayload);
+                }
+                Thread.Sleep(1000);
+            }
+            return Unknown("ATOL_POLL_TIMEOUT", "АТОЛ не вернул окончательный результат за 60 секунд. Повторная отправка запрещена.");
+        }
+        catch (HttpRequestException ex) { return Unknown("ATOL_NETWORK_UNKNOWN", ex.Message); }
+        catch (TaskCanceledException ex) { return Unknown("ATOL_TIMEOUT_UNKNOWN", ex.Message); }
+        catch (Exception ex) { return Unknown("ATOL_PROVIDER_ERROR", ex.Message); }
+    }
+
+    public FiscalProviderCheckResult CheckResult(string operationKey, string snapshotHash)
+    {
+        try
+        {
+            var uuid = CreateStableUuid(operationKey, snapshotHash);
+            return ReadQueuedResult(uuid);
+        }
+        catch (Exception ex)
+        {
+            return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
+                ErrorCode: "ATOL_CHECK_FAILED", ErrorMessage: ex.Message);
+        }
+    }
+
+    private FiscalProviderCheckResult ReadQueuedResult(string uuid)
+    {
+        using var response = _client.GetAsync(new Uri(_apiBase, "requests/" + Uri.EscapeDataString(uuid))).GetAwaiter().GetResult();
+        var body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+        if (!response.IsSuccessStatusCode)
+            return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
+                ErrorCode: "ATOL_RESULT_HTTP_" + (int)response.StatusCode,
+                ErrorMessage: Limit(body), ResponsePayload: body);
+
+        using var json = JsonDocument.Parse(body);
+        var root = json.RootElement;
+        if (!root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0)
+            return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
+                ErrorCode: "ATOL_RESULT_EMPTY", ErrorMessage: "АТОЛ вернул пустой список результатов.", ResponsePayload: body);
+
+        var first = results[0];
+        var status = GetString(first, "status");
+        if (string.Equals(status, "inProgress", StringComparison.OrdinalIgnoreCase))
+            return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
+                ErrorCode: "ATOL_IN_PROGRESS", ErrorMessage: "Задание ещё выполняется.", ResponsePayload: body);
+        if (!string.Equals(status, "ready", StringComparison.OrdinalIgnoreCase))
+            return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
+                ErrorCode: "ATOL_RESULT_UNCERTAIN", ErrorMessage: "АТОЛ сообщил ошибку выполнения. Нужна сверка; автоматический повтор запрещён.",
+                ResponsePayload: body);
+
+        if (!first.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object)
+            return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
+                ErrorCode: "ATOL_FISCAL_PARAMS_MISSING", ErrorMessage: "В результате нет объекта документа.", ResponsePayload: body);
+        var fiscalParams = result.TryGetProperty("fiscalParams", out var fp) && fp.ValueKind == JsonValueKind.Object ? fp : result;
+        var fd = GetString(fiscalParams, "fiscalDocumentNumber");
+        var sign = GetString(fiscalParams, "fiscalDocumentSign");
+        if (string.IsNullOrWhiteSpace(fd) || string.IsNullOrWhiteSpace(sign))
+            return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
+                ErrorCode: "ATOL_FISCAL_PARAMS_INCOMPLETE", ErrorMessage: "АТОЛ не вернул номер ФД и ФПД. Нужна ручная сверка.",
+                ResponsePayload: body);
+
+        var document = new FiscalDocumentResult(fd, sign,
+            GetString(fiscalParams, "receiptNumber"),
+            GetString(fiscalParams, "shiftNumber"),
+            GetString(fiscalParams, "fiscalDocumentDateTime"),
+            body, IsTestDocument: false);
+        return new FiscalProviderCheckResult(FiscalProviderCheckKind.Confirmed, document, ResponsePayload: body);
+    }
+
+    internal static string BuildRequestPayload(FiscalDocumentSnapshot document, string deviceId, string uuid,
+        string taxSystem, string vatMode, string subjectType, string operatorName, string operatorInn,
+        string settlementAddress, string settlementPlace)
+    {
+        var atolType = document.OperationType switch
+        {
+            "PaymentPrepayment" or "PaymentBalance" => "sell",
+            "Refund" or "MixedRefund" => "sellReturn",
+            _ => throw new InvalidOperationException("Неподдерживаемый тип фискального документа: " + document.OperationType)
+        };
+
+        var items = document.OperationType switch
+        {
+            "PaymentPrepayment" => BuildPrepaymentItems(document, vatMode, subjectType),
+            "PaymentBalance" => BuildSaleItems(document, vatMode, subjectType),
+            _ => BuildRefundItems(document, vatMode, subjectType)
+        };
+        var payments = document.OperationType is "Refund" or "MixedRefund"
+            ? document.Refunds.Select(x => new { type = MapPaymentType(x.Method), sum = x.Amount }).ToArray()
+            : document.Payments.Select(x => new { type = MapPaymentType(x.Method), sum = x.Amount }).ToArray();
+        if (payments.Length == 0 || decimal.Round(payments.Sum(x => x.sum), 2, MidpointRounding.AwayFromZero) != document.Amount)
+            throw new InvalidOperationException("Сумма способов оплаты не совпадает с суммой фискального документа.");
+
+        var task = new Dictionary<string, object?>
+        {
+            ["type"] = atolType,
+            ["taxationType"] = MapTaxSystem(taxSystem),
+            ["electronically"] = false,
+            ["ignoreNonFiscalPrintErrors"] = false,
+            ["operator"] = new { name = operatorName, vatin = operatorInn ?? string.Empty },
+            ["paymentsAddress"] = settlementAddress,
+            ["items"] = items,
+            ["payments"] = payments,
+            ["total"] = document.Amount
+        };
+        if (!string.IsNullOrWhiteSpace(settlementPlace)) task["paymentsPlace"] = settlementPlace;
+
+        var envelope = new Dictionary<string, object?>
+        {
+            ["deviceID"] = deviceId,
+            ["uuid"] = uuid,
+            ["request"] = new[] { task }
+        };
+        return JsonSerializer.Serialize(envelope);
+    }
+
+    private static List<object> BuildPrepaymentItems(FiscalDocumentSnapshot document, string vatMode, string subjectType)
+    {
+        if (document.Amount <= 0m || document.Amount > document.OrderTotal)
+            throw new InvalidOperationException("Сумма предоплаты выходит за пределы заказа.");
+        var bases = GetLineBases(document, vatMode, subjectType);
+        return AllocateAmounts(bases, document.Amount, document.TaxAttributes.PaymentMethod ?? "PartialPrepayment");
+    }
+
+    private static List<object> BuildSaleItems(FiscalDocumentSnapshot document, string vatMode, string subjectType)
+    {
+        var bases = GetLineBases(document, vatMode, subjectType);
+        var total = bases.Sum(x => x.Amount);
+        if (decimal.Round(total, 2, MidpointRounding.AwayFromZero) != document.Amount)
+            throw new InvalidOperationException("Сумма позиций окончательного расчёта не совпадает с итогом заказа.");
+        return AllocateAmounts(bases, document.Amount, "FullPayment");
+    }
+
+    private static List<object> BuildRefundItems(FiscalDocumentSnapshot document, string vatMode, string subjectType)
+    {
+        if (document.ReturnItems.Count == 0)
+            throw new InvalidOperationException("Возврат без возвращаемых позиций нельзя автоматически фискализировать.");
+        return document.ReturnItems.Select(item => (object)new Dictionary<string, object?>
+        {
+            ["type"] = "position",
+            ["name"] = BuildItemName(item.Name, item.Modifiers),
+            ["price"] = decimal.Round(item.GrossAmount / Math.Max(1, item.RefundedQuantity), 2, MidpointRounding.AwayFromZero),
+            ["quantity"] = item.RefundedQuantity,
+            ["amount"] = item.RefundAmount,
+            ["infoDiscountAmount"] = item.DiscountAmount,
+            ["paymentMethod"] = "fullPayment",
+            ["paymentObject"] = MapSubject(subjectType),
+            ["tax"] = new { type = MapVat(vatMode) }
+        }).ToList();
+    }
+
+    private static List<LineBase> GetLineBases(FiscalDocumentSnapshot document, string vatMode, string subjectType)
+    {
+        var lines = document.Items.Select(item => new LineBase(
+            BuildItemName(item.Name, item.Modifiers),
+            item.Quantity,
+            item.GrossLineTotal,
+            MapSubject(subjectType),
+            MapVat(vatMode))).ToList();
+        if (document.DeliveryAmount > 0m)
+            lines.Add(new LineBase("Доставка", 1, document.DeliveryAmount, "service", MapVat(vatMode)));
+        if (lines.Count == 0) throw new InvalidOperationException("Фискальный документ не содержит позиций.");
+        return lines;
+    }
+
+    private static List<object> AllocateAmounts(IReadOnlyList<LineBase> bases, decimal total, string paymentMethod)
+    {
+        var baseTotal = bases.Sum(x => x.Amount);
+        if (baseTotal <= 0m) throw new InvalidOperationException("Нулевая сумма позиций.");
+        var allocated = new decimal[bases.Count];
+        decimal allocatedTotal = 0m;
+        for (var i = 0; i < bases.Count; i++)
+        {
+            allocated[i] = i == bases.Count - 1
+                ? decimal.Round(total - allocatedTotal, 2, MidpointRounding.AwayFromZero)
+                : decimal.Round(total * bases[i].Amount / baseTotal, 2, MidpointRounding.AwayFromZero);
+            allocatedTotal += allocated[i];
+        }
+
+        return bases.Select((line, index) => (object)new Dictionary<string, object?>
+        {
+            ["type"] = "position",
+            ["name"] = line.Name,
+            ["price"] = decimal.Round(allocated[index] / line.Quantity, 2, MidpointRounding.AwayFromZero),
+            ["quantity"] = line.Quantity,
+            ["amount"] = allocated[index],
+            ["paymentMethod"] = MapPaymentMethod(paymentMethod),
+            ["paymentObject"] = line.Subject,
+            ["tax"] = new { type = line.Vat }
+        }).ToList();
+    }
+
+    private static string BuildItemName(string name, IReadOnlyList<FiscalModifierSnapshot> modifiers)
+    {
+        if (modifiers.Count == 0) return name;
+        return name + " (" + string.Join(", ", modifiers.Select(x => x.Name)) + ")";
+    }
+
+    private static string MapTaxSystem(string value) => value switch
+    {
+        "osn" => "osn",
+        "patent" => "patent",
+        "usn_income" => "usnIncome",
+        "usn_income_outcome" => "usnIncomeOutcome",
+        "esn" => "esn",
+        _ => throw new InvalidOperationException("Система налогообложения не поддерживается адаптером АТОЛ: " + value)
+    };
+
+    private static string MapVat(string value) => value switch
+    {
+        "none" or "vat0" or "vat5" or "vat7" or "vat10" or "vat20" or "vat22" => value,
+        _ => throw new InvalidOperationException("Ставка НДС не выбрана или не поддерживается: " + value)
+    };
+
+    private static string MapSubject(string value) => value switch
+    {
+        "commodity" => "commodity",
+        "product" => "product",
+        "service" => "service",
+        "job" => "job",
+        _ => throw new InvalidOperationException("Предмет расчёта не выбран или не поддерживается: " + value)
+    };
+
+    private static string MapPaymentMethod(string value) => value switch
+    {
+        "FullPrepayment" => "fullPrepayment",
+        "PartialPrepayment" => "partialPrepayment",
+        "FullPayment" => "fullPayment",
+        _ => throw new InvalidOperationException("Неизвестный признак способа расчёта: " + value)
+    };
+
+    private static string MapPaymentType(string value) => value switch
+    {
+        "Cash" => "cash",
+        "Card" or "Transfer" => "electronically",
+        "PrepaymentOffset" => "prepaid",
+        _ => throw new InvalidOperationException("Неизвестный способ оплаты для АТОЛ: " + value)
+    };
+
+    private static string CreateStableUuid(string operationKey, string snapshotHash)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(operationKey + "|" + snapshotHash))[..16];
+        bytes[6] = (byte)((bytes[6] & 0x0F) | 0x50);
+        bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
+        return new Guid(bytes).ToString("D");
+    }
+
+    private static string? ReadString(string json, string property)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return GetString(doc.RootElement, property);
+        }
+        catch { return null; }
+    }
+
+    private static string? GetString(JsonElement element, string property)
+    {
+        if (element.ValueKind != JsonValueKind.Object) return null;
+        foreach (var item in element.EnumerateObject())
+            if (string.Equals(item.Name, property, StringComparison.OrdinalIgnoreCase))
+                return item.Value.ValueKind == JsonValueKind.Null ? null : item.Value.ToString();
+        return null;
+    }
+
+    private static FiscalProviderResult Unknown(string code, string message, string? payload = null) =>
+        new(FiscalProviderResultKind.Unknown, code, message, ResponsePayload: payload);
+
+    private static string Limit(string value) => value.Length > 3000 ? value[..3000] + "…" : value;
+
+    public void Dispose()
+    {
+        if (_ownsClient) _client.Dispose();
+    }
+
+    private sealed record LineBase(string Name, int Quantity, decimal Amount, string Subject, string Vat);
+}
