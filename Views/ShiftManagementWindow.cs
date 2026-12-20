@@ -108,7 +108,8 @@ public sealed class ShiftManagementWindow : Window
         try
         {
             StaffShiftRepository.OpenShift(_actor, cookId, cash, cash == 0m);
-            RefreshState();
+            DialogResult = true;
+            Close();
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Не удалось открыть смену", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
@@ -125,7 +126,8 @@ public sealed class ShiftManagementWindow : Window
             var closed = StaffShiftRepository.CloseShift(_actor, dialog.CountedCashAmount, preview);
             var final = StaffShiftRepository.GetShiftCloseSummary(_actor, closed.Id);
             MessageBox.Show(this, $"Смена №{closed.Id} закрыта.\nОжидаемая наличность: {final.ExpectedCash:N2} ₽\nПересчитано: {final.CountedCashAmount:N2} ₽\nРасхождение: {final.CashVarianceAmount:N2} ₽\nЧистая выручка: {closed.NetRevenue:N2} ₽", "Смена закрыта", MessageBoxButton.OK, MessageBoxImage.Information);
-            RefreshState();
+            DialogResult = true;
+            Close();
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Не удалось закрыть смену", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
