@@ -100,6 +100,10 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IDisposable
                 string.IsNullOrWhiteSpace(settlementAddress))
                 return null;
 
+            _ = MapTaxSystem(taxSystem);
+            _ = MapVat(vatMode);
+            _ = MapSubject(subjectType);
+
             var uri = new UriBuilder(Uri.UriSchemeHttp, host, port, "/api/v2/").Uri;
             return new AtolWebRequestsFiscalProvider(uri, deviceId, login, password,
                 taxSystem, vatMode, subjectType, operatorName, Get("AtolOperatorInn"),
