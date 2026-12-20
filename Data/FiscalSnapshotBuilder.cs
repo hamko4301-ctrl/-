@@ -14,7 +14,8 @@ public sealed record FiscalSourcePaymentSnapshot(long PaymentId, string Method, 
     decimal CashReceived, decimal CashApplied, decimal Change, DateTimeOffset CreatedAt, long? ShiftId,
     long? FiscalOperationId, string? FiscalStatus, string? FiscalDocumentNumber, bool? IsTestDocument);
 public sealed record FiscalTaxAttributesSnapshot(string Status, string? TaxSystem, string? VatMode,
-    string? SubjectType, string? PaymentMethod);
+    string? SubjectType, string? PaymentMethod, string? OperatorName, string? OperatorInn,
+    string? DeviceId);
 public sealed record FiscalDocumentSnapshot(int SchemaVersion, string OperationType, long OrderId,
     string OrderNumber, DateTimeOffset OperationAt, decimal Amount, string PickupType,
     decimal OrderSubtotal, decimal OrderDiscountAmount, decimal OrderDiscountPercent,
