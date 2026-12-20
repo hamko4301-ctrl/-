@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot "..\\signing"),
+    [string]$OutputDirectory = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "ByHamkoSigning"),
     [string]$Subject = "CN=By Hamko",
     [int]$ValidityYears = 5
 )
