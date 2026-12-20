@@ -76,7 +76,7 @@ public static class DeliveryRepository
     {
         using var c = new SqliteConnection(Database.ConnectionString); c.Open();
         using var q = c.CreateCommand();
-        q.CommandText = @"SELECT a.Id,a.Address,a.DeliveryArea,a.VillageId,v.Name,a.IsDefault
+        q.CommandText = @"SELECT a.Id,a.Address,COALESCE(a.DeliveryArea,'Town'),a.VillageId,v.Name,a.IsDefault
             FROM GuestAddresses a LEFT JOIN DeliveryVillages v ON v.Id=a.VillageId
             WHERE a.GuestId=$guest ORDER BY a.IsDefault DESC,a.Id DESC";
         q.Parameters.AddWithValue("$guest", guestId); using var r = q.ExecuteReader();
