@@ -139,8 +139,6 @@ AND ($active=1 OR NOT EXISTS(SELECT 1 FROM ShiftCookAssignments a JOIN Shifts s 
         if (openingCash == 0m && !zeroCashConfirmed)
             throw new InvalidOperationException("Открытие смены с нулевым разменом требует явного подтверждения.");
         openingCash = decimal.Round(openingCash, 2, MidpointRounding.AwayFromZero);
-        FiscalOperationCoordinator.ValidateProviderShiftForOpening();
-
         using var c = new SqliteConnection(Database.ConnectionString); c.Open(); using var tx = c.BeginTransaction(deferred: false);
         using (var openShift = c.CreateCommand())
         {
@@ -149,6 +147,7 @@ AND ($active=1 OR NOT EXISTS(SELECT 1 FROM ShiftCookAssignments a JOIN Shifts s 
             if (Convert.ToInt64(openShift.ExecuteScalar(), CultureInfo.InvariantCulture) != 0)
                 throw new InvalidOperationException("Предыдущая смена ещё открыта. Сначала закройте её.");
         }
+        FiscalOperationCoordinator.ValidateProviderShiftForOpening();
         using (var check = c.CreateCommand())
         {
             check.Transaction = tx; check.CommandText = "SELECT COUNT(*) FROM Users WHERE Id=$id AND Role='Cook' AND IsActive=1";
