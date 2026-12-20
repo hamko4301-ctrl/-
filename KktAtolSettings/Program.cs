@@ -18,7 +18,65 @@ internal static class Program
     private static void Main()
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+        var gate = new AdminGateWindow();
+        if (gate.ShowDialog() != true) return;
         app.Run(new MainWindow());
+    }
+}
+
+
+internal sealed class AdminGateWindow : Window
+{
+    private readonly PasswordBox _password = new() { Height = 40, FontSize = 17, Margin = new Thickness(0, 10, 0, 12), Background = new SolidColorBrush(Color.FromRgb(23, 16, 20)), Foreground = Brushes.White };
+    private readonly TextBlock _message = new() { Text = "Для изменения настроек ККТ требуется пароль администратора FeniksBagan.", TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White };
+    private int _attempts;
+
+    public AdminGateWindow()
+    {
+        Title = "Проверка администратора";
+        Width = 480; Height = 260; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        ResizeMode = ResizeMode.NoResize; Background = new SolidColorBrush(Color.FromRgb(11, 8, 10));
+        var panel = new StackPanel { Margin = new Thickness(24) };
+        panel.Children.Add(new TextBlock { Text = "KKT ATOL SETTINGS", FontSize = 23, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(255, 89, 104)) });
+        panel.Children.Add(_message); panel.Children.Add(_password);
+        var button = new Button { Content = "ПРОДОЛЖИТЬ", Height = 42, Background = new SolidColorBrush(Color.FromRgb(74, 23, 35)), Foreground = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(255, 89, 104)) };
+        button.Click += (_, _) => Verify(); panel.Children.Add(button);
+        Content = panel; Loaded += (_, _) => _password.Focus();
+    }
+
+    private void Verify()
+    {
+        try
+        {
+            if (VerifyAdministrator(_password.Password))
+            { DialogResult = true; Close(); return; }
+            _attempts++; _password.Clear();
+            _message.Text = "Пароль неверный. Осталось попыток: " + Math.Max(0, 5 - _attempts) + ".";
+            if (_attempts >= 5) { DialogResult = false; Close(); }
+        }
+        catch (Exception ex) { _message.Text = "Проверка администратора невозможна: " + ex.Message; }
+    }
+
+    private static bool VerifyAdministrator(string password)
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FeniksBagan", "feniksbagan.db");
+        if (!File.Exists(path) || string.IsNullOrEmpty(password)) return false;
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly }.ToString());
+        connection.Open(); using var command = connection.CreateCommand();
+        command.CommandText = "SELECT CredentialSalt,CredentialHash FROM Users WHERE Role='Administrator' AND IsActive=1";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            try
+            {
+                var salt = Convert.FromBase64String(reader.GetString(0));
+                var expected = Convert.FromBase64String(reader.GetString(1));
+                var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, 600000, HashAlgorithmName.SHA256, expected.Length);
+                if (CryptographicOperations.FixedTimeEquals(actual, expected)) return true;
+            }
+            catch (FormatException) { }
+        }
+        return false;
     }
 }
 
