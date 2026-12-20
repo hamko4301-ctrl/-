@@ -153,12 +153,11 @@ public partial class DeliveryWindow : Window
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        var settings = new DeliverySettingsWindow(_user) { Owner = this };
-        if (settings.ShowDialog() == true)
-        {
-            _loading = true; VillageCombo.ItemsSource = DeliveryRepository.Villages();
-            _loading = false; RefreshQuote();
-        }
+        new SettingsWindow(_user, "Delivery", "DeliveryTariffs") { Owner = this }.ShowDialog();
+        _loading = true;
+        VillageCombo.ItemsSource = DeliveryRepository.Villages();
+        _loading = false;
+        RefreshQuote();
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
