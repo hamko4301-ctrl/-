@@ -1,5 +1,7 @@
 using System.IO;
 using System.Net.Sockets;
+using System.Net.Http;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -50,8 +52,12 @@ public partial class SettingsWindow : Window
         NotifyBeforeMinutesBox.Text=Get(d,"NotifyBeforeMinutes","10");NotifyRepeatMinutesBox.Text=Get(d,"NotifyRepeatMinutes","5");
         AutoBackupCheck.IsChecked=Get(d,"AutoBackupEnabled","1")=="1";
         AtolHostBox.Text=Get(d,"AtolHost","127.0.0.1"); AtolPortBox.Text=Get(d,"AtolPort","16732"); AtolDeviceIdBox.Text=Get(d,"AtolDeviceId","");
+        AtolOperatorNameBox.Text=Get(d,"AtolOperatorName",""); AtolOperatorInnBox.Text=Get(d,"AtolOperatorInn","");
         SelectTag(AtolModelBox,Get(d,"AtolModel","ATOL_77F")); SelectTag(AtolConnectionBox,Get(d,"AtolConnection","WebRequests"));
-        AtolConnectionStatusText.Text=string.IsNullOrWhiteSpace(AtolDeviceIdBox.Text)?"Укажите Device ID из настроек WebRequests.":"Сохранённая конфигурация загружена; проверка подключения не выполнялась.";
+        SelectTag(FiscalTaxSystemBox,Get(d,"FiscalTaxSystem","patent"));
+        SelectTag(FiscalVatModeBox,Get(d,"FiscalVatMode",""));
+        SelectTag(FiscalSubjectTypeBox,Get(d,"FiscalSubjectType",""));
+        AtolConnectionStatusText.Text=string.IsNullOrWhiteSpace(AtolDeviceIdBox.Text)?"Укажите Device ID из настроек WebRequests.":"Сохранённая конфигурация загружена; проверка связи с ККТ не выполнялась.";
     }
     private static string Get(Dictionary<string,string>d,string k,string fallback)=>d.TryGetValue(k,out var v)?v:fallback;
     private static void SelectTag(ComboBox c,string tag){foreach(ComboBoxItem i in c.Items)if((string?)i.Tag==tag){c.SelectedItem=i;return;}c.SelectedIndex=0;}
@@ -109,28 +115,43 @@ public partial class SettingsWindow : Window
         {
             RoleAccess.Require(_user, "Administrator");
             var host = AtolHostBox.Text.Trim();
-            if (string.IsNullOrWhiteSpace(host) || host.Contains('/') || host.Contains('\\'))
+            if (string.IsNullOrWhiteSpace(host) || host.Contains('/') || host.Contains('\\') || host.Contains(' '))
                 throw new InvalidOperationException("Укажите имя компьютера или IP-адрес службы WebRequests.");
             if (!int.TryParse(AtolPortBox.Text.Trim(), out var port) || port is < 1 or > 65535)
                 throw new InvalidOperationException("Порт должен быть числом от 1 до 65535.");
             var deviceId = AtolDeviceIdBox.Text.Trim();
             if (string.IsNullOrWhiteSpace(deviceId))
                 throw new InvalidOperationException("Укажите Device ID кассы из настроек АТОЛ WebRequests.");
+            var operatorInn = AtolOperatorInnBox.Text.Trim();
+            if (operatorInn.Length > 0 && (operatorInn.Length is not (10 or 12) || !operatorInn.All(char.IsDigit)))
+                throw new InvalidOperationException("ИНН должен содержать 10 или 12 цифр.");
+            var taxSystem = (FiscalTaxSystemBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
+            var vatMode = (FiscalVatModeBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
+            var subjectType = (FiscalSubjectTypeBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
             SettingsRepository.Save(new Dictionary<string, string>
             {
                 ["AtolModel"] = (AtolModelBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ATOL_77F",
                 ["AtolConnection"] = (AtolConnectionBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "WebRequests",
                 ["AtolHost"] = host,
                 ["AtolPort"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["AtolDeviceId"] = deviceId
+                ["AtolDeviceId"] = deviceId,
+                ["AtolOperatorName"] = AtolOperatorNameBox.Text.Trim(),
+                ["AtolOperatorInn"] = operatorInn,
+                ["FiscalTaxSystem"] = taxSystem,
+                ["FiscalVatMode"] = vatMode,
+                ["FiscalSubjectType"] = subjectType
             });
-            AtolConnectionStatusText.Text = "Настройки кассы сохранены. Реальный фискальный адаптер ещё не подключён.";
-            StatusText.Text = "Параметры АТОЛ сохранены";
+            var fiscalReady = !string.IsNullOrWhiteSpace(taxSystem) &&
+                !string.IsNullOrWhiteSpace(vatMode) && !string.IsNullOrWhiteSpace(subjectType);
+            AtolConnectionStatusText.Text = fiscalReady
+                ? "Настройки подключения и налоговые реквизиты сохранены. Выполните проверку связи с ККТ."
+                : "Параметры подключения сохранены. Для подготовки фискализации выберите НДС и предмет расчёта согласно регистрации ККТ.";
+            StatusText.Text = "Настройки кассы сохранены";
         }
         catch (Exception ex)
         {
             AtolConnectionStatusText.Text = "Не удалось сохранить: " + ex.Message;
-            StatusText.Text = "Ошибка настроек АТОЛ";
+            StatusText.Text = "Ошибка настроек кассы";
         }
     }
 
@@ -142,21 +163,39 @@ public partial class SettingsWindow : Window
             AtolConnectionStatusText.Text = "Укажите корректный порт от 1 до 65535.";
             return;
         }
-        if (string.IsNullOrWhiteSpace(host))
+        var deviceId = AtolDeviceIdBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(deviceId))
         {
-            AtolConnectionStatusText.Text = "Укажите адрес компьютера, на котором запущен WebRequests.";
+            AtolConnectionStatusText.Text = "Укажите адрес WebRequests и Device ID кассы.";
             return;
         }
-        AtolConnectionStatusText.Text = "Проверка доступности службы…";
+
+        AtolConnectionStatusText.Text = "Проверка службы WebRequests и выбранной ККТ…";
         try
         {
-            using var client = new TcpClient();
-            await client.ConnectAsync(host, port).WaitAsync(TimeSpan.FromSeconds(4));
-            AtolConnectionStatusText.Text = $"Служба отвечает по адресу {host}:{port}. Это ещё не подтверждает доступность ККТ или готовность фискализации.";
+            var baseUri = new UriBuilder(Uri.UriSchemeHttp, host, port, "/api/v2/").Uri;
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            using var serverResponse = await client.GetAsync(new Uri(baseUri, "serverInfo"));
+            if (!serverResponse.IsSuccessStatusCode)
+                throw new InvalidOperationException("WebRequests ответил " + (int)serverResponse.StatusCode + " " + serverResponse.ReasonPhrase + ".");
+            var serverJson = await serverResponse.Content.ReadAsStringAsync();
+            using var serverDoc = JsonDocument.Parse(serverJson);
+            var serverVersion = serverDoc.RootElement.TryGetProperty("version", out var version)
+                ? version.ToString()
+                : "версия не указана";
+
+            using var deviceResponse = await client.GetAsync(new Uri(baseUri, "devices/" + Uri.EscapeDataString(deviceId)));
+            if (!deviceResponse.IsSuccessStatusCode)
+                throw new InvalidOperationException("Служба отвечает, но Device ID '" + deviceId + "' не найден или недоступен. Ответ: " +
+                    (int)deviceResponse.StatusCode + " " + deviceResponse.ReasonPhrase + ".");
+            var deviceJson = await deviceResponse.Content.ReadAsStringAsync();
+            AtolConnectionStatusText.Text = "Связь подтверждена: WebRequests доступен (версия " + serverVersion +
+                "), выбранный Device ID отвечает. Это проверка API и устройства; фискальная операция и печать ещё не выполнялись.";
         }
         catch (Exception ex)
         {
-            AtolConnectionStatusText.Text = $"Нет соединения с {host}:{port}. Проверьте WebRequests, адрес, порт и сетевой доступ. Подробности: {ex.Message}";
+            AtolConnectionStatusText.Text = "Проверка не пройдена: " + ex.Message +
+                " Проверьте драйвер ККТ, службу WebRequests, адрес, порт и Device ID.";
         }
     }
 
