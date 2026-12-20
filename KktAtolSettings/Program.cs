@@ -312,6 +312,7 @@ internal sealed class MainWindow : Window
                 new { type = "queryDeviceInfo" },
                 new { type = "queryDeviceStatus" },
                 new { type = "queryShiftStatus" },
+                new { type = "queryShiftTotals" },
                 new { type = "queryFnInfo" },
                 new { type = "queryFnStatus" },
                 new { type = "queryOfdExchangeStatus" }
@@ -355,7 +356,7 @@ internal sealed class MainWindow : Window
         var report = new StringBuilder();
         if (final.RootElement.TryGetProperty("results", out var finalResults) && finalResults.ValueKind == JsonValueKind.Array)
         {
-            var names = new[] { "Информация о ККТ", "Состояние ККТ", "Состояние смены", "Информация о ФН", "Состояние ФН", "Обмен с ОФД" };
+            var names = new[] { "Информация о ККТ", "Состояние ККТ", "Состояние смены", "Итоги смены", "Информация о ФН", "Состояние ФН", "Обмен с ОФД" };
             var index = 0;
             foreach (var item in finalResults.EnumerateArray())
             {
