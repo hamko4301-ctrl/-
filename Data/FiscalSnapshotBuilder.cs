@@ -16,6 +16,8 @@ public sealed record FiscalSourcePaymentSnapshot(long PaymentId, string Method, 
 public sealed record FiscalTaxAttributesSnapshot(string Status, string? TaxSystem, string? VatMode,
     string? SubjectType, string? PaymentMethod, string? OperatorName, string? OperatorInn,
     string? DeviceId);
+public sealed record FiscalPrepaymentDocumentSnapshot(long FiscalOperationId, long FiscalDocumentId,
+    string? FiscalDocumentNumber, decimal Amount, DateTimeOffset RegisteredAt);
 public sealed record FiscalDocumentSnapshot(int SchemaVersion, string OperationType, long OrderId,
     string OrderNumber, DateTimeOffset OperationAt, decimal Amount, string PickupType,
     decimal OrderSubtotal, decimal OrderDiscountAmount, decimal OrderDiscountPercent,
@@ -25,7 +27,8 @@ public sealed record FiscalDocumentSnapshot(int SchemaVersion, string OperationT
     IReadOnlyList<FiscalSourcePaymentSnapshot> SourcePayments, long? ShiftId, long UserId,
     string UserName, IReadOnlyList<long> PaymentIds, long? RefundId,
     long? PrepaymentFiscalDocumentId, string? PrepaymentFiscalDocumentNumber,
-    FiscalTaxAttributesSnapshot TaxAttributes);
+    FiscalTaxAttributesSnapshot TaxAttributes,
+    IReadOnlyList<FiscalPrepaymentDocumentSnapshot>? PrepaymentDocuments = null);
 
 internal static class FiscalSnapshotBuilder
 {
@@ -55,6 +58,70 @@ internal static class FiscalSnapshotBuilder
             Array.Empty<FiscalSourcePaymentSnapshot>(), shiftId, actor.Id, ReadUserName(connection, transaction, actor.Id),
             paymentIds.ToArray(), null, prepayment.Id, prepayment.Number,
             ReadTaxAttributes(connection, transaction));
+        var payload = JsonSerializer.Serialize(document, JsonOptions);
+        return (payload, FiscalRepository.ComputeSnapshotHash(payload), document);
+    }
+
+    public static (string Payload, string Hash, FiscalDocumentSnapshot Document) BuildBalance(
+        SqliteConnection connection, SqliteTransaction? transaction, AppUser actor, long orderId,
+        long? shiftId, IReadOnlyList<long>? finalPaymentIds = null)
+    {
+        finalPaymentIds ??= Array.Empty<long>();
+        var order = ReadOrder(connection, transaction, orderId);
+        var items = ReadOrderItems(connection, transaction, orderId);
+        var previousPayments = ReadSourcePayments(connection, transaction, orderId);
+        var currentPayments = finalPaymentIds.Count == 0
+            ? Array.Empty<PaymentData>()
+            : ReadPayments(connection, transaction, finalPaymentIds).ToArray();
+        if (currentPayments.Count != finalPaymentIds.Count ||
+            currentPayments.Any(x => x.UserId != actor.Id || x.ShiftId != shiftId))
+            throw new InvalidOperationException("Платежи окончательного расчёта не совпадают с кассиром или текущей сменой.");
+
+        if (previousPayments.Any(x => x.FiscalOperationId is null ||
+            !string.Equals(x.FiscalStatus, "Confirmed", StringComparison.Ordinal) ||
+            string.IsNullOrWhiteSpace(x.FiscalDocumentNumber)))
+            throw new InvalidOperationException("Не все предыдущие предоплаты подтверждены фискально. Выдача заблокирована до сверки чеков.");
+
+        var prepaymentDocuments = ReadPrepaymentDocuments(connection, transaction, orderId);
+        var expectedPrepaymentOperations = previousPayments.Select(x => x.FiscalOperationId!.Value).Distinct().Count();
+        if (prepaymentDocuments.Count != expectedPrepaymentOperations)
+            throw new InvalidOperationException("Не удалось сопоставить все подтверждённые чеки предоплаты. Выдача заблокирована.");
+
+        decimal refunds;
+        using (var refundQuery = connection.CreateCommand())
+        {
+            refundQuery.Transaction = transaction;
+            refundQuery.CommandText = "SELECT COALESCE(SUM(CAST(Amount AS NUMERIC)),0) FROM Refunds WHERE OrderId=$order";
+            refundQuery.Parameters.AddWithValue("$order", orderId);
+            refunds = Convert.ToDecimal(refundQuery.ExecuteScalar(), CultureInfo.InvariantCulture);
+        }
+
+        var previousNet = decimal.Round(previousPayments.Sum(x => x.Amount) - refunds, 2, MidpointRounding.AwayFromZero);
+        var currentAmount = decimal.Round(currentPayments.Sum(x => x.Amount), 2, MidpointRounding.AwayFromZero);
+        var settled = decimal.Round(previousNet + currentAmount, 2, MidpointRounding.AwayFromZero);
+        if (settled != order.Total)
+            throw new InvalidOperationException($"Окончательный расчёт не сходится с суммой заказа. Оплачено с учётом возвратов: {settled:0.00} ₽, итог: {order.Total:0.00} ₽.");
+
+        var currentParts = currentPayments.Select(x => new FiscalPaymentPartSnapshot(
+            x.Method, x.Amount, x.CashReceived, x.CashApplied, x.Change, x.Id, x.CreatedAt)).ToArray();
+        var paymentParts = new List<FiscalPaymentPartSnapshot>();
+        if (previousNet > 0m)
+            paymentParts.Add(new FiscalPaymentPartSnapshot("PrepaymentOffset", previousNet, 0m, previousNet, 0m));
+        paymentParts.AddRange(currentParts);
+
+        var allSourcePayments = previousPayments.Concat(currentPayments.Select(x =>
+            new FiscalSourcePaymentSnapshot(x.Id, x.Method, x.Amount, x.CashReceived, x.CashApplied,
+                x.Change, x.CreatedAt, x.ShiftId, null, null, null, null))).ToArray();
+        var operationAt = DateTimeOffset.Now;
+        var document = new FiscalDocumentSnapshot(2, "PaymentBalance", orderId, order.OrderNumber,
+            operationAt, order.Total, order.PickupType, order.Subtotal, order.Discount, order.DiscountPercent,
+            order.DiscountDetails, order.DeliveryFee, order.Total, items, paymentParts,
+            Array.Empty<FiscalRefundPartSnapshot>(), Array.Empty<FiscalReturnLineSnapshot>(),
+            allSourcePayments, shiftId, actor.Id, ReadUserName(connection, transaction, actor.Id),
+            finalPaymentIds.ToArray(), null,
+            prepaymentDocuments.LastOrDefault()?.FiscalDocumentId,
+            prepaymentDocuments.LastOrDefault()?.FiscalDocumentNumber,
+            ReadTaxAttributes(connection, transaction), prepaymentDocuments);
         var payload = JsonSerializer.Serialize(document, JsonOptions);
         return (payload, FiscalRepository.ComputeSnapshotHash(payload), document);
     }
@@ -284,6 +351,28 @@ JOIN Refunds r ON r.Id=ri.RefundId WHERE ri.OrderItemId=$item AND r.Id<>$refund"
         return new RefundData(reader.GetInt64(0), Money(reader.GetString(1)), reader.GetString(2),
             DateTimeOffset.Parse(reader.GetString(3), CultureInfo.InvariantCulture), reader.GetInt64(4),
             reader.IsDBNull(5) ? null : reader.GetInt64(5));
+    }
+
+    private static IReadOnlyList<FiscalPrepaymentDocumentSnapshot> ReadPrepaymentDocuments(
+        SqliteConnection connection, SqliteTransaction? transaction, long orderId)
+    {
+        var result = new List<FiscalPrepaymentDocumentSnapshot>();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = @"SELECT f.Id,d.Id,d.FiscalDocumentNumber,CAST(f.Amount AS NUMERIC),COALESCE(d.RegisteredAt,f.CreatedAt)
+FROM FiscalOperations f
+JOIN FiscalDocuments d ON d.FiscalOperationId=f.Id
+WHERE f.OrderId=$order AND f.OperationType='PaymentPrepayment'
+AND f.Status='Confirmed' AND d.Status='Confirmed'
+ORDER BY f.CreatedAt,f.Id";
+        command.Parameters.AddWithValue("$order", orderId);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+            result.Add(new FiscalPrepaymentDocumentSnapshot(reader.GetInt64(0), reader.GetInt64(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2),
+                Convert.ToDecimal(reader.GetValue(3), CultureInfo.InvariantCulture),
+                DateTimeOffset.Parse(reader.GetString(4), CultureInfo.InvariantCulture)));
+        return result;
     }
 
     private static (long? Id, string? Number) ReadPrepaymentDocument(
