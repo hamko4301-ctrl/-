@@ -42,7 +42,7 @@
 <TextBlock x:Name="AtolConnectionStatusText" Text="Касса ещё не настроена." TextWrapping="Wrap" Foreground="#FFFFC5CA" Margin="0,8,0,10"/>
 <TextBlock Text="Проверка здесь подтверждает только доступность сетевой службы по адресу и порту. Она не подтверждает связь с ККТ, авторизацию, готовность ФН или возможность печати фискального чека." TextWrapping="Wrap" Foreground="#FFFFA5A5" Margin="0,0,0,12"/>
 <TextBlock Text="Фискальные документы и финансовые операции не редактируются в этом окне." TextWrapping="Wrap" Foreground="#FFB9AEB0" Margin="0,12,0,0"/></StackPanel></Border></StackPanel>
-     <StackPanel x:Name="SectionStaff" Visibility="Collapsed" Margin="22"><TextBlock Text="Сотрудники и доступ" FontSize="22" Foreground="#FFFF8994"/><TextBlock Text="Управление персоналом остаётся в защищённом рабочем разделе." TextWrapping="Wrap" Foreground="#FFE4DADD" Margin="0,8,0,16"/><Button Content="ОТКРЫТЬ СОТРУДНИКОВ И СМЕНЫ" Width="430" HorizontalAlignment="Left" Click="StaffShift_Click"/></StackPanel>
+     <Grid x:Name="SectionStaff" Visibility="Collapsed"><views:StaffShiftWindow x:Name="StaffShiftControl"/></Grid>
     </Grid>
    </Grid></Border>
   </Grid>
