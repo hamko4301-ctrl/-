@@ -64,6 +64,7 @@
       <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="10,0,2,0">
        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left"><Ellipse x:Name="ShiftStatusDot" Width="9" Height="9" Fill="#FF777777" Margin="0,0,7,0"/><TextBlock x:Name="ShiftStatusText" Text="СМЕНА: ПРОВЕРКА" FontSize="11" FontWeight="Bold" Foreground="#FFB9AEB0"/></StackPanel>
        <TextBlock x:Name="UserText" FontSize="12" Foreground="#FFFFE9EC" Margin="0,4,0,0"/>
+       <Button x:Name="ShiftManagementButton" Content="УПРАВЛЕНИЕ СМЕНОЙ" Click="ShiftManagement_Click" Margin="0,6,0,0" Padding="10,5" FontSize="11" FontWeight="Bold" Background="#FF351017" Foreground="#FFFFE8E8" BorderBrush="#FFB51B2B" BorderThickness="1.2"/>
       </StackPanel>
      </Grid>
     </Border>
