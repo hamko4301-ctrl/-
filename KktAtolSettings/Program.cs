@@ -89,6 +89,13 @@ internal sealed class MainWindow : Window
     private readonly TextBox _port = Field("16732");
     private readonly TextBox _deviceId = Field("");
     private readonly TextBox _model = Field("АТОЛ 77Ф");
+    private readonly TextBox _kktSerial = ReadOnlyField();
+    private readonly TextBox _ffdVersion = ReadOnlyField();
+    private readonly TextBox _fnSerial = ReadOnlyField();
+    private readonly TextBox _fnExpiry = ReadOnlyField();
+    private readonly TextBox _shiftState = ReadOnlyField();
+    private readonly TextBox _ofdState = ReadOnlyField();
+    private readonly TextBox _fnWarnings = ReadOnlyField();
     private readonly TextBox _cashier = Field("");
     private readonly TextBox _inn = Field("");
     private readonly ComboBox _tax = Choice(("Патент (ПСН)", "patent"), ("Общая система (ОСН)", "osn"), ("УСН — доходы", "usn_income"), ("УСН — доходы минус расходы", "usn_income_outcome"), ("ЕСХН", "esn"), ("НПД", "npd"), ("АвтоУСН", "auto_usn"));
@@ -157,6 +164,11 @@ internal sealed class MainWindow : Window
         stack.Children.Add(Panel("АВТОРИЗАЦИЯ WEBREQUESTS (ОБЯЗАТЕЛЬНА)", MakeGrid(
             ("Логин WebRequests", _login), ("Пароль WebRequests", _password))));
         stack.Children.Add(Panel("РЕЖИМ ФИСКАЛИЗАЦИИ", _enableFiscal));
+        stack.Children.Add(Panel("АВТОМАТИЧЕСКИ СЧИТАННЫЕ ДАННЫЕ ККТ / ФН / ОФД", MakeGrid(
+            ("Заводской номер ККТ", _kktSerial), ("Версия ФФД ККТ / ФН", _ffdVersion),
+            ("Серийный номер ФН", _fnSerial), ("Срок действия ФН", _fnExpiry),
+            ("Состояние фискальной смены", _shiftState), ("Состояние обмена с ОФД", _ofdState),
+            ("Предупреждения ФН", _fnWarnings))));
         stack.Children.Add(new TextBlock { Text = "ДИАГНОСТИКА", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brush("#FF8994"), Margin = new Thickness(4, 12, 4, 6) });
         stack.Children.Add(_status); stack.Children.Add(_details);
         stack.Children.Add(new TextBlock { Text = "WebRequests устанавливается отдельным компонентом драйвера АТОЛ и требует учётные данные Basic Auth; проверьте наличие лицензии WebRequests. Автоматически определяются только данные, которые реально возвращает служба/ККТ. Налоговый режим, НДС и предмет расчёта не угадываются и не меняются без подтверждения по документам ИП и регистрации ККТ. Диагностика выполняет только запросы чтения: не открывает/закрывает смену, не печатает и не отправляет фискальные чеки.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0"), Margin = new Thickness(4, 12, 4, 16) });
@@ -189,6 +201,7 @@ internal sealed class MainWindow : Window
     }
 
     private static TextBox Field(string value) => new() { Text = value, Height = 38, FontSize = 16, Padding = new Thickness(8, 5, 8, 5), Background = Brush("#171014"), Foreground = Brushes.White, BorderBrush = Brush("#75404A") };
+    private static TextBox ReadOnlyField() => new() { IsReadOnly = true, Height = 38, FontSize = 15, Padding = new Thickness(8, 5, 8, 5), Background = Brush("#100B0E"), Foreground = Brush("#FFE1A6"), BorderBrush = Brush("#493039") };
     private static ComboBox Choice(params (string Label, string Value)[] items)
     {
         var box = new ComboBox { Height = 38, FontSize = 16, Background = Brush("#171014"), Foreground = Brushes.White, BorderBrush = Brush("#75404A") };
