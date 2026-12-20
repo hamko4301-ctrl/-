@@ -102,7 +102,7 @@ public partial class MenuImportControl : UserControl
     private static int CountNewCategories(MenuImportPreview preview)
     {
         var existing = preview.ExistingCategories.Select(x => Normalize(x.Name)).ToHashSet(StringComparer.Ordinal);
-        return preview.Rows.Where(x => x.Action == MenuImportAction.Create && x.NewValues is not null).Select(x => Normalize(x.NewValues!.Category)).Where(x => !existing.Contains(x)).Distinct(StringComparer.Ordinal).Count();
+        return preview.Rows.Where(x => (x.Action is MenuImportAction.Create or MenuImportAction.Update) && x.NewValues is not null).Select(x => Normalize(x.NewValues!.Category)).Where(x => !existing.Contains(x)).Distinct(StringComparer.Ordinal).Count();
     }
 
     private static string Normalize(string value) => Regex.Replace(value.Trim(), @"\s+", " ").ToUpperInvariant();
