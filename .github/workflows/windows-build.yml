@@ -1,4 +1,4 @@
-name: Windows build
+name: Windows build and smoke tests
 
 on:
   push:
@@ -22,5 +22,37 @@ jobs:
           dotnet-version: 10.0.x
       - name: Restore
         run: dotnet restore FeniksBagan.csproj
-      - name: Build
+      - name: Build Release
         run: dotnet build FeniksBagan.csproj --configuration Release --no-restore
+      - name: Build Debug
+        run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
+      - name: Fiscal core smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+      - name: Fiscal shift smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_FISCAL_SHIFT_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+      - name: Shift cash smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_SHIFT_CASH_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+      - name: Payment atomicity smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_PAYMENT_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+      - name: Refund atomicity smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_REFUND_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+      - name: Reporting smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_REPORTING_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
