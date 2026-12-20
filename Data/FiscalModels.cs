@@ -124,12 +124,22 @@ VALUES($key,$root,$operationType,1,$order,$payment,$batch,$shift,$user,$amount,$
 
     public static long CreateBalanceOperation(AppUser actor, long orderId)
     {
+        FiscalOperationCoordinator.EnsureReadyForFinancialOperation();
         using var connection = new SqliteConnection(Database.ConnectionString);
         connection.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
-        const string operationKey = "fiscal:balance:";
-        var key = operationKey + orderId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var shiftId = StaffShiftRepository.GetFinancialShiftId(connection, transaction);
+        var id = CreateBalanceOperation(connection, transaction, actor, orderId, shiftId,
+            Array.Empty<long>(), "handover:" + orderId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        transaction.Commit();
+        return id;
+    }
 
+    public static long CreateBalanceOperation(SqliteConnection connection, SqliteTransaction? transaction,
+        AppUser actor, long orderId, long? shiftId, IReadOnlyList<long> finalPaymentIds, string batchKey)
+    {
+        const string operationPrefix = "fiscal:balance:";
+        var key = operationPrefix + orderId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         using (var existing = connection.CreateCommand())
         {
             existing.Transaction = transaction;
@@ -138,15 +148,13 @@ VALUES($key,$root,$operationType,1,$order,$payment,$batch,$shift,$user,$amount,$
             var value = existing.ExecuteScalar();
             if (value is not null && value != DBNull.Value)
             {
-                var existingId = Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
-                transaction.Commit();
-                return existingId;
+                if (finalPaymentIds.Count > 0)
+                    throw new InvalidOperationException("Окончательный расчёт по заказу уже создан. Сначала разрешите его фискальный статус.");
+                return Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
             }
         }
 
-        FiscalOperationCoordinator.EnsureReadyForFinancialOperation();
-        var shiftId = StaffShiftRepository.GetFinancialShiftId(connection, transaction);
-        var snapshot = FiscalSnapshotBuilder.BuildBalance(connection, transaction, actor, orderId, shiftId);
+        var snapshot = FiscalSnapshotBuilder.BuildBalance(connection, transaction, actor, orderId, shiftId, finalPaymentIds);
         var payload = snapshot.Payload;
         var hash = snapshot.Hash;
         var now = Stamp(snapshot.Document.OperationAt);
@@ -157,7 +165,7 @@ VALUES($key,$root,$operationType,1,$order,$payment,$batch,$shift,$user,$amount,$
             financial.CommandText = @"INSERT INTO FinancialOperations(OperationKey,BatchKey,OperationType,OrderId,ShiftId,CreatedByUserId,Amount,Status,CreatedAt)
 VALUES($key,$batch,'PaymentBalance',$order,$shift,$user,$amount,'FiscalPending',$created)";
             financial.Parameters.AddWithValue("$key", key);
-            financial.Parameters.AddWithValue("$batch", key);
+            financial.Parameters.AddWithValue("$batch", batchKey);
             financial.Parameters.AddWithValue("$order", orderId);
             financial.Parameters.AddWithValue("$shift", (object?)shiftId ?? DBNull.Value);
             financial.Parameters.AddWithValue("$user", actor.Id);
@@ -170,12 +178,13 @@ VALUES($key,$batch,'PaymentBalance',$order,$shift,$user,$amount,'FiscalPending',
         fiscal.Transaction = transaction;
         fiscal.CommandText = @"INSERT INTO FiscalOperations(FiscalOperationKey,RootOperationKey,OperationType,Version,OrderId,PaymentId,RefundId,BatchKey,ShiftId,
 CreatedByUserId,Amount,SnapshotPayload,SnapshotHash,Status,CreatedAt)
-VALUES($key,$root,'PaymentBalance',1,$order,NULL,NULL,$batch,$shift,$user,$amount,$payload,$hash,'Created',$created);
+VALUES($key,$root,'PaymentBalance',1,$order,$payment,NULL,$batch,$shift,$user,$amount,$payload,$hash,'Created',$created);
 SELECT last_insert_rowid();";
         fiscal.Parameters.AddWithValue("$key", key);
         fiscal.Parameters.AddWithValue("$root", key);
         fiscal.Parameters.AddWithValue("$order", orderId);
-        fiscal.Parameters.AddWithValue("$batch", key);
+        fiscal.Parameters.AddWithValue("$payment", finalPaymentIds.Count == 1 ? finalPaymentIds[0] : DBNull.Value);
+        fiscal.Parameters.AddWithValue("$batch", batchKey);
         fiscal.Parameters.AddWithValue("$shift", (object?)shiftId ?? DBNull.Value);
         fiscal.Parameters.AddWithValue("$user", actor.Id);
         fiscal.Parameters.AddWithValue("$amount", Money(snapshot.Document.Amount));
@@ -183,7 +192,16 @@ SELECT last_insert_rowid();";
         fiscal.Parameters.AddWithValue("$hash", hash);
         fiscal.Parameters.AddWithValue("$created", now);
         var id = Convert.ToInt64(fiscal.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
-        transaction.Commit();
+
+        foreach (var paymentId in finalPaymentIds)
+        {
+            using var link = connection.CreateCommand();
+            link.Transaction = transaction;
+            link.CommandText = "INSERT INTO FiscalOperationPayments(FiscalOperationId,PaymentId) VALUES($operation,$payment)";
+            link.Parameters.AddWithValue("$operation", id);
+            link.Parameters.AddWithValue("$payment", paymentId);
+            link.ExecuteNonQuery();
+        }
         return id;
     }
 
