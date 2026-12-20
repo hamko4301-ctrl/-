@@ -72,11 +72,19 @@ public static class AtolWebRequestsFiscalProviderSmokeTest
                 "patent", "none", "commodity", "Кассир", "", "Адрес расчётов", "Место расчётов"));
             var settlementTask = settlementJson.RootElement.GetProperty("request")[0];
             var settlementPayments = settlementTask.GetProperty("payments");
+            bool hasPrepaymentOffset = false;
+            bool hasCardPayment = false;
+            foreach (var payment in settlementPayments.EnumerateArray())
+            {
+                var type = payment.GetProperty("type").GetString();
+                var sum = payment.GetProperty("sum").GetDecimal();
+                hasPrepaymentOffset |= type == "prepaid" && sum == 50m;
+                hasCardPayment |= type == "electronically" && sum == 140m;
+            }
             var settlementPass = settlementTask.GetProperty("type").GetString() == "sell" &&
                 settlementTask.GetProperty("total").GetDecimal() == 190m &&
                 settlementTask.GetProperty("items").EnumerateArray().Sum(x => x.GetProperty("amount").GetDecimal()) == 190m &&
-                settlementPayments.EnumerateArray().ToArray().Any(x => x.GetProperty("type").GetString() == "prepaid" && x.GetProperty("sum").GetDecimal() == 50m) &&
-                settlementPayments.Any(x => x.GetProperty("type").GetString() == "electronically" && x.GetProperty("sum").GetDecimal() == 140m) &&
+                hasPrepaymentOffset && hasCardPayment &&
                 settlementTask.GetProperty("items")[0].GetProperty("paymentMethod").GetString() == "fullPayment";
             lines.Add(settlementPass
                 ? "PASS final settlement maps prepayment offset and new card payment"
