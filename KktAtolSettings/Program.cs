@@ -508,6 +508,149 @@ internal sealed class MainWindow : Window
         return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) ? label : null;
     }
 
+    private async Task CloseOrphanedAtolShiftAsync()
+    {
+        if (!File.Exists(DbPath)) { _status.Text = "Общая база FeniksBagan не найдена."; return; }
+        if (string.IsNullOrWhiteSpace(_host.Text) || !int.TryParse(_port.Text.Trim(), out var port) ||
+            port is < 1 or > 65535 || string.IsNullOrWhiteSpace(_deviceId.Text) ||
+            string.IsNullOrWhiteSpace(_login.Text) || string.IsNullOrEmpty(_password.Password))
+        { _status.Text = "Сначала заполните подключение и авторизацию WebRequests."; return; }
+
+        try
+        {
+            using (var db = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = DbPath, Mode = SqliteOpenMode.ReadOnly
+            }.ToString()))
+            {
+                db.Open();
+                using var check = db.CreateCommand();
+                check.CommandText = @"SELECT
+ (SELECT COUNT(*) FROM Shifts WHERE Status='Open'),
+ (SELECT COUNT(*) FROM FiscalOperations WHERE Status IN ('Created','Sending','AwaitingResult','Unknown','ManualReview'))";
+                using var reader = check.ExecuteReader();
+                reader.Read();
+                if (reader.GetInt64(0) > 0)
+                { _status.Text = "В FeniksBagan ещё открыта общая смена. Закройте её штатно в основной программе."; return; }
+                if (reader.GetInt64(1) > 0)
+                { _status.Text = "Есть неразрешённые фискальные операции. Сначала выполните сверку в основной программе."; return; }
+            }
+
+            using var client = CreateClient();
+            var root = $"http://{_host.Text.Trim()}:{port}/api/v2/";
+            var deviceId = _deviceId.Text.Trim();
+            _status.Text = "Проверяю состояние ККТ перед восстановлением смены…";
+            var statusJson = await ExecuteSingleTaskAsync(client, root, deviceId, "getShiftStatus");
+            var shiftStatus = FindObject(JsonDocument.Parse(statusJson).RootElement, "shiftStatus");
+            var state = shiftStatus.HasValue ? FindValue(shiftStatus.Value, "state", "status") : null;
+            if (state == "closed")
+            { _status.Text = "Смена АТОЛ уже закрыта. Восстановление не требуется."; return; }
+            if (state is not ("opened" or "expired"))
+            { _status.Text = "Состояние смены АТОЛ не определено. Фискальная команда не отправлялась."; return; }
+
+            var deviceJson = await ExecuteSingleTaskAsync(client, root, deviceId, "getDeviceStatus");
+            var deviceStatus = FindObject(JsonDocument.Parse(deviceJson).RootElement, "deviceStatus");
+            var deviceError = GetDeviceReadinessError(deviceStatus);
+            if (deviceError is not null)
+            { _status.Text = "ККТ не готова к закрытию: " + deviceError; return; }
+
+            var confirm = MessageBox.Show(
+                "В FeniksBagan нет открытой общей смены и нет неразрешённых фискальных операций.\n\n" +
+                "Смена АТОЛ сейчас: " + state + ".\n" +
+                "Будет отправлена команда ЗАКРЫТЬ СМЕНУ и сформирован фискальный отчёт. Продолжить?",
+                "Подтверждение закрытия смены АТОЛ", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes)
+            { _status.Text = "Закрытие смены АТОЛ отменено."; return; }
+
+            _status.Text = "Отправляю команду закрытия смены АТОЛ…";
+            var closeJson = await ExecuteSingleTaskAsync(client, root, deviceId, "closeShift");
+            var fiscalParams = FindObject(JsonDocument.Parse(closeJson).RootElement, "fiscalParams");
+            var fd = fiscalParams.HasValue ? FindValue(fiscalParams.Value, "fiscalDocumentNumber") : null;
+            var sign = fiscalParams.HasValue ? FindValue(fiscalParams.Value, "fiscalDocumentSign") : null;
+            if (string.IsNullOrWhiteSpace(fd) || string.IsNullOrWhiteSpace(sign))
+            {
+                _status.Text = "АТОЛ не вернул ФД/ФПД. Результат неоднозначен — не повторяйте команду, выполните ручную сверку.";
+                return;
+            }
+
+            var afterJson = await ExecuteSingleTaskAsync(client, root, deviceId, "getShiftStatus");
+            var after = FindObject(JsonDocument.Parse(afterJson).RootElement, "shiftStatus");
+            var afterState = after.HasValue ? FindValue(after.Value, "state", "status") : null;
+            if (afterState != "closed")
+            {
+                _status.Text = "Фискальные реквизиты получены (ФД " + fd + "), но закрытое состояние смены не подтверждено. Требуется сверка.";
+                return;
+            }
+            _status.Text = "Смена АТОЛ закрыта. ФД: " + fd + " · ФПД: " + sign + ". Теперь можно открыть новую общую смену в FeniksBagan.";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "Восстановление не завершено: " + ex.Message + ". При неоднозначном результате не повторяйте фискальную команду до сверки.";
+        }
+    }
+
+    private async Task<string> ExecuteSingleTaskAsync(HttpClient client, string root, string deviceId, string taskType)
+    {
+        var requestId = Guid.NewGuid().ToString("D");
+        var payload = JsonSerializer.Serialize(new
+        {
+            deviceID = deviceId,
+            uuid = requestId,
+            request = new[]
+            {
+                new { type = taskType, @operator = new { name = _cashier.Text.Trim(), vatin = _inn.Text.Trim() } }
+            }
+        });
+        using (var request = new HttpRequestMessage(HttpMethod.Post, root + "requests")
+        {
+            Content = new StringContent(payload, Encoding.UTF8, "application/json")
+        })
+        {
+            request.Headers.ExpectContinue = false;
+            using var accepted = await client.SendAsync(request);
+            var acceptedBody = await accepted.Content.ReadAsStringAsync();
+            if (accepted.StatusCode != System.Net.HttpStatusCode.Created)
+                throw new InvalidOperationException("АТОЛ не принял " + taskType + " (" + (int)accepted.StatusCode + "): " + acceptedBody);
+        }
+
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            using var poll = await client.GetAsync(root + "requests/" + Uri.EscapeDataString(requestId));
+            var body = await poll.Content.ReadAsStringAsync();
+            if (poll.StatusCode == System.Net.HttpStatusCode.NotFound)
+            { await Task.Delay(500); continue; }
+            if (!poll.IsSuccessStatusCode)
+                throw new InvalidOperationException("Ошибка чтения результата " + taskType + " (" + (int)poll.StatusCode + "): " + body);
+
+            using var document = JsonDocument.Parse(body);
+            var first = FindObject(document.RootElement, "results");
+            JsonElement taskResult;
+            if (document.RootElement.TryGetProperty("results", out var results) &&
+                results.ValueKind == JsonValueKind.Array && results.GetArrayLength() > 0)
+                taskResult = results[0];
+            else taskResult = document.RootElement;
+
+            var status = FindValue(taskResult, "status");
+            if (string.Equals(status, "inProgress", StringComparison.OrdinalIgnoreCase))
+            { await Task.Delay(500); continue; }
+            if (!string.Equals(status, "ready", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("АТОЛ не подтвердил " + taskType + ": " + body);
+            return taskResult.TryGetProperty("result", out var result) ? result.GetRawText() : taskResult.GetRawText();
+        }
+        throw new TimeoutException("АТОЛ не вернул результат " + taskType + " за 30 секунд.");
+    }
+
+    private static string? GetDeviceReadinessError(JsonElement? status)
+    {
+        if (!status.HasValue) return "АТОЛ не вернул состояние устройства.";
+        var value = status.Value;
+        if (FindValue(value, "blocked") != "false") return "ККТ заблокирована или признак блокировки не считан.";
+        if (FindValue(value, "fiscal") != "true" || FindValue(value, "fnFiscal") != "true" ||
+            FindValue(value, "fnPresent") != "true") return "ККТ или ФН не находятся в рабочем фискальном режиме.";
+        if (FindValue(value, "paperPresent") != "true") return "Нет чековой ленты.";
+        return null;
+    }
+
     private async Task ReadDeviceAsync(HttpClient client, int port, string id, StringBuilder report)
     {
         try
