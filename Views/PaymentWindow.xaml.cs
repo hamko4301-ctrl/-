@@ -87,11 +87,9 @@ public partial class PaymentWindow : Window
 
         CashAmount.IsEnabled = CashCheck.IsChecked == true;
         CardAmount.IsEnabled = CardCheck.IsChecked == true;
-        TransferAmount.IsEnabled = TransferCheck.IsChecked == true;
 
         if (CashAmount.IsEnabled && _activeAmount is null) _activeAmount = CashAmount;
         else if (CardAmount.IsEnabled && _activeAmount is null) _activeAmount = CardAmount;
-        else if (TransferAmount.IsEnabled && _activeAmount is null) _activeAmount = TransferAmount;
 
         UpdateTotals();
     }
@@ -111,7 +109,6 @@ public partial class PaymentWindow : Window
             ? _activeAmount
             : CashAmount.IsEnabled ? CashAmount
             : CardAmount.IsEnabled ? CardAmount
-            : TransferAmount.IsEnabled ? TransferAmount
             : null;
 
         if (target is null)
@@ -143,8 +140,7 @@ public partial class PaymentWindow : Window
 
         decimal cash = CashCheck.IsChecked == true && TryMoney(CashAmount, out var cashValue) ? cashValue : 0m;
         decimal card = CardCheck.IsChecked == true && TryMoney(CardAmount, out var cardValue) ? cardValue : 0m;
-        decimal transfer = TransferCheck.IsChecked == true && TryMoney(TransferAmount, out var transferValue) ? transferValue : 0m;
-        var entered = cash + card + transfer;
+        var entered = cash + card;
         var remaining = _order.Remaining;
 
         EnteredText.Text = $"{entered:0.00} ₽";
@@ -182,7 +178,6 @@ public partial class PaymentWindow : Window
             var selected = new List<(string Method, decimal Amount)>();
             if (CashCheck.IsChecked == true) selected.Add(("Cash", Amount(CashAmount)));
             if (CardCheck.IsChecked == true) selected.Add(("Card", Amount(CardAmount)));
-            if (TransferCheck.IsChecked == true) selected.Add(("Transfer", Amount(TransferAmount)));
 
             if (selected.Count == 0) throw new InvalidOperationException("Выберите хотя бы один способ оплаты.");
             if (selected.Any(item => item.Amount <= 0m))
@@ -269,8 +264,8 @@ public partial class PaymentWindow : Window
             }
 
             RefreshData();
-            CashCheck.IsChecked = CardCheck.IsChecked = TransferCheck.IsChecked = false;
-            CashAmount.Text = CardAmount.Text = TransferAmount.Text = "0";
+            CashCheck.IsChecked = CardCheck.IsChecked = false;
+            CashAmount.Text = CardAmount.Text = "0";
         }
         catch (Exception ex)
         {
