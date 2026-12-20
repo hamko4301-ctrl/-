@@ -188,6 +188,8 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
     {
         lock (_shiftSync)
         {
+            var deviceJson = ExecuteAuxiliaryTask("getDeviceStatus", internalShiftId);
+            EnsureDeviceReady(deviceJson);
             var stateJson = ExecuteAuxiliaryTask("getShiftStatus", internalShiftId);
             var state = ReadShiftState(stateJson);
             if (state == "opened") return;
@@ -212,6 +214,8 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
     {
         lock (_shiftSync)
         {
+            var deviceJson = ExecuteAuxiliaryTask("getDeviceStatus", internalShiftId);
+            EnsureDeviceReady(deviceJson);
             var stateJson = ExecuteAuxiliaryTask("getShiftStatus", internalShiftId);
             var state = ReadShiftState(stateJson);
             if (state == "closed") return;
@@ -292,6 +296,27 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShif
         if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("status", out _))
             return root;
         throw new InvalidOperationException("АТОЛ вернул пустой результат задания.");
+    }
+
+    private static void EnsureDeviceReady(string resultJson)
+    {
+        using var json = JsonDocument.Parse(resultJson);
+        if (!json.RootElement.TryGetProperty("deviceStatus", out var status))
+            throw new InvalidOperationException("АТОЛ не вернул состояние устройства ККТ.");
+        if (GetBoolean(status, "blocked") != false)
+            throw new InvalidOperationException("ККТ заблокирована либо не удалось проверить признак блокировки.");
+        if (GetBoolean(status, "fiscal") != true || GetBoolean(status, "fnFiscal") != true ||
+            GetBoolean(status, "fnPresent") != true)
+            throw new InvalidOperationException("ККТ или фискальный накопитель не находятся в рабочем фискальном режиме.");
+        if (GetBoolean(status, "paperPresent") != true)
+            throw new InvalidOperationException("В ККТ отсутствует чековая лента. Фискальные операции заблокированы.");
+    }
+
+    private static bool? GetBoolean(JsonElement element, string property)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(property, out var value))
+            return null;
+        return value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : null;
     }
 
     private static string ReadShiftState(string resultJson)
