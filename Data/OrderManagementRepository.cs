@@ -146,6 +146,15 @@ q.Parameters.AddWithValue("$id",orderId);
     public static void MarkIssued(AppUser actor,long orderId)
     {
         RoleAccess.Require(actor, "Administrator", "Cashier");
+
+        // Заказ можно выдать только после подтверждения финального фискального расчёта.
+        var fiscalOperationId = FiscalRepository.CreateBalanceOperation(actor, orderId);
+        FiscalOperationCoordinator.ProcessCreatedOperation(fiscalOperationId);
+        var fiscalStatus = FiscalRepository.GetOperationStatus(fiscalOperationId);
+        if (!string.Equals(fiscalStatus, "Confirmed", StringComparison.Ordinal))
+            throw new InvalidOperationException("Выдача запрещена: окончательный фискальный чек не подтверждён. " +
+                FiscalRepository.GetUserStatusText("fiscal:balance:" + orderId.ToString(CultureInfo.InvariantCulture)));
+
         using var c=new SqliteConnection(Database.ConnectionString); c.Open(); using var tx=c.BeginTransaction();
         using var q=c.CreateCommand(); q.Transaction=tx;
         q.CommandText=@"UPDATE Orders SET HandoverStatus='Issued',IssuedAt=$now
@@ -155,7 +164,8 @@ q.Parameters.AddWithValue("$id",orderId);
    COALESCE((SELECT SUM(CAST(Amount AS NUMERIC)) FROM Payments WHERE OrderId=$id AND IsVoided=0),0)
    - COALESCE((SELECT SUM(CAST(Amount AS NUMERIC)) FROM Refunds WHERE OrderId=$id),0),2)";
         q.Parameters.AddWithValue("$id",orderId); q.Parameters.AddWithValue("$now",DateTimeOffset.Now.ToString("O",CultureInfo.InvariantCulture));
-        if(q.ExecuteNonQuery()!=1) throw new InvalidOperationException("Выдача запрещена: заказ должен быть полностью оплачен и ещё не выдан."); tx.Commit();
+        if(q.ExecuteNonQuery()!=1) throw new InvalidOperationException("Выдача запрещена: заказ должен быть полностью оплачен, фискально закрыт и ещё не выдан.");
+        tx.Commit();
     }
 
     public static void RestoreFromArchive(AppUser actor,long orderId)
