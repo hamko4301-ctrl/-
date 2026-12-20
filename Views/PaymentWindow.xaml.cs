@@ -255,7 +255,8 @@ public partial class PaymentWindow : Window
             var fiscalStatus = _user.IsTestMode
                 ? "Тестовый режим: платёж сохранён без фискализации."
                 : FiscalRepository.GetUserStatusText(fiscalKey);
-            var fiscalConfirmed = _user.IsTestMode || string.Equals(FiscalRepository.GetOperationStatusByKey(fiscalKey), "Confirmed", StringComparison.Ordinal);
+            var fiscalState = FiscalRepository.GetOperationStatusByKey(fiscalKey);
+            var fiscalConfirmed = _user.IsTestMode || fiscalState is "Confirmed" or "ManuallyConfirmed";
 
             var latest = PaymentRepository.GetOrder(_user, _orderId);
             var fullyPaid = latest?.Remaining == 0m;
