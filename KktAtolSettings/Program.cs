@@ -235,6 +235,15 @@ internal sealed class MainWindow : Window
                 try
                 {
                     using var response = await client.GetAsync($"http://127.0.0.1:{port}/api/v2/serverInfo");
+                    if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                    {
+                        _host.Text = "127.0.0.1"; _port.Text = port.ToString();
+                        report.AppendLine($"WebRequests найден: 127.0.0.1:{port}");
+                        report.AppendLine("Служба требует Basic-аутентификацию. Введите логин и пароль WebRequests, затем нажмите «Проверить подключение».");
+                        _status.Text = "Служба найдена, ожидаются учётные данные WebRequests.";
+                        _details.Text = report.ToString();
+                        return;
+                    }
                     if (!response.IsSuccessStatusCode) continue;
                     var serverJson = await response.Content.ReadAsStringAsync();
                     _host.Text = "127.0.0.1"; _port.Text = port.ToString();
@@ -268,22 +277,96 @@ internal sealed class MainWindow : Window
     {
         if (!int.TryParse(_port.Text.Trim(), out var port) || port is < 1 or > 65535 || string.IsNullOrWhiteSpace(_deviceId.Text))
         { _status.Text = "Укажите корректный порт и Device ID."; return; }
-        _check.IsEnabled = false; _status.Text = "Проверяю службу и устройство. Фискальные операции не выполняются.";
+        if (string.IsNullOrWhiteSpace(_login.Text) || string.IsNullOrEmpty(_password.Password))
+        { _status.Text = "WebRequests требует логин и пароль. Введите учётные данные службы."; return; }
+        _check.IsEnabled = false; _status.Text = "Проверяю службу, устройство, ФН и ОФД. Только чтение: фискальные документы и смены не создаются.";
         try
         {
             using var client = CreateClient();
             var root = $"http://{_host.Text.Trim()}:{port}/api/v2/";
+            var deviceId = _deviceId.Text.Trim();
             var server = await client.GetStringAsync(root + "serverInfo");
-            var device = await client.GetStringAsync(root + "devices/" + Uri.EscapeDataString(_deviceId.Text.Trim()));
+            var device = await client.GetStringAsync(root + "devices/" + Uri.EscapeDataString(deviceId));
             var report = new StringBuilder();
             report.AppendLine("SERVER INFO"); report.AppendLine(Pretty(server));
             report.AppendLine(); report.AppendLine("DEVICE INFO"); report.AppendLine(Pretty(device));
+            report.AppendLine(); report.AppendLine("READ-ONLY DEVICE / SHIFT / FN / OFD DIAGNOSTICS");
+            report.AppendLine(await RunReadOnlyDiagnosticsAsync(client, root, deviceId));
             _details.Text = report.ToString();
-            _status.Text = "Связь со службой и выбранным устройством подтверждена. Это не тест печати и не фискализация.";
+            _status.Text = "Связь, устройство и диагностические запросы проверены. Смена не открывалась, фискальные документы не отправлялись.";
             ApplyDeviceFacts(device);
         }
         catch (Exception ex) { _status.Text = "Проверка не пройдена: " + ex.Message; }
         finally { _check.IsEnabled = true; }
+    }
+
+    private static async Task<string> RunReadOnlyDiagnosticsAsync(HttpClient client, string root, string deviceId)
+    {
+        var requestId = Guid.NewGuid().ToString("D");
+        var payload = JsonSerializer.Serialize(new
+        {
+            deviceID = deviceId,
+            uuid = requestId,
+            request = new[]
+            {
+                new { type = "queryDeviceInfo" },
+                new { type = "queryDeviceStatus" },
+                new { type = "queryShiftStatus" },
+                new { type = "queryFnInfo" },
+                new { type = "queryFnStatus" },
+                new { type = "queryOfdExchangeStatus" }
+            }
+        });
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, root + "requests")
+        {
+            Content = new StringContent(payload, Encoding.UTF8, "application/json")
+        };
+        request.Headers.ExpectContinue = false;
+        using var accepted = await client.SendAsync(request);
+        var acceptedBody = await accepted.Content.ReadAsStringAsync();
+        if (accepted.StatusCode != System.Net.HttpStatusCode.Created)
+            throw new InvalidOperationException($"WebRequests не принял диагностическое задание ({(int)accepted.StatusCode}): {acceptedBody}");
+
+        string resultJson = acceptedBody;
+        for (var attempt = 0; attempt < 30; attempt++)
+        {
+            using var poll = await client.GetAsync(root + "requests/" + Uri.EscapeDataString(requestId));
+            resultJson = await poll.Content.ReadAsStringAsync();
+            if (!poll.IsSuccessStatusCode)
+                throw new InvalidOperationException($"Не удалось получить результат диагностики ({(int)poll.StatusCode}): {resultJson}");
+
+            using var document = JsonDocument.Parse(resultJson);
+            if (!document.RootElement.TryGetProperty("results", out var results) ||
+                results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0)
+                break;
+            var inProgress = results.EnumerateArray().Any(item =>
+                item.TryGetProperty("status", out var status) &&
+                string.Equals(status.GetString(), "inProgress", StringComparison.OrdinalIgnoreCase));
+            if (!inProgress) break;
+            await Task.Delay(1000);
+        }
+
+        using var final = JsonDocument.Parse(resultJson);
+        var report = new StringBuilder();
+        if (final.RootElement.TryGetProperty("results", out var finalResults) && finalResults.ValueKind == JsonValueKind.Array)
+        {
+            var names = new[] { "Информация о ККТ", "Состояние ККТ", "Состояние смены", "Информация о ФН", "Состояние ФН", "Обмен с ОФД" };
+            var index = 0;
+            foreach (var item in finalResults.EnumerateArray())
+            {
+                var name = index < names.Length ? names[index] : $"Результат {index + 1}";
+                var status = item.TryGetProperty("status", out var statusValue) ? statusValue.ToString() : "неизвестно";
+                report.AppendLine($"{name}: {status}");
+                if (item.TryGetProperty("result", out var value) && value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+                    report.AppendLine(Pretty(value.GetRawText()));
+                if (item.TryGetProperty("error", out var error) && error.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+                    report.AppendLine("Ошибка: " + Pretty(error.GetRawText()));
+                index++;
+            }
+        }
+        else report.AppendLine(Pretty(resultJson));
+        return report.ToString();
     }
 
     private async Task ReadDeviceAsync(HttpClient client, int port, string id, StringBuilder report)
