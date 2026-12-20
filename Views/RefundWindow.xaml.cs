@@ -40,14 +40,52 @@ public partial class RefundWindow : Window
     private static string MethodName(string m) => m switch { "Cash" => "Наличные", "Card" => "Карта", "Transfer" => "Перевод", "Mixed" => "Смешанный", _ => m };
     private void Method_Changed(object sender, SelectionChangedEventArgs e)
     { if (SplitPanel is not null) SplitPanel.Visibility = ((MethodBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "Mixed") ? Visibility.Visible : Visibility.Collapsed; }
-    private void Full_Click(object sender, RoutedEventArgs e) { AmountBox.Text = _summary.Refundable.ToString("0.00", CultureInfo.InvariantCulture); }
+    private void Full_Click(object sender, RoutedEventArgs e)
+    {
+        if (ItemsGrid.ItemsSource is not IEnumerable<RefundItemRow> rows) return;
+        foreach (var row in rows)
+        {
+            row.IsSelected = row.SoldQuantity > row.RefundedQuantity;
+            row.Quantity = row.SoldQuantity - row.RefundedQuantity;
+        }
+        ItemsGrid.Items.Refresh();
+        UpdateSelectedAmount();
+    }
+
+    private void ItemsGrid_CurrentCellChanged(object? sender, EventArgs e) => UpdateSelectedAmount();
+
+    private void UpdateSelectedAmount()
+    {
+        if (ItemsGrid.ItemsSource is not IEnumerable<RefundItemRow> rows) return;
+        var selected = rows.Where(x => x.IsSelected).ToArray();
+        if (selected.Length == 0)
+        {
+            AmountBox.Clear();
+            return;
+        }
+
+        try
+        {
+            var amount = RefundRepository.CalculateItemRefundAmount(_user, _orderId,
+                selected.Select(x => new RefundItemRequest(x.OrderItemId, x.Quantity)).ToArray());
+            AmountBox.Text = amount.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+        catch
+        {
+            AmountBox.Clear();
+        }
+    }
     private void Refund_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
         var selectedItems = (ItemsGrid.ItemsSource as IEnumerable<RefundItemRow>)?.Where(x => x.IsSelected).ToArray() ?? Array.Empty<RefundItemRow>();
+        if (selectedItems.Length == 0)
+        {
+            MessageBox.Show("Для фискального возврата обязательно выберите блюдо и количество. Возврат только по сумме недоступен.", "Возврат",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         decimal amount = 0m;
-        if (selectedItems.Length == 0 && !decimal.TryParse(AmountBox.Text.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out amount))
-        { MessageBox.Show("Введите сумму или выберите позиции для возврата.", "Возврат"); return; }
         var method = (MethodBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Cash";
         IReadOnlyList<RefundSplitEntry>? splits = null;
         if (method == "Mixed" && selectedItems.Length > 0)
@@ -64,19 +102,17 @@ public partial class RefundWindow : Window
             }
             splits = parts;
         }
-        decimal confirmationAmount = amount;
-        if (selectedItems.Length > 0)
+        decimal confirmationAmount;
+        try
         {
-            try
-            {
-                confirmationAmount = RefundRepository.CalculateItemRefundAmount(_user, _orderId,
-                    selectedItems.Select(x => new RefundItemRequest(x.OrderItemId, x.Quantity)).ToArray());
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message, "Не удалось рассчитать возврат", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
+            confirmationAmount = RefundRepository.CalculateItemRefundAmount(_user, _orderId,
+                selectedItems.Select(x => new RefundItemRequest(x.OrderItemId, x.Quantity)).ToArray());
+            amount = confirmationAmount;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Не удалось рассчитать возврат", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
         }
 
         if (confirmationAmount <= 0m)
@@ -93,9 +129,9 @@ public partial class RefundWindow : Window
         {
             _activeRefundKey ??= Guid.NewGuid().ToString("N");
             var key = _activeRefundKey;
-            var result = selectedItems.Length > 0
-                ? RefundRepository.CreateItemRefund(_user, _orderId, selectedItems.Select(x => new RefundItemRequest(x.OrderItemId, x.Quantity)).ToArray(), method, key, ReasonBox.Text, splits)
-                : RefundRepository.CreateRefund(_user, _orderId, amount, method, key, ReasonBox.Text, splits);
+            var result = RefundRepository.CreateItemRefund(_user, _orderId,
+                selectedItems.Select(x => new RefundItemRequest(x.OrderItemId, x.Quantity)).ToArray(),
+                method, key, ReasonBox.Text, splits);
             var print = ReceiptPrintingRepository.PrintRefund(_user, _orderId, result.RefundId);
             var fiscalStatus=FiscalRepository.GetUserStatusText("fiscal:refund:"+key);
             MessageBox.Show($"Финансовый возврат сохранён. Остаток доступной суммы: {result.RefundableRemaining:N2} ₽\n\n{fiscalStatus}\n\n{print.Message}", "Возврат", MessageBoxButton.OK, print.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
