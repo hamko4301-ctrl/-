@@ -43,10 +43,31 @@
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="KeyButton" TargetType="Button">
-   <Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#FF21191D"/>
-   <Setter Property="BorderBrush" Value="#FF70434A"/><Setter Property="BorderThickness" Value="1"/>
-   <Setter Property="FontSize" Value="21"/><Setter Property="FontWeight" Value="SemiBold"/>
-   <Setter Property="Height" Value="54"/><Setter Property="Margin" Value="5"/>
+   <Setter Property="Foreground" Value="#FFFFF4F5"/>
+   <Setter Property="Background">
+    <Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FF382027"/><GradientStop Color="#FF1B1216" Offset="1"/></LinearGradientBrush></Setter.Value>
+   </Setter>
+   <Setter Property="BorderBrush" Value="#FF91404D"/><Setter Property="BorderThickness" Value="1.3"/>
+   <Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="Height" Value="66"/><Setter Property="Margin" Value="5"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="keyBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="4">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="keyBorder" Property="BorderBrush" Value="#FFFF7B89"/><Setter TargetName="keyBorder" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF3048" BlurRadius="12" ShadowDepth="0" Opacity="0.45"/></Setter.Value></Setter></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="keyBorder" Property="Opacity" Value="0.76"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="keyBorder" Property="Opacity" Value="0.4"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="AmountInput" TargetType="TextBox">
+   <Setter Property="Foreground" Value="#FFFFF1F2"/><Setter Property="Background" Value="#FF251116"/>
+   <Setter Property="BorderBrush" Value="#FFB52A3B"/><Setter Property="BorderThickness" Value="1.5"/>
+   <Setter Property="FontSize" Value="21"/><Setter Property="FontWeight" Value="ExtraBold"/>
+   <Setter Property="Height" Value="56"/><Setter Property="Padding" Value="14,8"/>
+   <Setter Property="CaretBrush" Value="#FFFF6978"/><Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
   <Style x:Key="SectionTitle" TargetType="TextBlock">
    <Setter Property="Foreground" Value="#FFFFA1AB"/><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="Bold"/>
@@ -109,15 +130,21 @@
     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,6,0,4">
      <StackPanel>
       <TextBlock Text="ВВОД СУММЫ" Foreground="#FFBFAFB3" FontWeight="Bold" Margin="0,3,0,5"/>
-      <TextBlock Text="НАЛИЧНЫЕ" Foreground="#FFFFA1AB" FontSize="12"/>
-      <TextBox x:Name="CashAmount" Text="0" IsEnabled="False" FontSize="18" Height="52" FontWeight="Bold" VerticalContentAlignment="Center" Margin="0,3,0,10" GotKeyboardFocus="Amount_GotFocus" TextChanged="Amount_TextChanged"/>
-      <TextBlock Text="КАРТА" Foreground="#FFFFA1AB" FontSize="12"/>
-      <TextBox x:Name="CardAmount" Text="0" IsEnabled="False" FontSize="18" Height="36" VerticalContentAlignment="Center" Margin="0,2,0,7" GotKeyboardFocus="Amount_GotFocus" TextChanged="Amount_TextChanged"/>
+      <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="0,3,0,8">
+       <StackPanel><TextBlock Text="НАЛИЧНЫЕ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" Margin="2,0,0,5"/>
+        <TextBox x:Name="CashAmount" Text="0" IsEnabled="False" Style="{StaticResource AmountInput}" GotKeyboardFocus="Amount_GotFocus" TextChanged="Amount_TextChanged"/>
+       </StackPanel>
+      </Border>
+      <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="0,3,0,8">
+       <StackPanel><TextBlock Text="КАРТА" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" Margin="2,0,0,5"/>
+        <TextBox x:Name="CardAmount" Text="0" IsEnabled="False" Style="{StaticResource AmountInput}" GotKeyboardFocus="Amount_GotFocus" TextChanged="Amount_TextChanged"/>
+       </StackPanel>
+      </Border>
       <UniformGrid Columns="3" Rows="4" Margin="0,6,0,6">
        <Button Content="1" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="2" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="3" Style="{StaticResource KeyButton}" Click="Key_Click"/>
        <Button Content="4" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="5" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="6" Style="{StaticResource KeyButton}" Click="Key_Click"/>
        <Button Content="7" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="8" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="9" Style="{StaticResource KeyButton}" Click="Key_Click"/>
-       <Button Content="0" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="," Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="⌫" Style="{StaticResource KeyButton}" Click="Key_Click"/>
+       <Button Content="0" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="ВСЯ СУММА" FontSize="15" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="⌫" Style="{StaticResource KeyButton}" Click="Key_Click"/>
       </UniformGrid>
       <TextBlock x:Name="FeedbackText" Foreground="#FF9BE39B" TextWrapping="Wrap" Margin="0,8,0,4"/>
       <TextBlock Text="ИСТОРИЯ ПЛАТЕЖЕЙ" Foreground="#FFFFA1AB" FontWeight="Bold" Margin="0,8,0,4"/>
