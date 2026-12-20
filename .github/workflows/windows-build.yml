@@ -76,8 +76,13 @@ jobs:
           [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_CERTIFICATE_PFX_BASE64))
 
           $securePassword = ConvertTo-SecureString $env:SIGNING_CERTIFICATE_PASSWORD -AsPlainText -Force
-          $certificate = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation "Cert:\CurrentUser\My" -Password $securePassword
-          if (-not $certificate -or $certificate.Subject -ne "CN=By Hamko") {
+          # Validate and read the PFX without importing its private key into the runner profile.
+          # Get-PfxData accepts this certificate and password; SignTool will consume the PFX directly.
+          $pfxData = Get-PfxData -FilePath $pfxPath -Password $securePassword -ErrorAction Stop
+          $certificate = $pfxData.EndEntityCertificates |
+            Where-Object { $_.Subject -eq "CN=By Hamko" } |
+            Select-Object -First 1
+          if (-not $certificate) {
             throw "The signing certificate subject must be exactly CN=By Hamko."
           }
           Export-Certificate -Cert $certificate -FilePath $cerPath -Type CERT | Out-Null
