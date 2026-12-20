@@ -320,7 +320,7 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
         {
             pendingFiscal.Transaction = tx;
             pendingFiscal.CommandText = @"SELECT COUNT(*) FROM FiscalOperations
- WHERE ShiftId=$shift AND Status NOT IN ('Confirmed','ManuallyConfirmed','Superseded')";
+ WHERE ShiftId=$shift AND Status IN ('Created','Sending','AwaitingResult','Unknown','ManualReview')";
             pendingFiscal.Parameters.AddWithValue("$shift", shiftId);
             if (Convert.ToInt64(pendingFiscal.ExecuteScalar(), CultureInfo.InvariantCulture) > 0)
                 throw new InvalidOperationException("Нельзя закрыть смену: есть фискальные операции без подтверждённого результата. Сначала завершите или сверьте их.");
