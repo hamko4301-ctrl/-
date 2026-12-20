@@ -123,8 +123,12 @@ public partial class PaymentWindow : Window
         var current = target.Text ?? "0";
         if (key == "⌫")
             target.Text = current.Length <= 1 ? "0" : current[..^1];
-        else if (key == "00")
-            target.Text = current == "0" ? "0" : current + "00";
+        else if (key == ",")
+        {
+            var separator = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
+            if (!current.Contains(separator, StringComparison.Ordinal))
+                target.Text = current + separator;
+        }
         else
             target.Text = current == "0" ? key : current + key;
 
