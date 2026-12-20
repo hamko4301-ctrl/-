@@ -212,7 +212,7 @@ VALUES($at,$by,$cook,'Open',$opening,$expires)";
             return null;
         }
 
-        if (now < expiresAt.AddHours(-1))
+        if (now < expiresAt.AddHours(-2))
         {
             tx.Commit();
             return null;
