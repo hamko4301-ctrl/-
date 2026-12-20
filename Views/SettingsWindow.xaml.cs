@@ -28,6 +28,7 @@ public partial class SettingsWindow : Window
         AdminMenu.Initialize(_user);
         MenuImport.Initialize(_user);
         LoyaltySettings.Initialize(_user);
+        GuestDirectory.Initialize(_user);
         PrinterSettings.InitializeForUser(_user);
         var target = CategoryList.Items.OfType<ListBoxItem>().FirstOrDefault(x => string.Equals(x.Tag?.ToString(), initialCategory, StringComparison.Ordinal));
         CategoryList.SelectedItem = target ?? CategoryList.Items[0];
