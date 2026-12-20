@@ -82,11 +82,9 @@ public partial class NewOrderWindow : Window
             List<ScheduleOrder> slotOrders;
             if (time == "Ближайшее")
             {
-                var upcoming = orders.Where(o =>
-                    string.Equals(o.PickupTime, "Ближайшее", StringComparison.OrdinalIgnoreCase) ||
-                    (TimeSpan.TryParse(o.PickupTime, out var t) && t >= DateTime.Now.TimeOfDay))
+                slotOrders = orders.Where(o =>
+                    string.Equals(o.PickupTime, "Ближайшее", StringComparison.OrdinalIgnoreCase))
                     .ToList();
-                slotOrders = upcoming;
             }
             else
             {
