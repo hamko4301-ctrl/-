@@ -75,7 +75,7 @@ public static class AtolWebRequestsFiscalProviderSmokeTest
             var settlementPass = settlementTask.GetProperty("type").GetString() == "sell" &&
                 settlementTask.GetProperty("total").GetDecimal() == 190m &&
                 settlementTask.GetProperty("items").EnumerateArray().Sum(x => x.GetProperty("amount").GetDecimal()) == 190m &&
-                settlementPayments.Any(x => x.GetProperty("type").GetString() == "prepaid" && x.GetProperty("sum").GetDecimal() == 50m) &&
+                settlementPayments.EnumerateArray().Any(x => x.GetProperty("type").GetString() == "prepaid" && x.GetProperty("sum").GetDecimal() == 50m) &&
                 settlementPayments.Any(x => x.GetProperty("type").GetString() == "electronically" && x.GetProperty("sum").GetDecimal() == 140m) &&
                 settlementTask.GetProperty("items")[0].GetProperty("paymentMethod").GetString() == "fullPayment";
             lines.Add(settlementPass
