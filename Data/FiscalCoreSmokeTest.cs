@@ -344,20 +344,6 @@ SELECT Id,2,SnapshotHash,'Unknown','Sending',$now,SnapshotPayload FROM FiscalOpe
             Add(lines, "Просроченная общая смена блокирует новые платежи и возвраты без фискальных записей",
                 paymentBlocked && refundBlocked && ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperations") == countBeforeExpired);
 
-            var pendingForClose = new List<string>();
-            using (var pending = connection.CreateCommand())
-            {
-                pending.CommandText = @"SELECT Id,FiscalOperationKey,OperationType,Status FROM FiscalOperations
- WHERE ShiftId=$shift AND Status IN ('Created','Sending','AwaitingResult','Unknown','ManualReview') ORDER BY Id";
-                pending.Parameters.AddWithValue("$shift", shift2);
-                using var pendingReader = pending.ExecuteReader();
-                while (pendingReader.Read())
-                    pendingForClose.Add(pendingReader.GetInt64(0).ToString(CultureInfo.InvariantCulture) + ":" +
-                        pendingReader.GetString(1) + "/" + pendingReader.GetString(2) + "/" + pendingReader.GetString(3));
-            }
-            if (pendingForClose.Count > 0)
-                lines.Add("DEBUG pending shift2: " + string.Join("; ", pendingForClose));
-
             var expiredPreview = StaffShiftRepository.GetShiftCloseSummary(admin, shift2);
             StaffShiftRepository.CloseShift(admin, expiredPreview.ExpectedCash, expiredPreview);
             var hashTestShift = OpenShift(admin, cookId, 20m, false);
@@ -385,7 +371,10 @@ BEGIN SELECT RAISE(ABORT,'Fiscal operation snapshots are immutable.'); END");
                 ReadLong(connection, "SELECT COUNT(*) FROM FiscalOperationPayments fp JOIN FiscalOperations f ON f.Id=fp.FiscalOperationId WHERE f.FiscalOperationKey=$key", mixedKey) == 2);
 
             var hashTestPreview = StaffShiftRepository.GetShiftCloseSummary(admin, hashTestShift);
-            StaffShiftRepository.CloseShift(admin, hashTestPreview.ExpectedCash, hashTestPreview);
+            var unresolvedCloseBlocked = false;
+            try { StaffShiftRepository.CloseShift(admin, hashTestPreview.ExpectedCash, hashTestPreview); }
+            catch (InvalidOperationException) { unresolvedCloseBlocked = true; }
+            Add(lines, "Закрытие смены блокируется при ManualReview", unresolvedCloseBlocked);
             return new FiscalCoreSmokeTestResult(lines.All(x => x.StartsWith("PASS", StringComparison.Ordinal)), string.Join(Environment.NewLine, lines));
         }
         catch (Exception ex)
