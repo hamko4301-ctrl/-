@@ -227,6 +227,13 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IDisposable
         string taxSystem, string vatMode, string subjectType, string operatorName, string operatorInn,
         string settlementAddress, string settlementPlace)
     {
+        if (document.TaxAttributes.Status != "Configured" ||
+            !string.Equals(document.TaxAttributes.TaxSystem, taxSystem, StringComparison.Ordinal) ||
+            !string.Equals(document.TaxAttributes.VatMode, vatMode, StringComparison.Ordinal) ||
+            !string.Equals(document.TaxAttributes.SubjectType, subjectType, StringComparison.Ordinal) ||
+            !string.Equals(document.TaxAttributes.DeviceId, deviceId, StringComparison.Ordinal))
+            throw new InvalidOperationException("Реквизиты налоговой настройки снимка не совпадают с текущей конфигурацией АТОЛ.");
+
         var atolType = document.OperationType switch
         {
             "PaymentPrepayment" or "PaymentBalance" => "sell",
@@ -279,6 +286,8 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IDisposable
 
     private static List<object> BuildSaleItems(FiscalDocumentSnapshot document, string vatMode, string subjectType)
     {
+        if (decimal.Round(document.OrderTotal, 2, MidpointRounding.AwayFromZero) != document.Amount)
+            throw new InvalidOperationException("Окончательный расчёт не равен полной сумме заказа.");
         var bases = GetLineBases(document, vatMode, subjectType);
         var total = bases.Sum(x => x.Amount);
         if (decimal.Round(total, 2, MidpointRounding.AwayFromZero) != document.Amount)
@@ -288,6 +297,9 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IDisposable
 
     private static List<object> BuildRefundItems(FiscalDocumentSnapshot document, string vatMode, string subjectType)
     {
+        var returnedTotal = decimal.Round(document.ReturnItems.Sum(x => x.RefundAmount), 2, MidpointRounding.AwayFromZero);
+        if (returnedTotal != document.Amount)
+            throw new InvalidOperationException("Сумма возвращаемых позиций не совпадает с суммой возврата.");
         if (document.ReturnItems.Count == 0)
             throw new InvalidOperationException("Возврат без возвращаемых позиций нельзя автоматически фискализировать.");
         return document.ReturnItems.Select(item => (object)new Dictionary<string, object?>
