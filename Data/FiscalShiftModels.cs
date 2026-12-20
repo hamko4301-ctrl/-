@@ -24,6 +24,11 @@ public interface IFiscalShiftProvider
     FiscalShiftCommandResult CloseShift();
 }
 
+public interface IFiscalConfigurationValidator
+{
+    void ValidateConfiguration(FiscalTaxAttributesSnapshot attributes);
+}
+
 public static class FiscalShiftReconciliation
 {
     public static FiscalShiftReconciliationState Evaluate(bool internalShiftOpen, AtolShiftStatus atol)
