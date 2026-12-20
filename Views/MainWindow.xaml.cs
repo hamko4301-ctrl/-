@@ -106,6 +106,16 @@ public partial class MainWindow : Window
             var summary = ShiftOrderDashboardRepository.GetCurrentShiftSummary(_user);
             ShiftOrdersCountText.Text = summary.OrderCount.ToString();
             ShiftExpectedAmountText.Text = summary.ExpectedAmountDisplay;
+        }
+        catch (Exception ex)
+        {
+            ShiftOrdersCountText.Text = "—";
+            ShiftExpectedAmountText.Text = "—";
+            System.Diagnostics.Debug.WriteLine("Shift dashboard summary failed: " + ex.Message);
+        }
+
+        try
+        {
             var shiftState = StaffShiftRepository.GetDashboardShiftStatus();
             if (!shiftState.IsOpen)
             {
@@ -128,9 +138,10 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShiftOrdersCountText.Text = "—";
-            ShiftExpectedAmountText.Text = "—";
-            System.Diagnostics.Debug.WriteLine("Shift dashboard summary failed: " + ex.Message);
+            ShiftStatusText.Text = "СМЕНА: НЕТ ДАННЫХ";
+            ShiftStatusText.Foreground = Brushes.OrangeRed;
+            ShiftStatusDot.Fill = Brushes.OrangeRed;
+            System.Diagnostics.Debug.WriteLine("Shift state lookup failed: " + ex.Message);
         }
     }
 
@@ -325,6 +336,7 @@ public partial class MainWindow : Window
         var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
         if (actor is null) return;
         new SettingsWindow(actor, "System", "Staff") { Owner = this }.ShowDialog();
+        RefreshScreen();
     }
     private void Reports_Click(object sender, RoutedEventArgs e)
     {
@@ -337,7 +349,7 @@ public partial class MainWindow : Window
         var actor = _user.Role == "Administrator" ? _user : RequestAdministrator();
         if (actor is null) return;
         try { new SettingsWindow(actor) { Owner = this }.ShowDialog(); }
-        finally { _runtimeSettings = SettingsRepository.GetAll(); }
+        finally { _runtimeSettings = SettingsRepository.GetAll(); RefreshScreen(); }
     }
     private void Printers_Click(object sender, RoutedEventArgs e)
     {
