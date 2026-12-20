@@ -1,10 +1,10 @@
 namespace FeniksBagan.Data;
 
-public sealed record FiscalShiftSmokeTestResult(bool Success, string Report);
+public sealed record FiscalShiftReconciliationSmokeTestResult(bool Success, string Report);
 
 public static class FiscalShiftReconciliationSmokeTest
 {
-    public static FiscalShiftSmokeTestResult Run()
+    public static FiscalShiftReconciliationSmokeTestResult Run()
     {
         var lines = new List<string>();
         var cases = new (string Name, bool InternalOpen, AtolShiftStatus Atol, FiscalShiftReconciliationState Expected)[]
@@ -23,6 +23,6 @@ public static class FiscalShiftReconciliationSmokeTest
             var passed = actual == item.Expected; success &= passed;
             lines.Add($"{item.Name}: {(passed ? "PASS" : "FAIL")} (expected {item.Expected}, got {actual})");
         }
-        return new FiscalShiftSmokeTestResult(success, string.Join(Environment.NewLine, lines));
+        return new FiscalShiftReconciliationSmokeTestResult(success, string.Join(Environment.NewLine, lines));
     }
 }
