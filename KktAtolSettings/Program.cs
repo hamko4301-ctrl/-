@@ -326,7 +326,7 @@ internal sealed class MainWindow : Window
             var values = new Dictionary<string, string>
             {
                 ["AtolHost"] = _host.Text.Trim(), ["AtolPort"] = port.ToString(),
-                ["AtolDeviceId"] = _deviceId.Text.Trim(), ["AtolModel"] = "ATOL_77F",
+                ["AtolDeviceId"] = _deviceId.Text.Trim(), ["AtolModel"] = _model.Text.Trim(),
                 ["AtolConnection"] = "WebRequests", ["AtolOperatorName"] = _cashier.Text.Trim(),
                 ["AtolOperatorInn"] = _inn.Text.Trim(), ["FiscalTaxSystem"] = SelectedTag(_tax),
                 ["FiscalVatMode"] = SelectedTag(_vat), ["FiscalSubjectType"] = SelectedTag(_subject),
