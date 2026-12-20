@@ -50,7 +50,7 @@
          <TextBox x:Name="AtolOperatorInnBox" MaxLength="12" Margin="0,4,0,10"/>
          <Button Content="ПРОВЕРИТЬ WEBREQUESTS И ККТ" Width="390" HorizontalAlignment="Left" Click="AtolTestConnection_Click"/>
          <TextBlock x:Name="AtolConnectionStatusText" Text="Касса ещё не настроена." TextWrapping="Wrap" Foreground="#FFFFC5CA" Margin="0,8,0,10"/>
-         <TextBlock Text="В стандартном API WebRequests для задания используется Device ID. Отдельный пароль в запросах API не требуется; пароль администратора WebRequests не сохраняется в базе программы." TextWrapping="Wrap" Foreground="#FFB9AEB0" Margin="0,0,0,12"/>
+         <TextBlock Text="WebRequests использует Basic Auth. Логин и пароль хранятся в базе только в зашифрованном виде Windows DPAPI. Для безопасности разрешено подключение только к локальной службе на этом компьютере." TextWrapping="Wrap" Foreground="#FFB9AEB0" Margin="0,0,0,12"/>
          <Separator Margin="0,10,0,10" Background="#FF70434A"/>
          <TextBlock Text="НАЛОГОВЫЕ РЕКВИЗИТЫ" FontWeight="Bold" Foreground="#FFFF8994" FontSize="18" Margin="0,12,0,8"/>
          <TextBlock Text="Система налогообложения"/>
