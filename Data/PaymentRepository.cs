@@ -342,7 +342,7 @@ public static class PaymentRepository
     public static PaymentResult RegisterPaymentLegacy(AppUser actor, long orderId, string method, decimal amount, string paymentKey)
     {
         RequireCashier(actor);
-        if (!Methods.Contains(method)) throw new ArgumentException("Выберите наличные, банковскую карту или перевод.");
+        if (!Methods.Contains(method)) throw new ArgumentException("Выберите наличные или банковскую карту.");
         amount = decimal.Round(amount,2,MidpointRounding.AwayFromZero);
         if (amount <= 0m) throw new ArgumentOutOfRangeException(nameof(amount),"Сумма платежа должна быть больше нуля.");
         if (string.IsNullOrWhiteSpace(paymentKey) || paymentKey.Length > 80) throw new ArgumentException("Некорректный ключ платежа.");
