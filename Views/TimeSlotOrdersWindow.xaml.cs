@@ -31,7 +31,7 @@ public partial class TimeSlotOrdersWindow : Window
                 if(d is null) continue;
                 var status=x.PaymentStatus switch {"Paid"=>"ОПЛАЧЕН · "+x.StatusDisplay,"PartiallyPaid"=>"ЧАСТИЧНО ОПЛАЧЕН · "+x.StatusDisplay,_=>"НЕ ОПЛАЧЕН · "+x.StatusDisplay};
                 var detailType = d.PickupType == "Delivery" ? "ДОСТАВКА" : "САМОВЫВОЗ";
-                var detailAddress = d.PickupType == "Delivery" ? (string.IsNullOrWhiteSpace(d.DeliveryAddress) ? "Адрес не указан" : d.DeliveryAddress) : "Самовывоз";
+                var detailAddress = d.PickupType == "Delivery" ? d.DeliveryAddressDisplay : "Самовывоз";
                 var detailItems = d.Items.Count == 0 ? "Состав заказа не найден." : string.Join(Environment.NewLine, d.Items.Select(item => item.Name + " × " + item.Quantity));
                 var detailStatus = d.IsCancelled ? "Отменён" : d.HandoverStatus == "Issued" ? "Выдан" : d.CookingStatus == "Ready" ? "Готов" : "Готовится";
                 view.Add(new OrderRow(x.Id,x.Number,x.Guest,
