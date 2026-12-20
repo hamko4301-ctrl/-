@@ -147,13 +147,16 @@ q.Parameters.AddWithValue("$id",orderId);
     {
         RoleAccess.Require(actor, "Administrator", "Cashier");
 
-        // Заказ можно выдать только после подтверждения финального фискального расчёта.
-        var fiscalOperationId = FiscalRepository.CreateBalanceOperation(actor, orderId);
-        FiscalOperationCoordinator.ProcessCreatedOperation(fiscalOperationId);
-        var fiscalStatus = FiscalRepository.GetOperationStatus(fiscalOperationId);
-        if (!string.Equals(fiscalStatus, "Confirmed", StringComparison.Ordinal))
-            throw new InvalidOperationException("Выдача запрещена: окончательный фискальный чек не подтверждён. " +
-                FiscalRepository.GetUserStatusText("fiscal:balance:" + orderId.ToString(CultureInfo.InvariantCulture)));
+        // В рабочем режиме выдача разрешена только после подтверждения финального фискального расчёта.
+        if (!actor.IsTestMode)
+        {
+            var fiscalOperationId = FiscalRepository.CreateBalanceOperation(actor, orderId);
+            FiscalOperationCoordinator.ProcessCreatedOperation(fiscalOperationId);
+            var fiscalStatus = FiscalRepository.GetOperationStatus(fiscalOperationId);
+            if (!string.Equals(fiscalStatus, "Confirmed", StringComparison.Ordinal))
+                throw new InvalidOperationException("Выдача запрещена: окончательный фискальный чек не подтверждён. " +
+                    FiscalRepository.GetUserStatusText("fiscal:balance:" + orderId.ToString(CultureInfo.InvariantCulture)));
+        }
 
         using var c=new SqliteConnection(Database.ConnectionString); c.Open(); using var tx=c.BeginTransaction();
         using var q=c.CreateCommand(); q.Transaction=tx;
