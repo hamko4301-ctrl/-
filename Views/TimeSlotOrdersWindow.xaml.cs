@@ -119,9 +119,25 @@ public partial class TimeSlotOrdersWindow : Window
         var actor = _user.Role == "Cook" ? RequestAdministrator() : _user;
         if (actor is null) return;
         var id=Id(sender);
-        if(MessageBox.Show("Подтвердить выдачу полностью оплаченного заказа?","Выдача",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
-        try{OrderManagementRepository.MarkIssued(actor,id);LoadOrders();}
-        catch(Exception ex){MessageBox.Show(ex.Message,"Выдача запрещена",MessageBoxButton.OK,MessageBoxImage.Warning);}
+        if(MessageBox.Show("Подтвердить выдачу заказа? Если осталась сумма, сначала откроется окончательный расчёт. Заказ будет выдан после подтверждения фискального чека.",
+            "Выдача",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        try
+        {
+            var payment = PaymentRepository.GetOrder(actor, id);
+            if (payment is null) throw new InvalidOperationException("Заказ не найден.");
+            if (payment.Remaining > 0m)
+            {
+                var finalPayment = new PaymentWindow(actor, id, isFinalSettlement: true) { Owner = this };
+                if (finalPayment.ShowDialog() != true) return;
+            }
+            OrderManagementRepository.MarkIssued(actor,id);
+            LoadOrders();
+        }
+        catch(Exception ex)
+        {
+            MessageBox.Show(ex.Message,"Выдача запрещена",MessageBoxButton.OK,MessageBoxImage.Warning);
+            LoadOrders();
+        }
     }
     private void Delete_Click(object sender,RoutedEventArgs e)
     {
