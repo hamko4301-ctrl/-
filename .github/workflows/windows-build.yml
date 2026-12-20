@@ -70,6 +70,15 @@ jobs:
           if-no-files-found: error
       - name: Build Debug
         run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
+      - name: ATOL WebRequests mapping smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_ATOL_PROVIDER_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $report = Join-Path $env:TEMP "feniksbagan-atol-provider-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "ATOL provider smoke test reported FAIL" } }
+          else { throw "ATOL provider smoke report was not created: $report" }
+
       - name: Fiscal core smoke test
         shell: pwsh
         run: |
