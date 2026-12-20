@@ -148,9 +148,15 @@ TotalAmount,Comment) VALUES('FB-FISCAL-1',$guest,'Fiscal Guest','+79990000001','
             OrderManagementRepository.MarkIssued(cashier, orderId);
             var balanceStatus = FiscalRepository.GetOperationStatusByKey(
                 "fiscal:balance:" + orderId.ToString(CultureInfo.InvariantCulture));
+            string handoverStatus;
+            using (var handover = c.CreateCommand())
+            {
+                handover.CommandText = "SELECT HandoverStatus FROM Orders WHERE Id=$id";
+                handover.Parameters.AddWithValue("$id", orderId);
+                handoverStatus = Convert.ToString(handover.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "";
+            }
             Add(lines, "Ручно подтверждённая предоплата зачтена при выдаче",
-                balanceStatus == "Confirmed" &&
-                ReadString(c, "SELECT HandoverStatus FROM Orders WHERE Id=$id", orderId) == "Issued");
+                balanceStatus == "Confirmed" && handoverStatus == "Issued");
 
             var refund = RefundRepository.CreateRefund(cashier, orderId, 300m, "Mixed", "fiscal-refund-smoke-1", "Smoke refund", new[]
             {
