@@ -288,7 +288,10 @@ public partial class MainWindow : Window
     private AppUser? RequestAdministrator()
     {
         var prompt = new AdminPasswordWindow { Owner = this };
-        return prompt.ShowDialog() == true ? prompt.Administrator : null;
+        if (prompt.ShowDialog() != true || prompt.Administrator is null) return null;
+        // Временное право администратора только для этого окна/действия.
+        // Идентификатор и имя остаются текущего сотрудника для корректной атрибуции.
+        return new AppUser(_user.Id, _user.DisplayName, _user.Login, "Administrator", _user.IsTestMode);
     }
 
     private void AdminMenu_Click(object sender, RoutedEventArgs e)
