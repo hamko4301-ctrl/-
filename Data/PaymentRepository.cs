@@ -260,6 +260,13 @@ public static class PaymentRepository
                     throw new InvalidOperationException("Отменённый заказ оплатить нельзя.");
             }
             if (current.PaymentStatus == "Refunded") throw new InvalidOperationException("Заказ полностью возвращён. Для нового расчёта создайте отдельный заказ.");
+            using (var issued = c.CreateCommand())
+            {
+                issued.CommandText = "SELECT HandoverStatus FROM Orders WHERE Id=$id";
+                issued.Parameters.AddWithValue("$id", orderId);
+                if (string.Equals(Convert.ToString(issued.ExecuteScalar(), CultureInfo.InvariantCulture), "Issued", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Выданный заказ нельзя доплачивать. Возвраты оформляются отдельно.");
+            }
             if (current.Remaining <= 0m) throw new InvalidOperationException("Заказ уже оплачен полностью.");
             if (batchTotal > current.Remaining)
                 throw new InvalidOperationException($"Сумма оплаты превышает остаток к оплате ({current.Remaining:0.00} ₽).");
