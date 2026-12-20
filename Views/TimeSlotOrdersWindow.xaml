@@ -12,6 +12,10 @@
     <Border Background="#FF171014" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="13" Padding="16" Margin="0,0,0,10">
      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel VerticalAlignment="Center">
+       <TextBlock Text="{Binding Number, StringFormat=ЗАКАЗ № {0}}" FontSize="21" FontWeight="Bold" Foreground="#FFFFDDE2"/>
+       <TextBlock Text="{Binding Guest}" FontSize="19" Margin="0,4,0,0"/>
+       <TextBlock Text="{Binding Info}" Foreground="#FFBFAFB3" Margin="0,5,0,0"/>
+       <TextBlock Text="{Binding Status}" Foreground="#FFFFA1AA" Margin="0,5,0,0"/>
        <Border Background="#FF100B0E" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,10,0,0">
         <Border.Style>
          <Style TargetType="Border">
@@ -20,6 +24,8 @@
          </Style>
         </Border.Style>
         <StackPanel>
+         <TextBlock Text="{Binding Number, StringFormat=ЗАКАЗ № {0}}" Foreground="#FFFFDDE2" FontWeight="Bold" FontSize="18"/>
+         <TextBlock Text="{Binding Guest}" Foreground="White" FontSize="17" Margin="0,3,0,7"/>
          <TextBlock Text="{Binding DetailType}" Foreground="#FFFFC4CA" FontWeight="Bold" FontSize="16"/>
          <TextBlock Text="{Binding DetailAddress}" Foreground="#FFE8DADD" Margin="0,3,0,0" TextWrapping="Wrap"/>
          <TextBlock Text="БЛЮДА ЗАКАЗА" Foreground="#FFFF8994" FontWeight="Bold" Margin="0,8,0,3"/>
@@ -28,10 +34,7 @@
          <TextBlock Text="{Binding DetailStatus}" Foreground="#FFFFA1AA" Margin="0,3,0,0"/>
         </StackPanel>
        </Border>
-       <TextBlock Text="{Binding Number, StringFormat=ЗАКАЗ № {0}}" FontSize="21" FontWeight="Bold" Foreground="#FFFFDDE2"/>
-       <TextBlock Text="{Binding Guest}" FontSize="19" Margin="0,4,0,0"/>
-       <TextBlock Text="{Binding Info}" Foreground="#FFBFAFB3" Margin="0,5,0,0"/>
-       <TextBlock Text="{Binding Status}" Foreground="#FFFFA1AA" Margin="0,5,0,0"/>
+
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
        <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding PaymentStatus}" Value="Paid"><Setter Property="Tag" Value="Paid"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
