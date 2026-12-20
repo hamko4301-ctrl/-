@@ -91,6 +91,11 @@ jobs:
         run: |
           $env:FENIKSBAGAN_SHIFT_CASH_SMOKE_TEST = "1"
           dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $runExitCode = $LASTEXITCODE
+          $report = Join-Path $env:TEMP "feniksbagan-shift-cash-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Shift cash smoke test reported FAIL (process exit: $runExitCode)" } }
+          else { throw "Shift cash smoke report was not created: $report (process exit: $runExitCode)" }
+          if ($runExitCode -ne 0) { throw "Shift cash smoke process failed: $runExitCode" }
       - name: Payment atomicity smoke test
         shell: pwsh
         run: |
