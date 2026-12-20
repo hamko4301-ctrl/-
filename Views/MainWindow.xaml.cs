@@ -106,6 +106,25 @@ public partial class MainWindow : Window
             var summary = ShiftOrderDashboardRepository.GetCurrentShiftSummary(_user);
             ShiftOrdersCountText.Text = summary.OrderCount.ToString();
             ShiftExpectedAmountText.Text = summary.ExpectedAmountDisplay;
+            var shiftState = StaffShiftRepository.GetDashboardShiftStatus();
+            if (!shiftState.IsOpen)
+            {
+                ShiftStatusText.Text = "СМЕНА: ЗАКРЫТА";
+                ShiftStatusText.Foreground = Brushes.LightGray;
+                ShiftStatusDot.Fill = Brushes.Gray;
+            }
+            else if (shiftState.IsExpired)
+            {
+                ShiftStatusText.Text = "СМЕНА: ПРОСРОЧЕНА";
+                ShiftStatusText.Foreground = Brushes.OrangeRed;
+                ShiftStatusDot.Fill = Brushes.OrangeRed;
+            }
+            else
+            {
+                ShiftStatusText.Text = "СМЕНА ОТКРЫТА";
+                ShiftStatusText.Foreground = Brushes.LightGreen;
+                ShiftStatusDot.Fill = Brushes.LimeGreen;
+            }
         }
         catch (Exception ex)
         {
