@@ -41,6 +41,61 @@ jobs:
         run: dotnet restore KktAtolSettings/KktAtolSettings.csproj --runtime win-x64
       - name: Publish KKT utility
         run: dotnet publish KktAtolSettings/KktAtolSettings.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -o artifacts/KKT-ATOL-SETTINGS-win-x64
+      - name: Restore database reset utility
+        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj
+      - name: Build database reset utility
+        run: dotnet build FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --no-restore
+      - name: Restore database reset utility Windows x64 runtime
+        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj --runtime win-x64
+      - name: Publish database reset utility
+        run: dotnet publish FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -o artifacts/FeniksBagan-Data-Reset-win-x64
+      - name: Sign published Windows binaries (By Hamko)
+        shell: pwsh
+        env:
+          SIGNING_CERTIFICATE_PFX_BASE64: ${{ secrets.SIGNING_CERTIFICATE_PFX_BASE64 }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PASSWORD)) {
+            Write-Warning "Code-signing secrets are not configured. Windows binaries will remain unsigned."
+            exit 0
+          }
+
+          $signingDir = Join-Path $env:RUNNER_TEMP "feniks-signing"
+          New-Item -ItemType Directory -Path $signingDir -Force | Out-Null
+          $pfxPath = Join-Path $signingDir "By-Hamko-CodeSigning.pfx"
+          $cerPath = Join-Path $signingDir "By-Hamko-CodeSigning.cer"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_CERTIFICATE_PFX_BASE64))
+
+          $securePassword = ConvertTo-SecureString $env:SIGNING_CERTIFICATE_PASSWORD -AsPlainText -Force
+          $certificate = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation "Cert:\\CurrentUser\\My" -Password $securePassword
+          if (-not $certificate -or $certificate.Subject -ne "CN=By Hamko") {
+            throw "The signing certificate subject must be exactly CN=By Hamko."
+          }
+          Export-Certificate -Cert $certificate -FilePath $cerPath -Type CERT | Out-Null
+          Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\\CurrentUser\\Root" | Out-Null
+          Import-Certificate -FilePath $cerPath -CertStoreLocation "Cert:\\CurrentUser\\TrustedPublisher" | Out-Null
+
+          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\\10\\bin"
+          $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction Stop |
+            Where-Object { $_.FullName -match "\\\\x64\\signtool.exe$" } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signTool) { throw "Windows SDK SignTool was not found." }
+
+          $binaries = Get-ChildItem artifacts -Recurse -File |
+            Where-Object { $_.Extension -in @(".exe", ".dll") }
+          if (-not $binaries) { throw "No EXE or DLL files were found to sign." }
+
+          foreach ($binary in $binaries) {
+            & $signTool sign /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $binary.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Signing failed: $($binary.FullName)" }
+            & $signTool verify /pa /v $binary.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Signature verification failed: $($binary.FullName)" }
+          }
+
+          Copy-Item $cerPath "artifacts/By-Hamko-CodeSigning.cer" -Force
+          Remove-Item $pfxPath -Force
+
       - name: Upload KKT utility
         uses: actions/upload-artifact@v4
         with:
@@ -53,14 +108,6 @@ jobs:
           name: FeniksBagan-win-x64
           path: artifacts/FeniksBagan-win-x64/
           if-no-files-found: error
-      - name: Restore database reset utility
-        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj
-      - name: Build database reset utility
-        run: dotnet build FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --no-restore
-      - name: Restore database reset utility Windows x64 runtime
-        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj --runtime win-x64
-      - name: Publish database reset utility
-        run: dotnet publish FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -o artifacts/FeniksBagan-Data-Reset-win-x64
       - name: Upload database reset utility
         uses: actions/upload-artifact@v4
         with:
@@ -77,6 +124,30 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
           & $iscc installer/FeniksBagan.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
+      - name: Sign installer (By Hamko)
+        shell: pwsh
+        env:
+          SIGNING_CERTIFICATE_PFX_BASE64: ${{ secrets.SIGNING_CERTIFICATE_PFX_BASE64 }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PASSWORD)) {
+            Write-Warning "Code-signing secrets are not configured. Setup.exe will remain unsigned."
+            exit 0
+          }
+          $signingDir = Join-Path $env:RUNNER_TEMP "feniks-signing"
+          $pfxPath = Join-Path $signingDir "By-Hamko-CodeSigning.pfx"
+          $setupPath = "artifacts/installer/FeniksBagan-Setup-win-x64.exe"
+          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\\10\\bin"
+          $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction Stop |
+            Where-Object { $_.FullName -match "\\\\x64\\signtool.exe$" } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signTool) { throw "Windows SDK SignTool was not found." }
+          & $signTool sign /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $setupPath
+          if ($LASTEXITCODE -ne 0) { throw "Setup.exe signing failed." }
+          & $signTool verify /pa /v $setupPath
+          if ($LASTEXITCODE -ne 0) { throw "Setup.exe signature verification failed." }
+
       - name: Upload Setup.exe
         uses: actions/upload-artifact@v4
         with:
