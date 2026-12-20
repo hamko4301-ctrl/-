@@ -23,17 +23,18 @@ public static class OrderManagementRepository
 {
     private static decimal Money(string s) => decimal.Parse(s, CultureInfo.InvariantCulture);
 
-    public static OrderDetails? Get(AppUser actor, long orderId)
+    public static OrderDetails? Get(AppUser actor, long orderId, bool includeGuestPhone = false)
     {
         RequireStaff(actor);
         using var c = new SqliteConnection(Database.ConnectionString); c.Open();
         using var q = c.CreateCommand();
-        q.CommandText = @"SELECT o.Id,o.OrderNumber,COALESCE(o.GuestName,g.FullName,''),CASE WHEN $cook=1 THEN '' ELSE COALESCE(o.GuestPhone,g.Phone,'') END,
+        q.CommandText = @"SELECT o.Id,o.OrderNumber,COALESCE(o.GuestName,g.FullName,''),CASE WHEN $cook=1 AND $contact=0 THEN '' ELSE COALESCE(o.GuestPhone,g.Phone,'') END,
  o.PickupType,COALESCE(o.PickupDate,date(o.CreatedAt)),o.PickupTime,o.CreatedAt,o.IssuedAt,o.CookingStatus,o.HandoverStatus,CASE WHEN $cook=1 THEN '—' ELSE o.PaymentStatus END,COALESCE(o.Comment,''),o.IsCancelled,o.CancelledAt,COALESCE(o.CancellationReason,''),
  CASE WHEN $cook=1 THEN '0' ELSE o.SubtotalAmount END,CASE WHEN $cook=1 THEN '0' ELSE o.DiscountAmount END,CASE WHEN $cook=1 THEN '0' ELSE o.DeliveryFee END,CASE WHEN $cook=1 THEN '0' ELSE o.TotalAmount END,o.DeliveryAddress
  FROM Orders o LEFT JOIN Guests g ON g.Id=o.GuestId WHERE o.Id=$id";
         q.Parameters.AddWithValue("$id", orderId);
         q.Parameters.AddWithValue("$cook", actor.Role == "Cook" ? 1 : 0);
+        q.Parameters.AddWithValue("$contact", includeGuestPhone ? 1 : 0);
         using var r = q.ExecuteReader();
         if (!r.Read()) return null;
         var details = new OrderDetails(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetString(4),
@@ -73,85 +74,3 @@ public static class OrderManagementRepository
         RoleAccess.Require(actor, "Administrator", "Cashier");
         reason = (reason ?? string.Empty).Trim();
         if (reason.Length == 0) throw new ArgumentException("Укажите причину отмены заказа.");
-        if (reason.Length > 300) throw new ArgumentException("Причина отмены не должна превышать 300 символов.");
-
-        using var c = new SqliteConnection(Database.ConnectionString);
-        c.Open();
-        using var tx = c.BeginTransaction();
-
-        using (var state = c.CreateCommand())
-        {
-            state.Transaction = tx;
-            state.CommandText = @"SELECT IsCancelled,HandoverStatus,PaymentStatus,TotalAmount,
- COALESCE((SELECT SUM(CAST(Amount AS NUMERIC)) FROM Payments WHERE OrderId=$id AND IsVoided=0),0),
- COALESCE((SELECT SUM(CAST(Amount AS NUMERIC)) FROM Refunds WHERE OrderId=$id),0)
- FROM Orders WHERE Id=$id";
-            state.Parameters.AddWithValue("$id", orderId);
-            using var r = state.ExecuteReader();
-            if (!r.Read()) throw new InvalidOperationException("Заказ не найден.");
-            if (r.GetInt64(0) != 0) throw new InvalidOperationException("Заказ уже отменён.");
-            if (r.GetString(1) == "Issued") throw new InvalidOperationException("Выданный заказ отменить нельзя.");
-
-            var paid = decimal.Round(Convert.ToDecimal(r.GetValue(4), CultureInfo.InvariantCulture), 2, MidpointRounding.AwayFromZero);
-            var refunded = decimal.Round(Convert.ToDecimal(r.GetValue(5), CultureInfo.InvariantCulture), 2, MidpointRounding.AwayFromZero);
-            if (paid - refunded > 0m)
-                throw new InvalidOperationException("По этому заказу есть не возвращённая оплата. Сначала оформите возврат в карточке заказа.");
-            if (r.GetString(2) == "Refunded" && paid > 0m && refunded < paid)
-                throw new InvalidOperationException("Возврат по заказу оформлен не полностью.");
-        }
-
-        using (var update = c.CreateCommand())
-        {
-            update.Transaction = tx;
-            update.CommandText = @"UPDATE Orders
- SET IsCancelled=1,CancelledAt=$now,CancelledByUserId=$user,CancellationReason=$reason,
-     CookingStatus='InProgress'
- WHERE Id=$id AND IsCancelled=0 AND HandoverStatus<>'Issued'";
-            update.Parameters.AddWithValue("$now", DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture));
-            update.Parameters.AddWithValue("$user", actor.Id);
-            update.Parameters.AddWithValue("$reason", reason);
-            update.Parameters.AddWithValue("$id", orderId);
-            if (update.ExecuteNonQuery() != 1)
-                throw new InvalidOperationException("Заказ уже отменён, выдан или изменён другим сотрудником.");
-        }
-
-        tx.Commit();
-    }
-
-    public static void MarkReady(AppUser actor,long orderId)
-    {
-        RoleAccess.Require(actor, "Administrator", "Cook");
-        using var c=new SqliteConnection(Database.ConnectionString); c.Open(); using var tx=c.BeginTransaction();
-        using var q=c.CreateCommand(); q.Transaction=tx;
-        q.CommandText="UPDATE Orders SET CookingStatus='Ready' WHERE Id=$id AND HandoverStatus<>'Issued' AND IsCancelled=0";
-q.Parameters.AddWithValue("$id",orderId);
-        if(q.ExecuteNonQuery()!=1) throw new InvalidOperationException("Заказ не найден или уже выдан."); tx.Commit();
-    }
-
-    public static void MarkIssued(AppUser actor,long orderId)
-    {
-        RoleAccess.Require(actor, "Administrator", "Cashier");
-        using var c=new SqliteConnection(Database.ConnectionString); c.Open(); using var tx=c.BeginTransaction();
-        using var q=c.CreateCommand(); q.Transaction=tx;
-        q.CommandText=@"UPDATE Orders SET HandoverStatus='Issued',IssuedAt=$now
- WHERE Id=$id AND HandoverStatus<>'Issued' AND IsCancelled=0
- AND PaymentStatus='Paid'
- AND ROUND(CAST(TotalAmount AS NUMERIC),2) <= ROUND(
-   COALESCE((SELECT SUM(CAST(Amount AS NUMERIC)) FROM Payments WHERE OrderId=$id AND IsVoided=0),0)
-   - COALESCE((SELECT SUM(CAST(Amount AS NUMERIC)) FROM Refunds WHERE OrderId=$id),0),2)";
-        q.Parameters.AddWithValue("$id",orderId); q.Parameters.AddWithValue("$now",DateTimeOffset.Now.ToString("O",CultureInfo.InvariantCulture));
-        if(q.ExecuteNonQuery()!=1) throw new InvalidOperationException("Выдача запрещена: заказ должен быть полностью оплачен и ещё не выдан."); tx.Commit();
-    }
-
-    public static void RestoreFromArchive(AppUser actor,long orderId)
-    {
-        RoleAccess.Require(actor, "Administrator");
-        using var c=new SqliteConnection(Database.ConnectionString); c.Open(); using var tx=c.BeginTransaction();
-        using var q=c.CreateCommand(); q.Transaction=tx;
-        q.CommandText="UPDATE Orders SET HandoverStatus='NotIssued',CookingStatus='InProgress',IssuedAt=NULL WHERE Id=$id AND HandoverStatus='Issued' AND IsCancelled=0";
-        q.Parameters.AddWithValue("$id",orderId);
-        if(q.ExecuteNonQuery()!=1) throw new InvalidOperationException("Архивный заказ не найден."); tx.Commit();
-    }
-
-    private static void RequireStaff(AppUser actor) => RoleAccess.Require(actor, "Administrator", "Cashier", "Cook");
-}
