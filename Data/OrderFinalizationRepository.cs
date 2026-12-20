@@ -116,6 +116,15 @@ public static class OrderFinalizationRepository
         var discount = LoyaltyRepository.CalculateWithinTransaction(connection, transaction, guestId, subtotal, DateTime.Now);
         var total = decimal.Round(Math.Max(0m, subtotal - discount.Amount) + deliveryFee, 2, MidpointRounding.AwayFromZero);
         var orderTimestamp = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture);
+        long? currentShiftId = null;
+        using (var shift = connection.CreateCommand())
+        {
+            shift.Transaction = transaction;
+            shift.CommandText = "SELECT Id FROM Shifts WHERE Status='Open' LIMIT 1";
+            var shiftValue = shift.ExecuteScalar();
+            if (shiftValue is not null && shiftValue is not DBNull)
+                currentShiftId = Convert.ToInt64(shiftValue, CultureInfo.InvariantCulture);
+        }
         long orderId;
         string orderNumber;
 
@@ -126,10 +135,10 @@ public static class OrderFinalizationRepository
                 OrderNumber,GuestId,GuestName,GuestPhone,PickupType,PickupDate,PickupTime,CookingStatus,HandoverStatus,PaymentStatus,
                 CreatedAt,TotalAmount,Comment,SubtotalAmount,DiscountAmount,DiscountPercent,DiscountDetails,
                 WelcomeDiscountApplied,LoyaltyDiscountPercent,BirthdayDiscountApplied,Rolling30Spend,
-                DeliveryArea,DeliveryVillageId,DeliveryVillageName,DeliveryAddress,DeliveryFee)
+                DeliveryArea,DeliveryVillageId,DeliveryVillageName,DeliveryAddress,DeliveryFee,ShiftId)
                 VALUES($number,$guest,$guestName,$guestPhone,$pickup,$pickupDate,$time,'InProgress','NotIssued','Unpaid',
                 $created,$total,$comment,$subtotal,$discount,$percent,$details,
-                $welcome,$loyalty,$birthday,$rolling,$area,$village,$villageName,$address,$fee);
+                $welcome,$loyalty,$birthday,$rolling,$area,$village,$villageName,$address,$fee,$shift);
                 SELECT last_insert_rowid();";
             insert.Parameters.AddWithValue("$number", "PENDING-" + Guid.NewGuid().ToString("N"));
             insert.Parameters.AddWithValue("$guest", guestId);
@@ -154,6 +163,7 @@ public static class OrderFinalizationRepository
             insert.Parameters.AddWithValue("$villageName", (object?)villageName ?? DBNull.Value);
             insert.Parameters.AddWithValue("$address", (object?)deliveryAddress ?? DBNull.Value);
             insert.Parameters.AddWithValue("$fee", Money(deliveryFee));
+            insert.Parameters.AddWithValue("$shift", (object?)currentShiftId ?? DBNull.Value);
             orderId = Convert.ToInt64(insert.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
 
