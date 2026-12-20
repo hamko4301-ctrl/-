@@ -255,7 +255,11 @@ public static class DraftRepository
 }
 
 public sealed record GuestAddress(long Id, string Address, bool IsDefault);
-public sealed record GuestOrder(long Id, string OrderNumber, string CreatedAt, string PickupType, string PaymentStatus, string TotalAmount);
+public sealed record GuestOrder(long Id, string OrderNumber, string CreatedAt, string PickupType, string PaymentStatus, string TotalAmount, string CookingStatus, string HandoverStatus, bool IsCancelled)
+{
+    public string StatusDisplay => IsCancelled ? "Отменён" : HandoverStatus == "Issued" ? "Выдан" :
+        CookingStatus == "Ready" ? "Готов" : "Готовится";
+}
 public sealed record GuestStats(int OrdersCount, decimal TotalSpent, decimal AverageCheck);
 
 public static class GuestManagementRepository
@@ -281,7 +285,7 @@ public static class GuestManagementRepository
     public static void DeleteAddress(long id){using var c=new SqliteConnection(Database.ConnectionString);c.Open();using var q=c.CreateCommand();q.CommandText="DELETE FROM GuestAddresses WHERE Id=$id";q.Parameters.AddWithValue("$id",id);q.ExecuteNonQuery();}
     public static List<GuestOrder> Orders(long guestId)
     {
-        using var c=new SqliteConnection(Database.ConnectionString);c.Open();using var q=c.CreateCommand();q.CommandText="SELECT Id,OrderNumber,CreatedAt,PickupType,PaymentStatus,TotalAmount FROM Orders WHERE GuestId=$g ORDER BY datetime(CreatedAt) DESC";q.Parameters.AddWithValue("$g",guestId);using var r=q.ExecuteReader();var a=new List<GuestOrder>();while(r.Read())a.Add(new(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetString(4),r.GetString(5)));return a;
+        using var c=new SqliteConnection(Database.ConnectionString);c.Open();using var q=c.CreateCommand();q.CommandText="SELECT Id,OrderNumber,CreatedAt,PickupType,PaymentStatus,TotalAmount,CookingStatus,HandoverStatus,IsCancelled FROM Orders WHERE GuestId=$g ORDER BY datetime(CreatedAt) DESC";q.Parameters.AddWithValue("$g",guestId);using var r=q.ExecuteReader();var a=new List<GuestOrder>();while(r.Read())a.Add(new(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetString(4),r.GetString(5),r.GetString(6),r.GetString(7),r.GetInt64(8)!=0));return a;
     }
     public static GuestStats Stats(long guestId)
     {
