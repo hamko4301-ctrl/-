@@ -77,7 +77,148 @@ jobs:
 
           $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\\10\\bin"
           $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction Stop |
+            Where-Object { $_.FullName -match '\\x64\\signtool\.exe |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signTool) { throw "Windows SDK SignTool was not found." }
+
+          $binaries = Get-ChildItem artifacts -Recurse -File |
+            Where-Object { $_.Extension -in @(".exe", ".dll") }
+          if (-not $binaries) { throw "No EXE or DLL files were found to sign." }
+
+          foreach ($binary in $binaries) {
+            & $signTool sign /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $binary.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Signing failed: $($binary.FullName)" }
+            & $signTool verify /pa /v $binary.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Signature verification failed: $($binary.FullName)" }
+          }
+
+          Copy-Item $cerPath "artifacts/By-Hamko-CodeSigning.cer" -Force
+      - name: Upload KKT utility
+        uses: actions/upload-artifact@v4
+        with:
+          name: KKT-ATOL-SETTINGS-win-x64
+          path: artifacts/KKT-ATOL-SETTINGS-win-x64/
+          if-no-files-found: error
+      - name: Upload Windows x64 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeniksBagan-win-x64
+          path: artifacts/FeniksBagan-win-x64/
+          if-no-files-found: error
+      - name: Upload database reset utility
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeniksBagan-Data-Reset-win-x64
+          path: artifacts/FeniksBagan-Data-Reset-win-x64/
+          if-no-files-found: error
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc installer/FeniksBagan.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
+      - name: Sign installer (By Hamko)
+        shell: pwsh
+        env:
+          SIGNING_CERTIFICATE_PFX_BASE64: ${{ secrets.SIGNING_CERTIFICATE_PFX_BASE64 }}
+          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PASSWORD)) {
+            Write-Warning "Code-signing secrets are not configured. Setup.exe will remain unsigned."
+            exit 0
+          }
+          $signingDir = Join-Path $env:RUNNER_TEMP "feniks-signing"
+          $pfxPath = Join-Path $signingDir "By-Hamko-CodeSigning.pfx"
+          $setupPath = "artifacts/installer/FeniksBagan-Setup-win-x64.exe"
+          $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\\10\\bin"
+          $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction Stop |
             Where-Object { $_.FullName -match "\\\\x64\\signtool.exe$" } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signTool) { throw "Windows SDK SignTool was not found." }
+          & $signTool sign /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $setupPath
+          if ($LASTEXITCODE -ne 0) { throw "Setup.exe signing failed." }
+          & $signTool verify /pa /v $setupPath
+          if ($LASTEXITCODE -ne 0) { throw "Setup.exe signature verification failed." }
+          Remove-Item $pfxPath -Force
+
+      - name: Upload Setup.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeniksBagan-Setup-win-x64
+          path: artifacts/installer/FeniksBagan-Setup-win-x64.exe
+          if-no-files-found: error
+      - name: Build Debug
+        run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
+      - name: ATOL WebRequests mapping smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_ATOL_PROVIDER_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $report = Join-Path $env:TEMP "feniksbagan-atol-provider-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "ATOL provider smoke test reported FAIL" } }
+          else { throw "ATOL provider smoke report was not created: $report" }
+
+      - name: Fiscal core smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $report = Join-Path $env:TEMP "feniksbagan-fiscal-core-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Fiscal core smoke test reported FAIL" } }
+          else { throw "Fiscal core smoke report was not created: $report" }
+      - name: Fiscal shift reconciliation smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_FISCAL_SHIFT_RECONCILIATION_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Fiscal shift reconciliation smoke test failed: $LASTEXITCODE" }
+      - name: Fiscal shift smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_FISCAL_SHIFT_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Fiscal shift smoke test failed: $LASTEXITCODE" }
+      - name: Shift cash smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_SHIFT_CASH_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $runExitCode = $LASTEXITCODE
+          $report = Join-Path $env:TEMP "feniksbagan-shift-cash-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Shift cash smoke test reported FAIL (process exit: $runExitCode)" } }
+          else { throw "Shift cash smoke report was not created: $report (process exit: $runExitCode)" }
+          if ($runExitCode -ne 0) { throw "Shift cash smoke process failed: $runExitCode" }
+      - name: Payment atomicity smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_PAYMENT_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Payment atomicity smoke test failed: $LASTEXITCODE" }
+      - name: Refund atomicity smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_REFUND_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Refund atomicity smoke test failed: $LASTEXITCODE" }
+      - name: Reporting smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_REPORTING_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $runExitCode = $LASTEXITCODE
+          $report = Join-Path (Join-Path $env:TEMP "FeniksBaganReportingSmokeTest") "reporting-smoke-result.txt"
+          if (Test-Path $report) {
+            Get-Content $report
+            if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Reporting smoke test reported FAIL" }
+          } else { throw "Reporting smoke report was not created: $report" }
+          if ($runExitCode -ne 0) { throw "Reporting smoke test failed: $runExitCode" }
+ } |
             Sort-Object FullName -Descending |
             Select-Object -First 1 -ExpandProperty FullName
           if (-not $signTool) { throw "Windows SDK SignTool was not found." }
@@ -139,7 +280,87 @@ jobs:
           $setupPath = "artifacts/installer/FeniksBagan-Setup-win-x64.exe"
           $sdkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\\10\\bin"
           $signTool = Get-ChildItem $sdkRoot -Filter signtool.exe -Recurse -ErrorAction Stop |
-            Where-Object { $_.FullName -match "\\\\x64\\signtool.exe$" } |
+            Where-Object { $_.FullName -match '\\x64\\signtool\.exe |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signTool) { throw "Windows SDK SignTool was not found." }
+          & $signTool sign /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD /fd SHA256 /tr "http://timestamp.digicert.com" /td SHA256 $setupPath
+          if ($LASTEXITCODE -ne 0) { throw "Setup.exe signing failed." }
+          & $signTool verify /pa /v $setupPath
+          if ($LASTEXITCODE -ne 0) { throw "Setup.exe signature verification failed." }
+
+      - name: Upload Setup.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeniksBagan-Setup-win-x64
+          path: artifacts/installer/FeniksBagan-Setup-win-x64.exe
+          if-no-files-found: error
+      - name: Build Debug
+        run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
+      - name: ATOL WebRequests mapping smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_ATOL_PROVIDER_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $report = Join-Path $env:TEMP "feniksbagan-atol-provider-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "ATOL provider smoke test reported FAIL" } }
+          else { throw "ATOL provider smoke report was not created: $report" }
+
+      - name: Fiscal core smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $report = Join-Path $env:TEMP "feniksbagan-fiscal-core-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Fiscal core smoke test reported FAIL" } }
+          else { throw "Fiscal core smoke report was not created: $report" }
+      - name: Fiscal shift reconciliation smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_FISCAL_SHIFT_RECONCILIATION_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Fiscal shift reconciliation smoke test failed: $LASTEXITCODE" }
+      - name: Fiscal shift smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_FISCAL_SHIFT_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Fiscal shift smoke test failed: $LASTEXITCODE" }
+      - name: Shift cash smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_SHIFT_CASH_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $runExitCode = $LASTEXITCODE
+          $report = Join-Path $env:TEMP "feniksbagan-shift-cash-smoke-result.txt"
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Shift cash smoke test reported FAIL (process exit: $runExitCode)" } }
+          else { throw "Shift cash smoke report was not created: $report (process exit: $runExitCode)" }
+          if ($runExitCode -ne 0) { throw "Shift cash smoke process failed: $runExitCode" }
+      - name: Payment atomicity smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_PAYMENT_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Payment atomicity smoke test failed: $LASTEXITCODE" }
+      - name: Refund atomicity smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_REFUND_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          if ($LASTEXITCODE -ne 0) { throw "Refund atomicity smoke test failed: $LASTEXITCODE" }
+      - name: Reporting smoke test
+        shell: pwsh
+        run: |
+          $env:FENIKSBAGAN_REPORTING_SMOKE_TEST = "1"
+          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          $runExitCode = $LASTEXITCODE
+          $report = Join-Path (Join-Path $env:TEMP "FeniksBaganReportingSmokeTest") "reporting-smoke-result.txt"
+          if (Test-Path $report) {
+            Get-Content $report
+            if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Reporting smoke test reported FAIL" }
+          } else { throw "Reporting smoke report was not created: $report" }
+          if ($runExitCode -ne 0) { throw "Reporting smoke test failed: $runExitCode" }
+ } |
             Sort-Object FullName -Descending |
             Select-Object -First 1 -ExpandProperty FullName
           if (-not $signTool) { throw "Windows SDK SignTool was not found." }
