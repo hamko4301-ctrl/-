@@ -139,7 +139,7 @@ public partial class PaymentWindow : Window
         else
             target.Text = current == "0" ? key : current + key;
 
-        target.CaretIndex = target.Text.Length;
+        target.CaretIndex = (target.Text ?? string.Empty).Length;
         target.Focus();
         _activeAmount = target;
     }
