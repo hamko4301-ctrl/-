@@ -43,31 +43,42 @@
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="KeyButton" TargetType="Button">
-   <Setter Property="Foreground" Value="#FFFFF4F5"/>
+   <Setter Property="Foreground" Value="#FFFFF7F8"/>
    <Setter Property="Background">
-    <Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FF382027"/><GradientStop Color="#FF1B1216" Offset="1"/></LinearGradientBrush></Setter.Value>
+    <Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FF63303B"/><GradientStop Color="#FF28151B" Offset="1"/></LinearGradientBrush></Setter.Value>
    </Setter>
-   <Setter Property="BorderBrush" Value="#FF91404D"/><Setter Property="BorderThickness" Value="1.3"/>
-   <Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="Bold"/>
-   <Setter Property="Height" Value="66"/><Setter Property="Margin" Value="5"/>
+   <Setter Property="BorderBrush" Value="#FFD45A6B"/><Setter Property="BorderThickness" Value="1.6"/>
+   <Setter Property="FontSize" Value="25"/><Setter Property="FontWeight" Value="ExtraBold"/>
+   <Setter Property="Height" Value="70"/><Setter Property="Margin" Value="5"/>
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-    <Border x:Name="keyBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="4">
+    <Border x:Name="keyBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="4">
+     <Border.Effect><DropShadowEffect Color="#FFB52A3B" BlurRadius="7" ShadowDepth="1" Opacity="0.22"/></Border.Effect>
      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Border>
     <ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="keyBorder" Property="BorderBrush" Value="#FFFF7B89"/><Setter TargetName="keyBorder" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF3048" BlurRadius="12" ShadowDepth="0" Opacity="0.45"/></Setter.Value></Setter></Trigger>
-     <Trigger Property="IsPressed" Value="True"><Setter TargetName="keyBorder" Property="Opacity" Value="0.76"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="keyBorder" Property="BorderBrush" Value="#FFFFA0AA"/><Setter TargetName="keyBorder" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF3048" BlurRadius="18" ShadowDepth="0" Opacity="0.72"/></Setter.Value></Setter></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="keyBorder" Property="Opacity" Value="0.72"/></Trigger>
      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="keyBorder" Property="Opacity" Value="0.4"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key="FullAmountKeyButton" TargetType="Button" BasedOn="{StaticResource KeyButton}">
+   <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FFE33D52"/><GradientStop Color="#FF8E1428" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
+   <Setter Property="BorderBrush" Value="#FFFFA0AA"/><Setter Property="BorderThickness" Value="2"/>
+   <Setter Property="FontSize" Value="15"/>
+  </Style>
+  <Style x:Key="BackspaceKeyButton" TargetType="Button" BasedOn="{StaticResource KeyButton}">
+   <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FF51434A"/><GradientStop Color="#FF251D22" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
+   <Setter Property="BorderBrush" Value="#FFB59AA2"/><Setter Property="FontSize" Value="27"/>
+  </Style>
   <Style x:Key="AmountInput" TargetType="TextBox">
-   <Setter Property="Foreground" Value="#FFFFF1F2"/><Setter Property="Background" Value="#FF251116"/>
-   <Setter Property="BorderBrush" Value="#FFB52A3B"/><Setter Property="BorderThickness" Value="1.5"/>
-   <Setter Property="FontSize" Value="21"/><Setter Property="FontWeight" Value="ExtraBold"/>
-   <Setter Property="Height" Value="56"/><Setter Property="Padding" Value="14,8"/>
+   <Setter Property="Foreground" Value="#FFFFFFFF"/><Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="FontSize" Value="25"/><Setter Property="FontWeight" Value="ExtraBold"/>
+   <Setter Property="Height" Value="58"/><Setter Property="Padding" Value="12,7"/>
    <Setter Property="CaretBrush" Value="#FFFF6978"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="SelectionBrush" Value="#FFB52A3B"/>
   </Style>
   <Style x:Key="SectionTitle" TargetType="TextBlock">
    <Setter Property="Foreground" Value="#FFFFA1AB"/><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="Bold"/>
@@ -144,7 +155,7 @@
        <Button Content="1" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="2" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="3" Style="{StaticResource KeyButton}" Click="Key_Click"/>
        <Button Content="4" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="5" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="6" Style="{StaticResource KeyButton}" Click="Key_Click"/>
        <Button Content="7" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="8" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="9" Style="{StaticResource KeyButton}" Click="Key_Click"/>
-       <Button Content="0" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="ВСЯ СУММА" FontSize="15" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="⌫" Style="{StaticResource KeyButton}" Click="Key_Click"/>
+       <Button Content="0" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="ВСЯ СУММА" Style="{StaticResource FullAmountKeyButton}" Click="Key_Click"/><Button Content="⌫" Style="{StaticResource BackspaceKeyButton}" Click="Key_Click"/>
       </UniformGrid>
       <TextBlock x:Name="FeedbackText" Foreground="#FF9BE39B" TextWrapping="Wrap" Margin="0,8,0,4"/>
       <TextBlock Text="ИСТОРИЯ ПЛАТЕЖЕЙ" Foreground="#FFFFA1AB" FontWeight="Bold" Margin="0,8,0,4"/>
@@ -152,9 +163,9 @@
      </StackPanel>
     </ScrollViewer>
     <UniformGrid Grid.Row="4" Columns="3" Margin="0,5,0,10">
-     <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="5" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock Text="ВВЕДЕНО" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="EnteredText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
-     <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="5" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock Text="К ОПЛАТЕ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="NeedText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
-     <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="5" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock x:Name="BalanceLabel" Text="ОСТАЛОСЬ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="BalanceText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
+     <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock Text="ВВЕДЕНО" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="EnteredText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
+     <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock Text="К ОПЛАТЕ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="NeedText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
+     <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock x:Name="BalanceLabel" Text="ОСТАЛОСЬ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="BalanceText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
     </UniformGrid>
     <Button x:Name="RegisterButton" Grid.Row="5" Content="ПРИНЯТЬ ПРЕДОПЛАТУ" Click="Register_Click" Height="54" FontSize="20" FontWeight="Bold" Background="#FF9D1428" Foreground="White" BorderBrush="#FFFF5968"/>
    </Grid>
