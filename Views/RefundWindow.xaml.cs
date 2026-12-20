@@ -35,8 +35,12 @@ public partial class RefundWindow : Window
         var methodBalances = RefundRepository.GetRefundableMethodBalances(_user, _orderId);
         var transferOption = MethodBox.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string?)x.Tag == "Transfer");
         if (transferOption is not null)
+        {
             transferOption.Visibility = methodBalances.TryGetValue("Transfer", out var transferAvailable) && transferAvailable > 0m
                 ? Visibility.Visible : Visibility.Collapsed;
+            if (transferOption.Visibility == Visibility.Collapsed && ReferenceEquals(MethodBox.SelectedItem, transferOption))
+                MethodBox.SelectedIndex = 0;
+        }
         if (TransferSplitBox is not null)
             TransferSplitBox.Visibility = methodBalances.TryGetValue("Transfer", out var transferSplitAvailable) && transferSplitAvailable > 0m
                 ? Visibility.Visible : Visibility.Collapsed;
