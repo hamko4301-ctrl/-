@@ -6,14 +6,16 @@ GitHub Actions запускает Windows-сборку под .NET 10:
 - Release build;
 - self-contained publish для Windows x64;
 - Debug build;
+- ATOL WebRequests mapping smoke test;
 - FiscalCoreSmokeTest;
+- FiscalShiftReconciliationSmokeTest;
 - FiscalShiftSmokeTest;
 - ShiftCashSmokeTest;
 - PaymentAtomicitySmokeTest;
 - RefundAtomicitySmokeTest;
 - ReportingSmokeTest.
 
-Артефакт Windows x64 прикладывается к успешному запуску workflow.
+Артефакты Windows x64, установщик, утилита настройки АТОЛ и утилита сброса базы публикуются только при успешном workflow. Цифровая подпись отключена по решению пользователя.
 
 ## Что проверяется на компьютере пользователя
 
