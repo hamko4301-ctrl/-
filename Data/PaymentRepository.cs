@@ -37,7 +37,7 @@ public static class PaymentRepository
     private static string Money(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
     private static decimal ReadMoney(string value) => decimal.Parse(value, CultureInfo.InvariantCulture);
     private static readonly HashSet<string> Methods = new(StringComparer.Ordinal)
-        { "Cash", "Card", "Transfer" };
+        { "Cash", "Card" };
 
     public static IReadOnlyList<OrderPaymentSummary> GetOrders(AppUser actor, bool unpaidOnly = false, bool archivedOnly = false)
     {
@@ -145,7 +145,7 @@ public static class PaymentRepository
 
         var normalized = parts.Select(x =>
         {
-            if (!Methods.Contains(x.Method)) throw new ArgumentException("Выберите наличные, банковскую карту или перевод.");
+            if (!Methods.Contains(x.Method)) throw new ArgumentException("Доступны только наличные и банковская карта. Приём переводов отключён.");
             var amount = decimal.Round(x.Amount, 2, MidpointRounding.AwayFromZero);
             if (amount <= 0m) throw new ArgumentOutOfRangeException(nameof(x.Amount), "Сумма способа оплаты должна быть больше нуля.");
             if (x.Method == "Cash")
