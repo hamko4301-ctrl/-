@@ -262,7 +262,7 @@ LastAttemptAt=$now,ErrorCode=NULL,ErrorMessage=NULL WHERE Id=$id AND Status=$bef
         var status = result.Kind switch
         {
             FiscalProviderResultKind.Confirmed when result.Document is not null &&
-                provider.IsTestProvider && result.Document.IsTestDocument => "Confirmed",
+                IsDocumentForProvider(provider, result.Document) => "Confirmed",
             FiscalProviderResultKind.Confirmed => "ManualReview",
             FiscalProviderResultKind.Rejected when result.DefinitelyNotCreated => "Rejected",
             FiscalProviderResultKind.Rejected => "Unknown",
@@ -273,7 +273,7 @@ LastAttemptAt=$now,ErrorCode=NULL,ErrorMessage=NULL WHERE Id=$id AND Status=$bef
         if (result.Kind == FiscalProviderResultKind.Confirmed && status == "ManualReview")
         {
             errorCode = "UNVERIFIED_DOCUMENT_RESULT";
-            errorMessage = "Провайдер вернул успех без тестового признака и реквизитов документа.";
+            errorMessage = "Провайдер вернул успех без обязательных фискальных реквизитов либо признак тестового документа не соответствует режиму провайдера.";
         }
         if (!string.Equals(FiscalRepository.ComputeSnapshotHash(current.SnapshotPayload), current.SnapshotHash, StringComparison.Ordinal))
         {
@@ -293,7 +293,7 @@ LastAttemptAt=$now,ErrorCode=NULL,ErrorMessage=NULL WHERE Id=$id AND Status=$bef
             document.Transaction = transaction;
             document.CommandText = @"INSERT INTO FiscalDocuments(FiscalOperationId,FiscalDocumentNumber,FiscalSign,
 ReceiptNumber,ShiftNumber,RegisteredAt,DocumentData,DocumentHash,Status,IsTestDocument)
-VALUES($id,$fd,$fp,$receipt,$shift,$registered,$data,$hash,'Confirmed',1)";
+VALUES($id,$fd,$fp,$receipt,$shift,$registered,$data,$hash,'Confirmed',$testDocument)";
             document.Parameters.AddWithValue("$id", current.Id);
             document.Parameters.AddWithValue("$fd", (object?)result.Document.FiscalDocumentNumber ?? DBNull.Value);
             document.Parameters.AddWithValue("$fp", (object?)result.Document.FiscalSign ?? DBNull.Value);
@@ -302,6 +302,7 @@ VALUES($id,$fd,$fp,$receipt,$shift,$registered,$data,$hash,'Confirmed',1)";
             document.Parameters.AddWithValue("$registered", (object?)result.Document.RegisteredAt ?? now);
             document.Parameters.AddWithValue("$data", documentData);
             document.Parameters.AddWithValue("$hash", FiscalRepository.ComputeSnapshotHash(documentData));
+            document.Parameters.AddWithValue("$testDocument", result.Document.IsTestDocument ? 1 : 0);
             document.ExecuteNonQuery();
         }
         SaveAttemptResult(connection, transaction, current.Id, started.AttemptNumber, status,
