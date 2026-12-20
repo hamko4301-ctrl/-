@@ -142,7 +142,7 @@ internal sealed class MainWindow : Window
     {
         var root = new DockPanel { Margin = new Thickness(20) };
         var header = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
-        header.Children.Add(new TextBlock { Text = "KKT ATOL SETTINGS", FontSize = 30, FontWeight = FontWeights.Bold, Foreground = Brush("#FF5968") });
+        header.Children.Add(new TextBlock { Text = "KKT ATOL SETTINGS  ·  By Hamko", FontSize = 30, FontWeight = FontWeights.Bold, Foreground = Brush("#FF5968") });
         header.Children.Add(new TextBlock { Text = "Автоматический поиск · диагностика · единая конфигурация FeniksBagan", Foreground = Brush("#B9AEB0"), FontSize = 14 });
         DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
 

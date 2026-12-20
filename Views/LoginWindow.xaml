@@ -99,6 +99,7 @@
             </RadialGradientBrush>
         </Grid.Background>
         <Border Height="5" VerticalAlignment="Top" Background="#FFE20B1C" Opacity="0.9"/>
+        <TextBlock Text="By Hamko" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,14" Foreground="#FFB88990" FontSize="12" FontWeight="SemiBold" Opacity="0.9"/>
         <Border VerticalAlignment="Top" Background="#D9110B0E" BorderBrush="#FF78303A" BorderThickness="0,0,0,1" Padding="24,14">
             <Grid>
                 <Grid.ColumnDefinitions>

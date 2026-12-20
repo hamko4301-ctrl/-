@@ -28,7 +28,7 @@ public sealed class ResetWindow : Window
         Background = new SolidColorBrush(Color.FromRgb(17, 19, 23));
         Foreground = Brushes.White;
         var panel = new StackPanel { Margin = new Thickness(34), MaxWidth = 650, HorizontalAlignment = HorizontalAlignment.Center };
-        panel.Children.Add(new TextBlock { Text = "PHOENIX / DATA RESET", FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(220, 65, 78)), FontWeight = FontWeights.Bold });
+        panel.Children.Add(new TextBlock { Text = "PHOENIX / DATA RESET  ·  By Hamko", FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(220, 65, 78)), FontWeight = FontWeights.Bold });
         panel.Children.Add(new TextBlock { Text = "Сброс базы данных", FontSize = 30, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 12) });
         panel.Children.Add(new TextBlock { Text = "Утилита восстановления доступа к Феникс-Баган. Выполняйте операцию только если действительно хотите начать работу с чистой базой.", FontSize = 15, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gainsboro, Margin = new Thickness(0, 0, 0, 18) });
         var warning = new Border { Background = new SolidColorBrush(Color.FromRgb(55, 27, 31)), BorderBrush = new SolidColorBrush(Color.FromRgb(170, 48, 61)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 18) };

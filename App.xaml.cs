@@ -8,6 +8,7 @@ public partial class App : Application
 {
     private AutomaticBackupService? _backupService;
     private AtolWebRequestsFiscalProvider? _atolFiscalProvider;
+    private SplashWindow? _startupSplash;
 
     private void Application_Startup(object sender, StartupEventArgs e)
     {
@@ -110,8 +111,18 @@ public partial class App : Application
         }
 #endif
 
+        var firstLaunchMarker = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FeniksBagan", "first-launch-completed.flag");
+        bool isFirstLaunch = !File.Exists(firstLaunchMarker);
+
         try
         {
+            if (isFirstLaunch)
+            {
+                _startupSplash = new SplashWindow();
+                _startupSplash.Show();
+                await Task.Delay(1400);
+            }
+
             Database.Initialize();
             _atolFiscalProvider = AtolWebRequestsFiscalProvider.TryCreateFromSettings();
             FiscalOperationCoordinator.ConfigureProductionProvider(_atolFiscalProvider);
@@ -129,9 +140,18 @@ public partial class App : Application
                     "Проверка принтеров", MessageBoxButton.OK, MessageBoxImage.Warning);
             Window w = UserRepository.HasAdministrator() ? new LoginWindow() : new FirstRunWindow();
             MainWindow = w; w.Show();
+            if (isFirstLaunch)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(firstLaunchMarker)!);
+                File.WriteAllText(firstLaunchMarker, DateTimeOffset.UtcNow.ToString("O"));
+            }
+            _startupSplash?.Close();
+            _startupSplash = null;
         }
         catch (Exception ex)
         {
+            _startupSplash?.Close();
+            _startupSplash = null;
             SystemDiagnosticsRepository.WriteEvent("FATAL", "Startup", "Не удалось безопасно запустить приложение", ex);
             MessageBox.Show("Не удалось безопасно открыть базу данных. Программа не будет запускаться, чтобы не повредить данные.\n\n" + ex.Message +
                 "\n\nПроверьте резервные копии и журнал диагностики.", "Ошибка запуска", MessageBoxButton.OK, MessageBoxImage.Error);

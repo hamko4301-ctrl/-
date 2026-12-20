@@ -1,6 +1,6 @@
 #define MyAppName "Феникс-Баган"
 #define MyAppVersion "1.0.0"
-#define MyAppPublisher "FeniksBagan"
+#define MyAppPublisher "By Hamko"
 #define MyAppExeName "FeniksBagan.exe"
 #define KktSettingsExeName "KKT ATOL SETTINGS.exe"
 
