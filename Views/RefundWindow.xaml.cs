@@ -32,6 +32,14 @@ public partial class RefundWindow : Window
         OrderText.Text = $"Заказ {_summary.OrderNumber}";
         TotalsText.Text = $"Оплачено: {_summary.Paid:N2} ₽     Возвращено: {_summary.Refunded:N2} ₽";
         AvailableText.Text = $"Доступно к возврату: {_summary.Refundable:N2} ₽";
+        var methodBalances = RefundRepository.GetRefundableMethodBalances(_user, _orderId);
+        var transferOption = MethodBox.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string?)x.Tag == "Transfer");
+        if (transferOption is not null)
+            transferOption.Visibility = methodBalances.TryGetValue("Transfer", out var transferAvailable) && transferAvailable > 0m
+                ? Visibility.Visible : Visibility.Collapsed;
+        if (TransferSplitBox is not null)
+            TransferSplitBox.Visibility = methodBalances.TryGetValue("Transfer", out var transferSplitAvailable) && transferSplitAvailable > 0m
+                ? Visibility.Visible : Visibility.Collapsed;
         HistoryList.ItemsSource = _summary.History.Select(x =>
             $"{x.CreatedAt:dd.MM.yyyy HH:mm} · {x.Amount:N2} ₽ · {MethodName(x.Method)} · {x.CashierName} · {x.Reason}").ToArray();
         ItemsGrid.ItemsSource = RefundRepository.GetRefundableItems(_user, _orderId).Where(x => x.AvailableQuantity > 0)
@@ -88,12 +96,10 @@ public partial class RefundWindow : Window
         decimal amount = 0m;
         var method = (MethodBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Cash";
         IReadOnlyList<RefundSplitEntry>? splits = null;
-        if (method == "Mixed" && selectedItems.Length > 0)
-        { MessageBox.Show("Для возврата выбранных блюд используйте один способ возврата. Смешанный способ доступен для возврата по сумме.", "Возврат", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         if (method == "Mixed")
         {
             var parts = new List<RefundSplitEntry>();
-            foreach (var pair in new[] { ("Cash", CashSplitBox.Text), ("Card", CardSplitBox.Text), ("Transfer", TransferSplitBox.Text) })
+            foreach (var pair in new[] { ("Cash", CashSplitBox.Text), ("Card", CardSplitBox.Text), ("Transfer", TransferSplitBox.Visibility == Visibility.Visible ? TransferSplitBox.Text : string.Empty) })
             {
                 if (string.IsNullOrWhiteSpace(pair.Item2)) continue;
                 if (!decimal.TryParse(pair.Item2.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var part) || part < 0m)
@@ -112,6 +118,14 @@ public partial class RefundWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show(ex.Message, "Не удалось рассчитать возврат", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        if (method == "Mixed" && (splits is null || splits.Count < 2 ||
+            decimal.Round(splits.Sum(x => x.Amount), 2, MidpointRounding.AwayFromZero) != confirmationAmount))
+        {
+            MessageBox.Show("Суммы частей смешанного возврата должны точно равняться рассчитанной сумме.", "Смешанный возврат",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
