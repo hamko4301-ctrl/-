@@ -14,7 +14,7 @@ namespace FeniksBagan.Data;
 /// Production adapter for the local ATOL DTO 10 WebRequests queue.
 /// It never retries a request after an ambiguous response; the fiscal coordinator reconciles by the stable UUID.
 /// </summary>
-public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IDisposable
+public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IFiscalShiftProvider, IDisposable
 {
     private readonly HttpClient _client;
     private readonly Uri _apiBase;
@@ -183,6 +183,138 @@ public sealed class AtolWebRequestsFiscalProvider : IFiscalProvider, IDisposable
                 ErrorCode: "ATOL_CHECK_FAILED", ErrorMessage: ex.Message);
         }
     }
+
+    public void EnsureShiftOpen(long internalShiftId)
+    {
+        lock (_shiftSync)
+        {
+            var stateJson = ExecuteAuxiliaryTask("getShiftStatus", internalShiftId);
+            var state = ReadShiftState(stateJson);
+            if (state == "opened") return;
+            if (state == "expired")
+            {
+                var closed = ExecuteAuxiliaryTask("closeShift", internalShiftId);
+                EnsureShiftFiscalDocument(closed, "закрытие просроченной смены");
+                SystemDiagnosticsRepository.WriteEvent("WARN", "ATOLShift",
+                    "Просроченная смена АТОЛ закрыта перед открытием новой.");
+            }
+            else if (state != "closed")
+                throw new InvalidOperationException("Не удалось достоверно определить состояние фискальной смены АТОЛ: " + state);
+
+            var opened = ExecuteAuxiliaryTask("openShift", internalShiftId);
+            EnsureShiftFiscalDocument(opened, "открытие смены");
+            SystemDiagnosticsRepository.WriteEvent("INFO", "ATOLShift",
+                "Фискальная смена АТОЛ открыта для внутренней смены №" + internalShiftId.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    public void CloseShift(long internalShiftId)
+    {
+        lock (_shiftSync)
+        {
+            var stateJson = ExecuteAuxiliaryTask("getShiftStatus", internalShiftId);
+            var state = ReadShiftState(stateJson);
+            if (state == "closed") return;
+            if (state is not ("opened" or "expired"))
+                throw new InvalidOperationException("Нельзя закрыть внутреннюю смену: состояние смены АТОЛ неизвестно (" + state + ").");
+            var closed = ExecuteAuxiliaryTask("closeShift", internalShiftId);
+            EnsureShiftFiscalDocument(closed, "закрытие смены");
+            SystemDiagnosticsRepository.WriteEvent("INFO", "ATOLShift",
+                "Фискальная смена АТОЛ закрыта для внутренней смены №" + internalShiftId.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    private string ExecuteAuxiliaryTask(string taskType, long internalShiftId)
+    {
+        var task = new Dictionary<string, object?>
+        {
+            ["type"] = taskType,
+            ["operator"] = new { name = _operatorName, vatin = _operatorInn }
+        };
+        var taskJson = JsonSerializer.Serialize(task);
+        var key = taskType == "getShiftStatus"
+            ? "atol-shift-status:" + internalShiftId.ToString(CultureInfo.InvariantCulture) + ":" + Guid.NewGuid().ToString("N")
+            : "atol-shift:" + internalShiftId.ToString(CultureInfo.InvariantCulture) + ":" + taskType;
+        var uuid = CreateStableUuid(key, FiscalRepository.ComputeSnapshotHash(taskJson));
+        var envelope = JsonSerializer.Serialize(new
+        {
+            deviceID = _deviceId,
+            uuid,
+            request = new[] { task }
+        });
+
+        using (var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_apiBase, "requests")))
+        {
+            request.Content = new StringContent(envelope, Encoding.UTF8, "application/json");
+            using var accepted = _client.Send(request);
+            var acceptedBody = accepted.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (accepted.StatusCode != HttpStatusCode.Created)
+                throw new InvalidOperationException("АТОЛ не подтвердил задание " + taskType + " (HTTP " +
+                    (int)accepted.StatusCode + "). " + Limit(acceptedBody));
+        }
+
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            using var response = _client.GetAsync(new Uri(_apiBase, "requests/" + Uri.EscapeDataString(uuid))).GetAwaiter().GetResult();
+            var body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                Thread.Sleep(500);
+                continue;
+            }
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException("Не удалось получить результат задания " + taskType +
+                    " АТОЛ (HTTP " + (int)response.StatusCode + "). " + Limit(body));
+
+            using var json = JsonDocument.Parse(body);
+            var first = FirstTaskResult(json.RootElement);
+            var status = GetString(first, "status");
+            if (string.Equals(status, "inProgress", StringComparison.OrdinalIgnoreCase))
+            {
+                Thread.Sleep(500);
+                continue;
+            }
+            if (!string.Equals(status, "ready", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("АТОЛ не подтвердил задание " + taskType + ". " + Limit(body));
+
+            var result = first.TryGetProperty("result", out var resultElement) ? resultElement : first;
+            return result.GetRawText();
+        }
+        throw new InvalidOperationException("Истекло время ожидания результата задания " + taskType +
+            ". Повторная команда автоматически не отправляется.");
+    }
+
+    private static JsonElement FirstTaskResult(JsonElement root)
+    {
+        if (root.TryGetProperty("results", out var results) &&
+            results.ValueKind == JsonValueKind.Array && results.GetArrayLength() > 0)
+            return results[0];
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("status", out _))
+            return root;
+        throw new InvalidOperationException("АТОЛ вернул пустой результат задания.");
+    }
+
+    private static string ReadShiftState(string resultJson)
+    {
+        using var json = JsonDocument.Parse(resultJson);
+        if (!json.RootElement.TryGetProperty("shiftStatus", out var shiftStatus))
+            throw new InvalidOperationException("АТОЛ не вернул объект shiftStatus.");
+        return GetString(shiftStatus, "state") ?? GetString(shiftStatus, "status") ?? "unknown";
+    }
+
+    private static void EnsureShiftFiscalDocument(string resultJson, string action)
+    {
+        using var json = JsonDocument.Parse(resultJson);
+        var root = json.RootElement;
+        var fiscalParams = root.TryGetProperty("fiscalParams", out var fp) ? fp : root;
+        var fd = GetString(fiscalParams, "fiscalDocumentNumber");
+        var sign = GetString(fiscalParams, "fiscalDocumentSign");
+        if (string.IsNullOrWhiteSpace(fd) || string.IsNullOrWhiteSpace(sign))
+            throw new InvalidOperationException("АТОЛ не вернул фискальные реквизиты при операции: " + action +
+                ". Требуется сверка по журналу ККТ; дальнейшие финансовые операции будут заблокированы.");
+    }
+
+    private readonly object _shiftSync = new();
 
     private FiscalProviderCheckResult ReadQueuedResult(string uuid)
     {
