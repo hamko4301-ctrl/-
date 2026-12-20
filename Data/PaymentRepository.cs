@@ -382,6 +382,14 @@ public static class PaymentRepository
         var current=ReadSummary(c,tx,orderId);
         if(current is null) throw new InvalidOperationException("Заказ не найден.");
         if(current.PaymentStatus == "Refunded") throw new InvalidOperationException("Заказ полностью возвращён. Для нового расчёта создайте отдельный заказ.");
+        using (var issued = c.CreateCommand())
+        {
+            issued.Transaction = tx;
+            issued.CommandText = "SELECT HandoverStatus FROM Orders WHERE Id=$id";
+            issued.Parameters.AddWithValue("$id", orderId);
+            if (string.Equals(Convert.ToString(issued.ExecuteScalar(), CultureInfo.InvariantCulture), "Issued", StringComparison.Ordinal))
+                throw new InvalidOperationException("Выданный заказ нельзя доплачивать. Возвраты оформляются отдельно.");
+        }
         using (var cancelled = c.CreateCommand())
         {
             cancelled.Transaction=tx;
