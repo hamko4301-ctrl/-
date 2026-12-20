@@ -72,6 +72,7 @@
           <ComboBoxItem Content="НДС 7%" Tag="vat7"/>
           <ComboBoxItem Content="НДС 10%" Tag="vat10"/>
           <ComboBoxItem Content="НДС 20%" Tag="vat20"/>
+          <ComboBoxItem Content="НДС 22%" Tag="vat22"/>
          </ComboBox>
          <TextBlock Text="Предмет расчёта для блюд"/>
          <ComboBox x:Name="FiscalSubjectTypeBox" Margin="0,4,0,10">
