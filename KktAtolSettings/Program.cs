@@ -144,11 +144,11 @@ internal sealed class MainWindow : Window
         stack.Children.Add(Panel("РЕКВИЗИТЫ МЕСТА РАСЧЁТА", MakeGrid(
             ("Адрес места расчёта", _address), ("Место расчёта / торговый объект", _place),
             ("E-mail для электронных чеков", _email), ("Телефон для электронных чеков", _phone))));
-        stack.Children.Add(Panel("АВТОРИЗАЦИЯ WEBREQUESTS (ЕСЛИ ВКЛЮЧЕНА)", MakeGrid(
+        stack.Children.Add(Panel("АВТОРИЗАЦИЯ WEBREQUESTS (ОБЯЗАТЕЛЬНА)", MakeGrid(
             ("Логин WebRequests", _login), ("Пароль WebRequests", _password))));
         stack.Children.Add(new TextBlock { Text = "ДИАГНОСТИКА", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brush("#FF8994"), Margin = new Thickness(4, 12, 4, 6) });
         stack.Children.Add(_status); stack.Children.Add(_details);
-        stack.Children.Add(new TextBlock { Text = "Автоматически определяются только данные, которые реально возвращает служба/ККТ. Налоговый режим, НДС и предмет расчёта не угадываются и не меняются без подтверждения по документам ИП и регистрации ККТ. Утилита не открывает смену, не печатает и не отправляет реальные фискальные чеки.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0"), Margin = new Thickness(4, 12, 4, 16) });
+        stack.Children.Add(new TextBlock { Text = "WebRequests устанавливается отдельным компонентом драйвера АТОЛ и требует учётные данные Basic Auth; проверьте наличие лицензии WebRequests. Автоматически определяются только данные, которые реально возвращает служба/ККТ. Налоговый режим, НДС и предмет расчёта не угадываются и не меняются без подтверждения по документам ИП и регистрации ККТ. Диагностика выполняет только запросы чтения: не открывает/закрывает смену, не печатает и не отправляет фискальные чеки.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0"), Margin = new Thickness(4, 12, 4, 16) });
         body.Content = stack; root.Children.Add(body);
         return root;
     }
@@ -329,6 +329,7 @@ internal sealed class MainWindow : Window
             throw new InvalidOperationException($"WebRequests не принял диагностическое задание ({(int)accepted.StatusCode}): {acceptedBody}");
 
         string resultJson = acceptedBody;
+        var completed = false;
         for (var attempt = 0; attempt < 30; attempt++)
         {
             using var poll = await client.GetAsync(root + "requests/" + Uri.EscapeDataString(requestId));
@@ -337,15 +338,18 @@ internal sealed class MainWindow : Window
                 throw new InvalidOperationException($"Не удалось получить результат диагностики ({(int)poll.StatusCode}): {resultJson}");
 
             using var document = JsonDocument.Parse(resultJson);
-            if (!document.RootElement.TryGetProperty("results", out var results) ||
-                results.ValueKind != JsonValueKind.Array || results.GetArrayLength() == 0)
-                break;
-            var inProgress = results.EnumerateArray().Any(item =>
-                item.TryGetProperty("status", out var status) &&
-                string.Equals(status.GetString(), "inProgress", StringComparison.OrdinalIgnoreCase));
-            if (!inProgress) break;
+            if (document.RootElement.TryGetProperty("results", out var results) &&
+                results.ValueKind == JsonValueKind.Array && results.GetArrayLength() > 0)
+            {
+                var inProgress = results.EnumerateArray().Any(item =>
+                    item.TryGetProperty("status", out var status) &&
+                    string.Equals(status.GetString(), "inProgress", StringComparison.OrdinalIgnoreCase));
+                if (!inProgress) { completed = true; break; }
+            }
             await Task.Delay(1000);
         }
+        if (!completed)
+            throw new TimeoutException("АТОЛ WebRequests не завершил диагностическое задание за 30 секунд. Повторите проверку позже.");
 
         using var final = JsonDocument.Parse(resultJson);
         var report = new StringBuilder();
