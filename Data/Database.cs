@@ -747,6 +747,34 @@ BEGIN SELECT RAISE(ABORT,'Manual fiscal confirmations are audit records and cann
         }
     }
 
+        if (version < 22)
+        {
+            using var tx = c.BeginTransaction();
+            AddColumnIfMissing(c, tx, "Orders", "ShiftId", "INTEGER REFERENCES Shifts(Id)");
+            using (var backfill = c.CreateCommand())
+            {
+                backfill.Transaction = tx;
+                backfill.CommandText = @"UPDATE Orders
+SET ShiftId = (
+    SELECT s.Id FROM Shifts s
+    WHERE datetime(Orders.CreatedAt) >= datetime(s.OpenedAt)
+      AND (s.ClosedAt IS NULL OR datetime(Orders.CreatedAt) <= datetime(s.ClosedAt))
+    ORDER BY s.Id DESC LIMIT 1
+)
+WHERE ShiftId IS NULL;";
+                backfill.ExecuteNonQuery();
+            }
+            using var indexes = c.CreateCommand();
+            indexes.Transaction = tx;
+            indexes.CommandText = "CREATE INDEX IF NOT EXISTS IX_Orders_Shift ON Orders(ShiftId,IsCancelled);";
+            indexes.ExecuteNonQuery();
+            using var setVersion = c.CreateCommand();
+            setVersion.Transaction = tx;
+            setVersion.CommandText = "PRAGMA user_version=22;";
+            setVersion.ExecuteNonQuery();
+            tx.Commit();
+        }
+
     private static void AddColumnIfMissing(SqliteConnection connection, SqliteTransaction tx,
         string table, string column, string definition)
     {
