@@ -333,6 +333,90 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         return doc;
     }
 
+    private static FlowDocument BuildClientReceiptDocument(OrderDetails o, ReceiptPrinterSetting setting,
+        ClientReceiptLayout layout, OrderPaymentSummary? paymentSummary)
+    {
+        var doc = NewDocument(setting);
+        var paid = paymentSummary?.Paid ?? 0m;
+        var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
+        foreach (var element in layout.ElementOrder.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            switch (element)
+            {
+                case "Logo":
+                    if (layout.ShowLogo) AddReceiptImage(doc, setting.LogoPath, setting, 62);
+                    break;
+                case "VenueName":
+                    if (layout.ShowVenueName) AddLine(doc, layout.VenueName, true, setting, setting.FontSize + 2);
+                    break;
+                case "Title":
+                    if (layout.ShowTitle) AddLine(doc, "Ваш заказ", true, setting, setting.FontSize + 4);
+                    break;
+                case "Guest":
+                    if (layout.ShowGuest) AddLine(doc, o.Guest, true, setting);
+                    break;
+                case "Pickup":
+                    if (layout.ShowPickup)
+                    {
+                        AddLine(doc, "Дата и время выдачи", false, setting);
+                        AddLine(doc, FormatPickupDate(o.PickupDate) + " · " + o.PickupTime, true, setting);
+                    }
+                    break;
+                case "Items":
+                    if (layout.ShowItems)
+                    {
+                        AddLine(doc, "СОСТАВ ЗАКАЗА", true, setting);
+                        foreach (var item in o.Items)
+                        {
+                            AddLine(doc, item.Name + " × " + item.Quantity, true, setting);
+                            AddLine(doc, item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting);
+                        }
+                    }
+                    break;
+                case "Total":
+                    if (layout.ShowTotal) AddLine(doc, "Сумма заказа: " + o.Total.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting);
+                    break;
+                case "Prepayment":
+                    if (layout.ShowPrepayment && paid > 0m) AddLine(doc, "Предоплата: " + paid.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting);
+                    break;
+                case "Balance":
+                    if (layout.ShowBalance) AddLine(doc, "Остаток: " + remaining.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting);
+                    break;
+                case "Qr":
+                    if (layout.ShowQr) AddReceiptImage(doc, layout.QrPath, setting, 110);
+                    break;
+                case "Address":
+                    if (layout.ShowAddress && !string.IsNullOrWhiteSpace(layout.VenueAddress))
+                        AddLine(doc, layout.VenueAddress, false, setting);
+                    break;
+                case "Thanks":
+                    if (layout.ShowThanks && !string.IsNullOrWhiteSpace(layout.ThankYou))
+                        AddLine(doc, layout.ThankYou, true, setting);
+                    break;
+            }
+        }
+        return doc;
+    }
+
+    private static void AddReceiptImage(FlowDocument doc, string? path, ReceiptPrinterSetting setting, double maxHeight)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad;
+            image.UriSource = new Uri(Path.GetFullPath(path)); image.EndInit(); image.Freeze();
+            var paragraph = new Paragraph { TextAlignment = Align(setting.TextAlignment), Margin = new Thickness(0, 2, 0, 5) };
+            paragraph.Inlines.Add(new InlineUIContainer(new Image
+            {
+                Source = image, MaxHeight = maxHeight,
+                MaxWidth = setting.PaperWidthMm == 58 ? 130 : 190, Stretch = Stretch.Uniform
+            }));
+            doc.Blocks.Add(paragraph);
+        }
+        catch { /* Повреждённое изображение не должно блокировать печать текста. */ }
+    }
+
     private static FlowDocument BuildOrderDocument(OrderDetails o, ReceiptPrinterSetting setting, string type, PaymentEntry? payment)
     {
         var isKitchen = type == "Kitchen";
