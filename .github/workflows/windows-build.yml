@@ -24,6 +24,14 @@ jobs:
         run: dotnet restore FeniksBagan.csproj
       - name: Build Release
         run: dotnet build FeniksBagan.csproj --configuration Release --no-restore
+      - name: Publish Windows x64
+        run: dotnet publish FeniksBagan.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=false -o artifacts/FeniksBagan-win-x64
+      - name: Upload Windows x64 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeniksBagan-win-x64
+          path: artifacts/FeniksBagan-win-x64/
+          if-no-files-found: error
       - name: Build Debug
         run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
       - name: Fiscal core smoke test
