@@ -31,9 +31,9 @@ internal sealed class MainWindow : Window
     private readonly TextBox _model = Field("АТОЛ 77Ф");
     private readonly TextBox _cashier = Field("");
     private readonly TextBox _inn = Field("");
-    private readonly TextBox _tax = Field("ПСН — патент");
-    private readonly TextBox _vat = Field("");
-    private readonly TextBox _subject = Field("");
+    private readonly ComboBox _tax = Choice(("Патент (ПСН)", "patent"), ("Общая система (ОСН)", "osn"), ("УСН — доходы", "usn_income"), ("УСН — доходы минус расходы", "usn_income_outcome"), ("ЕСХН", "esn"), ("НПД", "npd"), ("АвтоУСН", "auto_usn"));
+    private readonly ComboBox _vat = Choice(("Не выбрано", ""), ("Без НДС", "none"), ("НДС 0%", "vat0"), ("НДС 5%", "vat5"), ("НДС 7%", "vat7"), ("НДС 10%", "vat10"), ("НДС 20%", "vat20"));
+    private readonly ComboBox _subject = Choice(("Не выбрано", ""), ("Товар", "commodity"), ("Продукция", "product"), ("Услуга", "service"), ("Работа", "job"));
     private readonly TextBox _address = Field("");
     private readonly TextBox _place = Field("");
     private readonly TextBox _email = Field("");
@@ -118,6 +118,20 @@ internal sealed class MainWindow : Window
     }
 
     private static TextBox Field(string value) => new() { Text = value, Height = 38, FontSize = 16, Padding = new Thickness(8, 5, 8, 5), Background = Brush("#171014"), Foreground = Brushes.White, BorderBrush = Brush("#75404A") };
+    private static ComboBox Choice(params (string Label, string Value)[] items)
+    {
+        var box = new ComboBox { Height = 38, FontSize = 16, Background = Brush("#171014"), Foreground = Brushes.White, BorderBrush = Brush("#75404A") };
+        foreach (var item in items) box.Items.Add(new ComboBoxItem { Content = item.Label, Tag = item.Value });
+        box.SelectedIndex = 0; return box;
+    }
+    private static string SelectedTag(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
+    private static void SetChoice(ComboBox box, Dictionary<string, string> values, string key, string fallback)
+    {
+        var selected = values.TryGetValue(key, out var value) ? value : fallback;
+        foreach (ComboBoxItem item in box.Items)
+            if (string.Equals(item.Tag?.ToString(), selected, StringComparison.OrdinalIgnoreCase)) { box.SelectedItem = item; return; }
+        box.SelectedIndex = 0;
+    }
     private static Button ActionButton(string text) => new() { Content = text, Height = 44, MinWidth = 190, Margin = new Thickness(5), Padding = new Thickness(12, 5, 12, 5), Background = Brush("#4A1723"), Foreground = Brushes.White, BorderBrush = Brush("#FF5968"), FontWeight = FontWeights.Bold };
     private static SolidColorBrush Brush(string color) => new((Color)ColorConverter.ConvertFromString(color));
 
@@ -134,8 +148,8 @@ internal sealed class MainWindow : Window
             Set(_host, values, "AtolHost", "127.0.0.1"); Set(_port, values, "AtolPort", "16732");
             Set(_deviceId, values, "AtolDeviceId", ""); Set(_model, values, "AtolModel", "АТОЛ 77Ф");
             Set(_cashier, values, "AtolOperatorName", ""); Set(_inn, values, "AtolOperatorInn", "");
-            Set(_tax, values, "FiscalTaxSystem", "ПСН — патент"); Set(_vat, values, "FiscalVatMode", "");
-            Set(_subject, values, "FiscalSubjectType", ""); Set(_address, values, "AtolSettlementAddress", "");
+            SetChoice(_tax, values, "FiscalTaxSystem", "patent"); SetChoice(_vat, values, "FiscalVatMode", "");
+            SetChoice(_subject, values, "FiscalSubjectType", ""); Set(_address, values, "AtolSettlementAddress", "");
             Set(_place, values, "AtolSettlementPlace", ""); Set(_email, values, "AtolReceiptEmail", "");
             Set(_phone, values, "AtolReceiptPhone", ""); Set(_login, values, "AtolAuthUser", "");
             if (values.TryGetValue("AtolAuthPasswordProtected", out var protectedValue) && protectedValue.Length > 0)
@@ -254,8 +268,8 @@ internal sealed class MainWindow : Window
                 ["AtolHost"] = _host.Text.Trim(), ["AtolPort"] = port.ToString(),
                 ["AtolDeviceId"] = _deviceId.Text.Trim(), ["AtolModel"] = "ATOL_77F",
                 ["AtolConnection"] = "WebRequests", ["AtolOperatorName"] = _cashier.Text.Trim(),
-                ["AtolOperatorInn"] = _inn.Text.Trim(), ["FiscalTaxSystem"] = _tax.Text.Trim(),
-                ["FiscalVatMode"] = _vat.Text.Trim(), ["FiscalSubjectType"] = _subject.Text.Trim(),
+                ["AtolOperatorInn"] = _inn.Text.Trim(), ["FiscalTaxSystem"] = SelectedTag(_tax),
+                ["FiscalVatMode"] = SelectedTag(_vat), ["FiscalSubjectType"] = SelectedTag(_subject),
                 ["AtolSettlementAddress"] = _address.Text.Trim(), ["AtolSettlementPlace"] = _place.Text.Trim(),
                 ["AtolReceiptEmail"] = _email.Text.Trim(), ["AtolReceiptPhone"] = _phone.Text.Trim(),
                 ["AtolAuthUser"] = _login.Text.Trim(),
