@@ -92,7 +92,7 @@ internal sealed class MainWindow : Window
     private readonly TextBox _cashier = Field("");
     private readonly TextBox _inn = Field("");
     private readonly ComboBox _tax = Choice(("Патент (ПСН)", "patent"), ("Общая система (ОСН)", "osn"), ("УСН — доходы", "usn_income"), ("УСН — доходы минус расходы", "usn_income_outcome"), ("ЕСХН", "esn"), ("НПД", "npd"), ("АвтоУСН", "auto_usn"));
-    private readonly ComboBox _vat = Choice(("Не выбрано", ""), ("Без НДС", "none"), ("НДС 0%", "vat0"), ("НДС 5%", "vat5"), ("НДС 7%", "vat7"), ("НДС 10%", "vat10"), ("НДС 20%", "vat20"));
+    private readonly ComboBox _vat = Choice(("Не выбрано", ""), ("Без НДС", "none"), ("НДС 0%", "vat0"), ("НДС 5%", "vat5"), ("НДС 7%", "vat7"), ("НДС 10%", "vat10"), ("НДС 20%", "vat20"), ("НДС 22%", "vat22"));
     private readonly ComboBox _subject = Choice(("Не выбрано", ""), ("Товар", "commodity"), ("Продукция", "product"), ("Услуга", "service"), ("Работа", "job"));
     private readonly TextBox _address = Field("");
     private readonly TextBox _place = Field("");
