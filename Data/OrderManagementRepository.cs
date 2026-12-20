@@ -153,7 +153,7 @@ q.Parameters.AddWithValue("$id",orderId);
             var fiscalOperationId = FiscalRepository.CreateBalanceOperation(actor, orderId);
             FiscalOperationCoordinator.ProcessCreatedOperation(fiscalOperationId);
             var fiscalStatus = FiscalRepository.GetOperationStatus(fiscalOperationId);
-            if (!string.Equals(fiscalStatus, "Confirmed", StringComparison.Ordinal))
+            if (fiscalStatus is not ("Confirmed" or "ManuallyConfirmed"))
                 throw new InvalidOperationException("Выдача запрещена: окончательный фискальный чек не подтверждён. " +
                     FiscalRepository.GetUserStatusText("fiscal:balance:" + orderId.ToString(CultureInfo.InvariantCulture)));
         }
