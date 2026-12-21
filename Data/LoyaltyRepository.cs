@@ -62,24 +62,31 @@ public static class LoyaltyRepository
         new(true, true, FixedWelcomePercent, true, 5000m, 1m, 2000m, 1m,
             true, FixedBirthdayPercent, FixedBirthdayWindowDays, 30, 15m);
 
-    public static LoyaltySettings ReadSettings(IReadOnlyDictionary<string, string> values) =>
-        new(GetBool(values, "LoyaltyEnabled", true),
-            GetBool(values, "WelcomeDiscountEnabled", true),
-            GetDecimal(values, "WelcomeDiscountPercent", FixedWelcomePercent),
+    public static LoyaltySettings ReadSettings(IReadOnlyDictionary<string, string> values)
+    {
+        // Однократное восстановление ранее принудительно отключённых скидок.
+        // После первого сохранения пользовательские переключатели сохраняются штатно.
+        var restored = GetBool(values, "LoyaltyWelcomeBirthdayRestoredV1", false);
+        return new LoyaltySettings(
+            GetBool(values, "LoyaltyEnabled", true),
+            restored ? GetBool(values, "WelcomeDiscountEnabled", true) : true,
+            restored ? GetDecimal(values, "WelcomeDiscountPercent", FixedWelcomePercent) : FixedWelcomePercent,
             GetBool(values, "LoyaltyDiscountEnabled", true),
             GetDecimal(values, "LoyaltyThreshold", 5000m),
             GetDecimal(values, "LoyaltyInitialPercent", 1m),
             GetDecimal(values, "LoyaltyStepSpend", 2000m),
             GetDecimal(values, "LoyaltyStepPercent", 1m),
-            GetBool(values, "BirthdayDiscountEnabled", true),
-            GetDecimal(values, "BirthdayDiscountPercent", FixedBirthdayPercent),
-            GetInt(values, "BirthdayWindowDays", FixedBirthdayWindowDays),
+            restored ? GetBool(values, "BirthdayDiscountEnabled", true) : true,
+            restored ? GetDecimal(values, "BirthdayDiscountPercent", FixedBirthdayPercent) : FixedBirthdayPercent,
+            FixedBirthdayWindowDays,
             GetInt(values, "LoyaltyRollingDays", 30),
             GetDecimal(values, "LoyaltyMaximumPercent", 15m));
+    }
 
     public static Dictionary<string, string> SettingsValues(LoyaltySettings settings) => new(StringComparer.OrdinalIgnoreCase)
     {
         ["LoyaltyEnabled"] = settings.SystemEnabled ? "1" : "0",
+        ["LoyaltyWelcomeBirthdayRestoredV1"] = "1",
         ["WelcomeDiscountEnabled"] = settings.WelcomeEnabled ? "1" : "0",
         ["WelcomeDiscountPercent"] = FixedWelcomePercent.ToString("0.00", CultureInfo.InvariantCulture),
         ["LoyaltyDiscountEnabled"] = settings.LoyaltyEnabled ? "1" : "0",
