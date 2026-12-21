@@ -540,15 +540,16 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                 ConstantInt("LIBFPTR_SS_OPENED"), ConstantInt("LIBFPTR_SS_EXPIRED"), dateTime);
         }
 
-        public IEnumerable<(string? Number, string? FiscalSign, string? Marker, DateTime? DateTime, string Raw)> ReadRecentDocuments(int maximum)
+        public IReadOnlyList<(string? Number, string? FiscalSign, string? Marker, DateTime? DateTime, string Raw)> ReadRecentDocuments(int maximum)
         {
+            var documents = new List<(string? Number, string? FiscalSign, string? Marker, DateTime? DateTime, string Raw)>();
             SetParam(Constant("LIBFPTR_PARAM_FN_DATA_TYPE"), Constant("LIBFPTR_FNDT_LAST_DOCUMENT"));
             Check("fnQueryData");
             var lastNumber = Convert.ToInt32(Call("getParamInt", Constant("LIBFPTR_PARAM_DOCUMENT_NUMBER")), CultureInfo.InvariantCulture);
             for (var offset = 0; offset < Math.Clamp(maximum, 1, 100); offset++)
             {
                 var number = lastNumber - offset;
-                if (number <= 0) yield break;
+                if (number <= 0) break;
                 try
                 {
                     if (offset > 0)
@@ -563,14 +564,14 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                     var date = dateValue is DateTime dateTime ? dateTime : (DateTime?)null;
                     var marker = ReadDocumentMarker(number);
                     var raw = JsonSerializer.Serialize(new { documentNumber = actualNumber, fiscalSign = sign, marker, dateTime = date });
-                    yield return (actualNumber, sign, marker, date, raw);
+                    documents.Add((actualNumber, sign, marker, date, raw));
                 }
                 catch
                 {
                     // A missing/unreadable older document is not evidence that the operation was not created.
-                    continue;
                 }
             }
+            return documents;
         }
 
         private string? ReadDocumentMarker(int documentNumber)
