@@ -312,7 +312,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         }
     }
 
-    private static string BuildNativeTask(string envelope, string marker)
+    internal static string BuildNativeTask(string envelope, string marker)
     {
         var root = JsonNode.Parse(envelope) as JsonObject
             ?? throw new InvalidOperationException("Не удалось разобрать фискальный пакет АТОЛ.");
@@ -355,11 +355,13 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
     {
         try
         {
-            var last = session.ReadLastDocument();
-            return string.Equals(last.Marker, marker, StringComparison.Ordinal)
-                ? new FiscalDocumentResult(last.Number, last.FiscalSign, null, null,
-                    last.DateTime?.ToString("O", CultureInfo.InvariantCulture), last.Raw, false)
-                : null;
+            foreach (var candidate in session.ReadRecentDocuments(50))
+            {
+                if (!string.Equals(candidate.Marker, marker, StringComparison.Ordinal)) continue;
+                return new FiscalDocumentResult(candidate.Number, candidate.FiscalSign, null, null,
+                    candidate.DateTime?.ToString("O", CultureInfo.InvariantCulture), candidate.Raw, false);
+            }
+            return null;
         }
         catch { return null; }
     }
@@ -389,7 +391,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         element.TryGetProperty(property, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False
             ? value.GetBoolean() : null;
 
-    private static string CreateOperationMarker(string operationKey, string snapshotHash)
+    internal static string CreateOperationMarker(string operationKey, string snapshotHash)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(operationKey + "|" + snapshotHash));
         return "FB" + Convert.ToHexString(hash.AsSpan(0, 15));
@@ -538,18 +540,71 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                 ConstantInt("LIBFPTR_SS_OPENED"), ConstantInt("LIBFPTR_SS_EXPIRED"), dateTime);
         }
 
-        public (string? Number, string? FiscalSign, string? Marker, DateTime? DateTime, string Raw) ReadLastDocument()
+        public IEnumerable<(string? Number, string? FiscalSign, string? Marker, DateTime? DateTime, string Raw)> ReadRecentDocuments(int maximum)
         {
             SetParam(Constant("LIBFPTR_PARAM_FN_DATA_TYPE"), Constant("LIBFPTR_FNDT_LAST_DOCUMENT"));
             Check("fnQueryData");
-            var number = Convert.ToString(Call("getParamInt", Constant("LIBFPTR_PARAM_DOCUMENT_NUMBER")), CultureInfo.InvariantCulture);
-            var sign = Convert.ToString(Call("getParamString", Constant("LIBFPTR_PARAM_FISCAL_SIGN")), CultureInfo.InvariantCulture);
-            var dateValue = Call("getParamDateTime", Constant("LIBFPTR_PARAM_DATE_TIME"));
-            var date = dateValue is DateTime dateTime ? dateTime : (DateTime?)null;
-            string? marker = null;
-            try { marker = Convert.ToString(Call("getParamString", 1191), CultureInfo.InvariantCulture); } catch { }
-            var raw = JsonSerializer.Serialize(new { documentNumber = number, fiscalSign = sign, marker, dateTime = date });
-            return (number, sign, marker, date, raw);
+            var lastNumber = Convert.ToInt32(Call("getParamInt", Constant("LIBFPTR_PARAM_DOCUMENT_NUMBER")), CultureInfo.InvariantCulture);
+            for (var offset = 0; offset < Math.Clamp(maximum, 1, 100); offset++)
+            {
+                var number = lastNumber - offset;
+                if (number <= 0) yield break;
+                try
+                {
+                    if (offset > 0)
+                    {
+                        SetParam(Constant("LIBFPTR_PARAM_FN_DATA_TYPE"), Constant("LIBFPTR_FNDT_DOCUMENT_BY_NUMBER"));
+                        SetParam(Constant("LIBFPTR_PARAM_DOCUMENT_NUMBER"), number);
+                        Check("fnQueryData");
+                    }
+                    var actualNumber = Convert.ToString(Call("getParamInt", Constant("LIBFPTR_PARAM_DOCUMENT_NUMBER")), CultureInfo.InvariantCulture);
+                    var sign = Convert.ToString(Call("getParamString", Constant("LIBFPTR_PARAM_FISCAL_SIGN")), CultureInfo.InvariantCulture);
+                    var dateValue = Call("getParamDateTime", Constant("LIBFPTR_PARAM_DATE_TIME"));
+                    var date = dateValue is DateTime dateTime ? dateTime : (DateTime?)null;
+                    var marker = ReadDocumentMarker(number);
+                    var raw = JsonSerializer.Serialize(new { documentNumber = actualNumber, fiscalSign = sign, marker, dateTime = date });
+                    yield return (actualNumber, sign, marker, date, raw);
+                }
+                catch
+                {
+                    // A missing/unreadable older document is not evidence that the operation was not created.
+                    continue;
+                }
+            }
+        }
+
+        private string? ReadDocumentMarker(int documentNumber)
+        {
+            SetParam(Constant("LIBFPTR_PARAM_RECORDS_TYPE"), Constant("LIBFPTR_RT_FN_DOCUMENT_TLVS"));
+            SetParam(Constant("LIBFPTR_PARAM_DOCUMENT_NUMBER"), documentNumber);
+            Check("beginReadRecords");
+            var recordsId = Convert.ToString(Call("getParamString", Constant("LIBFPTR_PARAM_RECORDS_ID")), CultureInfo.InvariantCulture);
+            if (string.IsNullOrWhiteSpace(recordsId))
+                throw new InvalidOperationException("АТОЛ не вернул идентификатор чтения записей ФН.");
+
+            try
+            {
+                while (true)
+                {
+                    SetParam(Constant("LIBFPTR_PARAM_RECORDS_ID"), recordsId);
+                    var next = Call("readNextRecord");
+                    if (next is null || Convert.ToInt32(next, CultureInfo.InvariantCulture) != 0) break;
+                    var tagNumber = Convert.ToInt32(Call("getParamInt", Constant("LIBFPTR_PARAM_TAG_NUMBER")), CultureInfo.InvariantCulture);
+                    if (tagNumber != 1191) continue;
+                    var value = Convert.ToString(Call("getParamString", Constant("LIBFPTR_PARAM_TAG_VALUE")), CultureInfo.InvariantCulture);
+                    if (!string.IsNullOrWhiteSpace(value)) return value;
+                }
+                return null;
+            }
+            finally
+            {
+                try
+                {
+                    SetParam(Constant("LIBFPTR_PARAM_RECORDS_ID"), recordsId);
+                    Call("endReadRecords");
+                }
+                catch { }
+            }
         }
 
         private object? Constant(string name)

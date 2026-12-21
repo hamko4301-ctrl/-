@@ -31,6 +31,15 @@ public partial class App : Application
             return;
         }
 
+        if (string.Equals(Environment.GetEnvironmentVariable("FENIKSBAGAN_ATOL_NATIVE_PROVIDER_SMOKE_TEST"), "1", StringComparison.Ordinal))
+        {
+            var result = AtolNativeFiscalProviderSmokeTest.Run();
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "feniksbagan-atol-native-provider-smoke-result.txt"),
+                (result.Success ? "PASS" : "FAIL") + Environment.NewLine + result.Report);
+            Shutdown(result.Success ? 0 : -1);
+            return;
+        }
+
         if (string.Equals(Environment.GetEnvironmentVariable("FENIKSBAGAN_FISCAL_SHIFT_RECONCILIATION_SMOKE_TEST"), "1", StringComparison.Ordinal))
         {
             var result = FiscalShiftReconciliationSmokeTest.Run();
