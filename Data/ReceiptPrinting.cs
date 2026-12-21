@@ -351,7 +351,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         if (setting.ReceiptType == "Kitchen")
         {
             var logo = GetSettings().FirstOrDefault(x => x.ReceiptType == "Client")?.LogoPath;
-            AddReceiptImage(doc, logo, setting, 48);
+            AddReceiptImage(doc, ResolveLogoPath(logo), setting, 48);
             AddLine(doc, "КУХОННЫЙ ЧЕК", true, setting, 16);
             AddLine(doc, "ЗАКАЗ № ТЕСТ-001", true, setting, 23);
             AddLine(doc, "К ВЫДАЧЕ:", true, setting, 16);
@@ -380,7 +380,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         var doc = NewDocument(setting);
         var paid = paymentSummary?.Paid ?? 0m;
         var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
-        AddReceiptImage(doc, setting.LogoPath, setting, 58);
+        AddReceiptImage(doc, ResolveLogoPath(setting.LogoPath), setting, 58);
         AddClientLine(doc, layout.VenueName, true, setting, layout, 19);
         AddClientLine(doc, "ВАШ ЗАКАЗ", true, setting, layout, 23);
         AddClientLine(doc, "ЗАКАЗ № " + o.Number, true, setting, layout, 19);
@@ -414,6 +414,13 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             Margin = new Thickness(0, layout.LineSpacing / 2d, 0, layout.LineSpacing),
             TextAlignment = Align(setting.TextAlignment), KeepTogether = true
         });
+    }
+
+    private static string? ResolveLogoPath(string? configuredPath)
+    {
+        if (!string.IsNullOrWhiteSpace(configuredPath) && File.Exists(configuredPath)) return configuredPath;
+        var bundled = Path.Combine(AppContext.BaseDirectory, "Resources", "phoenix.png");
+        return File.Exists(bundled) ? bundled : null;
     }
 
     private static void AddReceiptImage(FlowDocument doc, string? path, ReceiptPrinterSetting setting, double maxHeight)
