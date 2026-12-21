@@ -27,6 +27,9 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
     private readonly object _sync = new();
     private NativeApiSession? _session;
 
+    public static string InitializationDiagnostic { get; private set; } = "Проверка Native API ещё не выполнялась.";
+    public static string ConnectionDiagnostic { get; private set; } = "USB-соединение с ККТ ещё не проверялось.";
+
     private AtolNativeFiscalProvider(AtolNativeApiRuntime runtime, string deviceIdentity,
         string taxSystem, string vatMode, string subjectType, string operatorName,
         string operatorInn, string settlementAddress, string settlementPlace)
@@ -48,11 +51,17 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
 
     public static AtolNativeFiscalProvider? TryCreateFromSettings()
     {
+        InitializationDiagnostic = "Проверка конфигурации Native API...";
+        ConnectionDiagnostic = "USB-соединение с ККТ ещё не проверялось.";
         try
         {
             var settings = SettingsRepository.GetAll();
             string Get(string key) => settings.TryGetValue(key, out var value) ? value.Trim() : string.Empty;
-            if (Get("AtolNativeFiscalProviderEnabled") != "1") return null;
+            if (Get("AtolNativeFiscalProviderEnabled") != "1")
+            {
+                InitializationDiagnostic = "Native API отключён в настройках ККТ. Включите Native API и перезапустите Феникс-Баган.";
+                return null;
+            }
 
             var deviceIdentity = Get("AtolDeviceId");
             var taxSystem = Get("FiscalTaxSystem");
@@ -62,22 +71,33 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             var operatorInn = Get("AtolOperatorInn");
             var address = Get("AtolSettlementAddress");
             var place = Get("AtolSettlementPlace");
-            if (string.IsNullOrWhiteSpace(deviceIdentity) ||
-                string.IsNullOrWhiteSpace(taxSystem) || string.IsNullOrWhiteSpace(vatMode) ||
-                string.IsNullOrWhiteSpace(subjectType) || string.IsNullOrWhiteSpace(operatorName) ||
-                string.IsNullOrWhiteSpace(address))
+            var missing = new List<string>();
+            if (string.IsNullOrWhiteSpace(deviceIdentity)) missing.Add("идентификатор ККТ");
+            if (string.IsNullOrWhiteSpace(taxSystem)) missing.Add("система налогообложения");
+            if (string.IsNullOrWhiteSpace(vatMode)) missing.Add("ставка НДС");
+            if (string.IsNullOrWhiteSpace(subjectType)) missing.Add("предмет расчёта");
+            if (string.IsNullOrWhiteSpace(operatorName)) missing.Add("кассир");
+            if (string.IsNullOrWhiteSpace(address)) missing.Add("адрес расчётов");
+            if (missing.Count > 0)
+            {
+                InitializationDiagnostic = "Не заполнены обязательные параметры: " + string.Join(", ", missing) + ".";
                 return null;
+            }
 
             _ = MapTaxSystem(taxSystem);
             _ = MapVat(vatMode);
             _ = MapSubject(subjectType);
             var runtime = AtolNativeApiRuntime.Find();
+            InitializationDiagnostic = "Комплект ATOL Native API найден; архитектура DLL совместима с процессом " +
+                (Environment.Is64BitProcess ? "x64" : "x86") + ". Проверяется USB-связь с ККТ.";
             return new AtolNativeFiscalProvider(runtime, deviceIdentity, taxSystem, vatMode,
                 subjectType, operatorName, operatorInn, address, place);
         }
         catch (Exception ex)
         {
+            InitializationDiagnostic = ex.GetType().Name + ": " + ex.Message;
             System.Diagnostics.Trace.TraceError("ATOL Native API provider configuration is unavailable: {0}", ex);
+            SystemDiagnosticsRepository.WriteEvent("ERROR", "ATOL Native API", "Не удалось инициализировать фискальный провайдер: " + ex.Message, ex);
             return null;
         }
     }
@@ -128,9 +148,11 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         {
             try
             {
+                // Connection diagnostics must not execute a JSON task. validateJson()
+                // depends on the vendor json_{type}.js script set and can fail with
+                // validateTask() missing even when USB and queryData work correctly.
+                // ReadShiftState uses the native queryData API and is read-only.
                 var session = GetSession();
-                var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
-                    JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
                 var shift = session.ReadShiftState();
                 var isOpen = shift.State switch
                 {
@@ -138,14 +160,20 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                     var value when value == shift.Opened || value == shift.Expired => true,
                     _ => (bool?)null
                 };
-                var error = shift.State == shift.Expired ? "expired" : readinessError;
+                var expired = shift.State == shift.Expired;
+                ConnectionDiagnostic = "USB: СВЯЗЬ УСТАНОВЛЕНА. ККТ отвечает через Native API; " +
+                    "состояние смены получено read-only queryData: " +
+                    (isOpen == true ? "открыта" : isOpen == false ? "закрыта" : "не определена") +
+                    ", номер " + shift.Number.ToString(CultureInfo.InvariantCulture) +
+                    (expired ? ". ВНИМАНИЕ: смена истекла." : ". Готовность ФН и JSON-скриптов отдельно не проверялась.");
                 return new AtolShiftStatus(true, isOpen, ProviderName, _deviceIdentity,
                     shift.Number.ToString(CultureInfo.InvariantCulture), OpenedAt: shift.DateTime,
-                    Error: error);
+                    Error: expired ? "expired" : null);
             }
             catch (Exception ex)
             {
                 ResetSession();
+                ConnectionDiagnostic = "USB: СВЯЗЬ НЕ ПОДТВЕРЖДЕНА. " + ex.GetType().Name + ": " + ex.Message;
                 return new AtolShiftStatus(false, null, ProviderName, _deviceIdentity, Error: ex.Message);
             }
         }

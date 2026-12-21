@@ -76,6 +76,40 @@ public static class SystemDiagnosticsRepository
         }
         catch (Exception ex) { result.Add(new("Последняя резервная копия", false, ex.Message)); }
 
+        var atolInitialization = AtolNativeFiscalProvider.InitializationDiagnostic;
+        var atolConnection = AtolNativeFiscalProvider.ConnectionDiagnostic;
+        var atolConnected = atolConnection.StartsWith("USB: СВЯЗЬ УСТАНОВЛЕНА", StringComparison.Ordinal);
+        result.Add(new("АТОЛ Native API · USB и состояние смены", atolConnected, atolInitialization + " " + atolConnection));
+
+        // WebRequests is a separate HTTP service. Probe only its read-only
+        // serverInfo/device endpoints; never send a fiscal JSON task here.
+        try
+        {
+            var settings = SettingsRepository.GetAll();
+            var webRequestsEnabled = settings.TryGetValue("AtolFiscalProviderEnabled", out var enabled) && enabled == "1";
+            if (!webRequestsEnabled)
+            {
+                result.Add(new("АТОЛ WebRequests · HTTP", true, "Провайдер WebRequests не включён; проверка пропущена."));
+            }
+            else
+            {
+                using var webRequests = AtolWebRequestsFiscalProvider.TryCreateFromSettings();
+                if (webRequests is null)
+                    result.Add(new("АТОЛ WebRequests · HTTP", false, "Провайдер включён, но конфигурация WebRequests неполная или недоступна."));
+                else
+                {
+                    var available = webRequests.IsAvailable;
+                    result.Add(new("АТОЛ WebRequests · HTTP", available,
+                        available ? "Служба serverInfo и выбранный Device ID отвечают." :
+                        "Не удалось получить успешный ответ от serverInfo или выбранного Device ID. JSON-валидация и фискальные команды не выполнялись."));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            result.Add(new("АТОЛ WebRequests · HTTP", false, ex.GetType().Name + ": " + ex.Message));
+        }
+
         var printerWarnings = ReceiptPrintingRepository.GetStartupWarnings();
         result.Add(new("Принтеры", printerWarnings.Count == 0, printerWarnings.Count == 0 ? "Ошибок конфигурации не обнаружено" : string.Join("; ", printerWarnings)));
         result.Add(new("Журнал событий", true, LogPath));

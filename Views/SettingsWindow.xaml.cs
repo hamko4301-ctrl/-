@@ -55,13 +55,13 @@ public partial class SettingsWindow : Window
         NotifyNewCheck.IsChecked=Get(d,"NotifyNewOrder","1")=="1";NotifyBeforeCheck.IsChecked=Get(d,"NotifyBeforeDue","1")=="1";NotifyDueCheck.IsChecked=Get(d,"NotifyDue","1")=="1";
         NotifyBeforeMinutesBox.Text=Get(d,"NotifyBeforeMinutes","10");NotifyRepeatMinutesBox.Text=Get(d,"NotifyRepeatMinutes","5");
         AutoBackupCheck.IsChecked=Get(d,"AutoBackupEnabled","1")=="1";
-        AtolHostBox.Text=Get(d,"AtolHost","127.0.0.1"); AtolPortBox.Text=Get(d,"AtolPort","16732"); AtolDeviceIdBox.Text=Get(d,"AtolDeviceId","");
+        AtolDeviceIdBox.Text=Get(d,"AtolDeviceId",""); AtolSettlementAddressBox.Text=Get(d,"AtolSettlementAddress",""); AtolSettlementPlaceBox.Text=Get(d,"AtolSettlementPlace","");
         AtolOperatorNameBox.Text=Get(d,"AtolOperatorName",""); AtolOperatorInnBox.Text=Get(d,"AtolOperatorInn","");
-        SelectTag(AtolModelBox,Get(d,"AtolModel","ATOL_77F")); SelectTag(AtolConnectionBox,Get(d,"AtolConnection","WebRequests"));
+        SelectTag(AtolModelBox,Get(d,"AtolModel","ATOL_77F")); SelectTag(AtolConnectionBox,"NativeApi");
         SelectTag(FiscalTaxSystemBox,Get(d,"FiscalTaxSystem","patent"));
         SelectTag(FiscalVatModeBox,Get(d,"FiscalVatMode",""));
         SelectTag(FiscalSubjectTypeBox,Get(d,"FiscalSubjectType",""));
-        AtolConnectionStatusText.Text=string.IsNullOrWhiteSpace(AtolDeviceIdBox.Text)?"Укажите Device ID из настроек WebRequests.":"Сохранённая конфигурация загружена; проверка связи с ККТ не выполнялась.";
+        AtolConnectionStatusText.Text=Get(d,"AtolNativeFiscalProviderEnabled","0")=="1"?"Native API выбран. Сохранённая конфигурация загружена; USB-связь ещё не проверялась.":"Заполните реквизиты ККТ и сохраните настройки для активации Native API.";
     }
     private static string Get(Dictionary<string,string>d,string k,string fallback)=>d.TryGetValue(k,out var v)?v:fallback;
     private static void SelectTag(ComboBox c,string tag){foreach(ComboBoxItem i in c.Items)if((string?)i.Tag==tag){c.SelectedItem=i;return;}c.SelectedIndex=0;}
@@ -113,108 +113,83 @@ public partial class SettingsWindow : Window
         }
          }
 
-    private void SaveAtolSettings()
+    private bool SaveAtolSettings()
     {
         try
         {
             RoleAccess.Require(_user, "Administrator");
-            var host = AtolHostBox.Text.Trim();
-            if (!IsLoopbackHost(host)) throw new InvalidOperationException("Для защиты пароля АТОЛ разрешено подключение только к localhost/127.0.0.1/::1.");
-            if (string.IsNullOrWhiteSpace(host) || host.Contains('/') || host.Contains('\\') || host.Contains(' '))
-                throw new InvalidOperationException("Укажите имя компьютера или IP-адрес службы WebRequests.");
-            if (!int.TryParse(AtolPortBox.Text.Trim(), out var port) || port is < 1 or > 65535)
-                throw new InvalidOperationException("Порт должен быть числом от 1 до 65535.");
             var deviceId = AtolDeviceIdBox.Text.Trim();
-            if (string.IsNullOrWhiteSpace(deviceId))
-                throw new InvalidOperationException("Укажите Device ID кассы из настроек АТОЛ WebRequests.");
+            var operatorName = AtolOperatorNameBox.Text.Trim();
             var operatorInn = AtolOperatorInnBox.Text.Trim();
             if (operatorInn.Length > 0 && (operatorInn.Length is not (10 or 12) || !operatorInn.All(char.IsDigit)))
                 throw new InvalidOperationException("ИНН должен содержать 10 или 12 цифр.");
             var taxSystem = (FiscalTaxSystemBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
             var vatMode = (FiscalVatModeBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
             var subjectType = (FiscalSubjectTypeBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "";
+            var address = AtolSettlementAddressBox.Text.Trim();
+            var place = AtolSettlementPlaceBox.Text.Trim();
+            var nativeReady = !string.IsNullOrWhiteSpace(deviceId) &&
+                !string.IsNullOrWhiteSpace(operatorName) &&
+                !string.IsNullOrWhiteSpace(taxSystem) &&
+                !string.IsNullOrWhiteSpace(vatMode) &&
+                !string.IsNullOrWhiteSpace(subjectType) &&
+                !string.IsNullOrWhiteSpace(address);
             SettingsRepository.Save(new Dictionary<string, string>
             {
                 ["AtolModel"] = (AtolModelBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "ATOL_77F",
-                ["AtolConnection"] = (AtolConnectionBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "WebRequests",
-                ["AtolHost"] = host,
-                ["AtolPort"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["AtolConnection"] = "NativeApi",
+                ["AtolNativeFiscalProviderEnabled"] = nativeReady ? "1" : "0",
                 ["AtolDeviceId"] = deviceId,
-                ["AtolOperatorName"] = AtolOperatorNameBox.Text.Trim(),
+                ["AtolOperatorName"] = operatorName,
                 ["AtolOperatorInn"] = operatorInn,
+                ["AtolSettlementAddress"] = address,
+                ["AtolSettlementPlace"] = place,
                 ["FiscalTaxSystem"] = taxSystem,
                 ["FiscalVatMode"] = vatMode,
                 ["FiscalSubjectType"] = subjectType
             });
-            var fiscalReady = !string.IsNullOrWhiteSpace(taxSystem) &&
-                !string.IsNullOrWhiteSpace(vatMode) && !string.IsNullOrWhiteSpace(subjectType);
-            AtolConnectionStatusText.Text = fiscalReady
-                ? "Настройки подключения и налоговые реквизиты сохранены. Выполните проверку связи с ККТ."
-                : "Параметры подключения сохранены. Для подготовки фискализации выберите НДС и предмет расчёта согласно регистрации ККТ.";
-            StatusText.Text = "Настройки кассы сохранены";
+            AtolConnectionStatusText.Text = nativeReady
+                ? "Настройки Native API сохранены. Перезапустите программу, затем выполните проверку USB-связи. Фискальные операции пока не выполняются."
+                : "Настройки сохранены, но Native API пока не активирован. Заполните идентификатор ККТ, ФИО кассира, адрес расчётов, НДС и предмет расчёта.";
+            StatusText.Text = nativeReady ? "Настройки Native API сохранены" : "Сохранены неполные настройки ККТ";
+            return true;
         }
         catch (Exception ex)
         {
             AtolConnectionStatusText.Text = "Не удалось сохранить: " + ex.Message;
             StatusText.Text = "Ошибка настроек кассы";
+            return false;
         }
     }
 
-    private static bool IsLoopbackHost(string host) =>
-        string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
-        (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address));
-
     private async void AtolTestConnection_Click(object sender, RoutedEventArgs e)
     {
-        var host = AtolHostBox.Text.Trim();
-        if (!int.TryParse(AtolPortBox.Text.Trim(), out var port) || port is < 1 or > 65535)
-        {
-            AtolConnectionStatusText.Text = "Укажите корректный порт от 1 до 65535.";
-            return;
-        }
-        var deviceId = AtolDeviceIdBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(deviceId))
-        {
-            AtolConnectionStatusText.Text = "Укажите адрес WebRequests и Device ID кассы.";
-            return;
-        }
-
-        AtolConnectionStatusText.Text = "Проверка службы WebRequests и выбранной ККТ…";
+        if (!SaveAtolSettings()) return;
+        AtolConnectionStatusText.Text = "Проверка прямого USB-подключения через ATOL Native API…";
+        AtolNativeFiscalProvider? provider = null;
         try
         {
-            var baseUri = new UriBuilder(Uri.UriSchemeHttp, host, port, "/api/v2/").Uri;
-            if (!IsLoopbackHost(host))
-                throw new InvalidOperationException("Basic Auth по HTTP разрешён только для локального WebRequests.");
-            var saved = SettingsRepository.GetAll();
-            if (!saved.TryGetValue("AtolAuthUser", out var login) || string.IsNullOrWhiteSpace(login) ||
-                !saved.TryGetValue("AtolAuthPasswordProtected", out var protectedPassword) || string.IsNullOrWhiteSpace(protectedPassword))
-                throw new InvalidOperationException("Учётные данные WebRequests не найдены. Сначала сохраните логин и пароль в утилите настройки АТОЛ.");
-            var password = Encoding.UTF8.GetString(ProtectedData.Unprotect(
-                Convert.FromBase64String(protectedPassword), null, DataProtectionScope.CurrentUser));
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
-                Convert.ToBase64String(Encoding.UTF8.GetBytes(login + ":" + password)));
-            using var serverResponse = await client.GetAsync(new Uri(baseUri, "serverInfo"));
-            if (!serverResponse.IsSuccessStatusCode)
-                throw new InvalidOperationException("WebRequests ответил " + (int)serverResponse.StatusCode + " " + serverResponse.ReasonPhrase + ".");
-            var serverJson = await serverResponse.Content.ReadAsStringAsync();
-            using var serverDoc = JsonDocument.Parse(serverJson);
-            var serverVersion = serverDoc.RootElement.TryGetProperty("version", out var version)
-                ? version.ToString()
-                : "версия не указана";
-
-            using var deviceResponse = await client.GetAsync(new Uri(baseUri, "devices/" + Uri.EscapeDataString(deviceId)));
-            if (!deviceResponse.IsSuccessStatusCode)
-                throw new InvalidOperationException("Служба отвечает, но Device ID '" + deviceId + "' не найден или недоступен. Ответ: " +
-                    (int)deviceResponse.StatusCode + " " + deviceResponse.ReasonPhrase + ".");
-            var deviceJson = await deviceResponse.Content.ReadAsStringAsync();
-            AtolConnectionStatusText.Text = "Связь подтверждена: WebRequests доступен (версия " + serverVersion +
-                "), выбранный Device ID отвечает. Это проверка API и устройства; фискальная операция и печать ещё не выполнялись.";
+            provider = await Task.Run(() => AtolNativeFiscalProvider.TryCreateFromSettings());
+            if (provider is null)
+            {
+                AtolConnectionStatusText.Text = "Native API не инициализирован: " + AtolNativeFiscalProvider.InitializationDiagnostic;
+                return;
+            }
+            var status = await Task.Run(() => provider.GetShiftStatus());
+            AtolConnectionStatusText.Text = status.IsAvailable
+                ? "NATIVE API: USB-СВЯЗЬ ПОДТВЕРЖДЕНА. ККТ отвечает напрямую; смена " +
+                    (status.IsOpen == true ? "открыта" : status.IsOpen == false ? "закрыта" : "не определена") +
+                    (status.Error == "expired" ? " (истекла)." : ".") +
+                    " Проверка только читает состояние, фискальные операции не выполнялись."
+                : "NATIVE API: USB-СВЯЗЬ НЕ ПОДТВЕРЖДЕНА. " + (status.Error ?? AtolNativeFiscalProvider.ConnectionDiagnostic);
         }
         catch (Exception ex)
         {
-            AtolConnectionStatusText.Text = "Проверка не пройдена: " + ex.Message +
-                " Проверьте драйвер ККТ, службу WebRequests, адрес, порт и Device ID.";
+            AtolConnectionStatusText.Text = "Ошибка Native API: " + ex.Message;
+        }
+        finally
+        {
+            provider?.Dispose();
         }
     }
 
@@ -368,7 +343,7 @@ public partial class SettingsWindow : Window
             "Menu" => new[] { ("Категории", "MenuCategories"), ("Блюда", "MenuDishes"), ("Модификаторы", "MenuModifiers"), ("Импорт Excel", "MenuImport") },
             "Guests" => new[] { ("Гости", "Guests"), ("Система лояльности", "Loyalty") },
             "Delivery" => new[] { ("Тарифы доставки", "DeliveryTariffs") },
-            "Printing" => new[] { ("Принтеры", "Printers"), ("Оборудование", "Equipment") },
+            "Printing" => new[] { ("Кухонный чек", "KitchenReceipt"), ("Гостевой чек", "ClientReceipt") },
             "Fiscal" => new[] { ("Фискализация и АТОЛ", "Fiscal"), ("Диагностика кассы", "CashDiagnostics") },
             _ => Array.Empty<(string, string)>()
         };
@@ -417,7 +392,9 @@ public partial class SettingsWindow : Window
         SectionDiagnostics.Visibility = section == "Diagnostics" ? Visibility.Visible : Visibility.Collapsed;
         SectionGuests.Visibility = section == "Guests" ? Visibility.Visible : Visibility.Collapsed;
         SectionLoyalty.Visibility = section == "Loyalty" ? Visibility.Visible : Visibility.Collapsed;
-        SectionPrinting.Visibility = section is "Printers" or "Equipment" ? Visibility.Visible : Visibility.Collapsed;
+        SectionPrinting.Visibility = section is "KitchenReceipt" or "ClientReceipt" ? Visibility.Visible : Visibility.Collapsed;
+        SectionHeader.Visibility = section is "KitchenReceipt" or "ClientReceipt" ? Visibility.Collapsed : Visibility.Visible;
+        if (section is "KitchenReceipt" or "ClientReceipt") PrinterSettings.ShowReceiptSection(section);
         SectionFiscal.Visibility = section is "Fiscal" or "CashDiagnostics" ? Visibility.Visible : Visibility.Collapsed;
         SectionStaff.Visibility = section == "Staff" ? Visibility.Visible : Visibility.Collapsed;
 
