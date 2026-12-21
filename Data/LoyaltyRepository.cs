@@ -39,24 +39,7 @@ public static class LoyaltyRepository
     public const decimal FixedBirthdayPercent = 5m;
     public const int FixedBirthdayWindowDays = 3;
 
-    public static LoyaltySettings GetSettings()
-    {
-        var values = SettingsRepository.GetAll();
-        return new LoyaltySettings(
-            GetBool(values, "LoyaltyEnabled", true),
-            GetBool(values, "WelcomeDiscountEnabled", true),
-            GetDecimal(values, "WelcomeDiscountPercent", FixedWelcomePercent),
-            GetBool(values, "LoyaltyDiscountEnabled", true),
-            GetDecimal(values, "LoyaltyThreshold", 5000m),
-            GetDecimal(values, "LoyaltyInitialPercent", 1m),
-            GetDecimal(values, "LoyaltyStepSpend", 2000m),
-            GetDecimal(values, "LoyaltyStepPercent", 1m),
-            GetBool(values, "BirthdayDiscountEnabled", true),
-            GetDecimal(values, "BirthdayDiscountPercent", FixedBirthdayPercent),
-            GetInt(values, "BirthdayWindowDays", FixedBirthdayWindowDays),
-            GetInt(values, "LoyaltyRollingDays", 30),
-            GetDecimal(values, "LoyaltyMaximumPercent", 15m));
-    }
+    public static LoyaltySettings GetSettings() => ReadSettings(SettingsRepository.GetAll());
 
     public static LoyaltySettings GetDefaultSettings() =>
         new(true, true, FixedWelcomePercent, true, 5000m, 1m, 2000m, 1m,
