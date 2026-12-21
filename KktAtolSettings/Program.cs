@@ -148,7 +148,7 @@ internal sealed class MainWindow : Window
     public MainWindow()
     {
         Title = "KKT ATOL SETTINGS — PHOENIX";
-        Width = 1120; Height = 900; MinWidth = 900; MinHeight = 700;
+        Width = 1180; Height = 700; MinWidth = 980; MinHeight = 600;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Brush("#0B080A"); Foreground = Brushes.White;
         Content = BuildUi();

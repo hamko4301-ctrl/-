@@ -148,9 +148,10 @@ public static class ReceiptPrintingRepository
         return queues
             .Select(q => q.Name?.Trim())
             .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
-            .ToArray()!;
+            .ToArray();
     }
 
     public static IReadOnlyList<ReceiptPrinterSetting> GetSettings()
