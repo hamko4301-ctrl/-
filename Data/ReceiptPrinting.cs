@@ -37,7 +37,7 @@ public static class ReceiptPrintingRepository
             Math.Clamp(ReadDouble(settings, "KitchenDishNameFontSize", 21), 17, 30),
             Math.Clamp(ReadDouble(settings, "KitchenQuantityFontSize", 28), 22, 38),
             Math.Clamp(ReadDouble(settings, "KitchenDetailsFontSize", 10), 8, 16),
-            !settings.TryGetValue("KitchenFrameEnabled", out var frame) || frame != "0",
+            false,
             Math.Clamp(ReadDouble(settings, "KitchenCardSpacing", 5), 0, 12));
     }
 
@@ -126,7 +126,7 @@ public static class ReceiptPrintingRepository
             ["KitchenDishNameFontSize"] = layout.DishNameFontSize.ToString(CultureInfo.InvariantCulture),
             ["KitchenQuantityFontSize"] = layout.QuantityFontSize.ToString(CultureInfo.InvariantCulture),
             ["KitchenDetailsFontSize"] = layout.DetailsFontSize.ToString(CultureInfo.InvariantCulture),
-            ["KitchenFrameEnabled"] = layout.FrameEnabled ? "1" : "0",
+            ["KitchenFrameEnabled"] = "0",
             ["KitchenCardSpacing"] = layout.CardSpacing.ToString(CultureInfo.InvariantCulture)
         });
     }
@@ -497,7 +497,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         {
             CellSpacing = 0,
             BorderBrush = Brushes.Black,
-            BorderThickness = new Thickness(1.4),
+            BorderThickness = new Thickness(0),
             Margin = new Thickness(0, layout.LineSpacing + 2, 0, layout.LineSpacing + 2)
         };
         table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
@@ -510,12 +510,12 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             var label = new TableCell(new Paragraph(new Run(item.Label))
             {
                 FontSize = size, FontWeight = FontWeights.Bold, Margin = new Thickness(0), KeepTogether = true
-            }) { Padding = new Thickness(5, 3, 4, 3), BorderThickness = new Thickness(0) };
+            }) { Padding = new Thickness(0), BorderThickness = new Thickness(0) };
             var amount = new TableCell(new Paragraph(new Run(item.Amount.ToString("0.00", CultureInfo.InvariantCulture) + " ₽"))
             {
                 FontSize = size, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Right,
                 Margin = new Thickness(0), KeepTogether = true
-            }) { Padding = new Thickness(4, 3, 5, 3), BorderThickness = new Thickness(0), TextAlignment = TextAlignment.Right };
+            }) { Padding = new Thickness(0), BorderThickness = new Thickness(0), TextAlignment = TextAlignment.Right };
             row.Cells.Add(label);
             row.Cells.Add(amount);
             group.Rows.Add(row);
@@ -718,7 +718,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         {
             CellSpacing = 0,
             BorderBrush = Brushes.Black,
-            BorderThickness = layout.FrameEnabled ? new Thickness(1.8) : new Thickness(0),
+            BorderThickness = new Thickness(0),
             TextAlignment = TextAlignment.Left
         };
         table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
