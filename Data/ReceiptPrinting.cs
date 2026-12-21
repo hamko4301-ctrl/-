@@ -456,7 +456,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             }
             else
             {
-                var resource = Application.GetResourceStream(new Uri("/Resources/phoenix.png", UriKind.Relative));
+                var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Resources/phoenix.png", UriKind.Absolute));
                 if (resource is null) return;
                 using (resource.Stream)
                 {
