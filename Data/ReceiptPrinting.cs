@@ -50,7 +50,7 @@ public static class ReceiptPrintingRepository
             Read("ClientVenueAddress", ""),
             Read("ClientQrPath", ""),
             Read("ClientThankYou", "Спасибо за ваш заказ!"),
-            Read("ClientElementOrder", "Logo,VenueName,Title,Guest,Pickup,Items,Total,Prepayment,Balance,Qr,Address,Thanks"),
+            Read("ClientElementOrder", "Logo,VenueName,Title,Guest,Pickup,Items,Finance,Qr,Address,Thanks").Replace("Total,Prepayment,Balance", "Finance", StringComparison.Ordinal),
             double.TryParse(Read("ClientTitleFontSize", "14"), CultureInfo.InvariantCulture, out var titleFont) ? Math.Clamp(titleFont, 8, 24) : 14,
             double.TryParse(Read("ClientItemFontSize", "10"), CultureInfo.InvariantCulture, out var itemFont) ? Math.Clamp(itemFont, 7, 18) : 10,
             double.TryParse(Read("ClientLineSpacing", "2"), CultureInfo.InvariantCulture, out var lineSpacing) ? Math.Clamp(lineSpacing, 0, 10) : 2,
@@ -68,7 +68,7 @@ public static class ReceiptPrintingRepository
         if (layout.TitleFontSize is < 8 or > 24 || layout.ItemFontSize is < 7 or > 18 ||
             layout.LineSpacing is < 0 or > 10 || layout.PagePadding is < 0 or > 20)
             throw new ArgumentException("Проверьте размеры текста и отступы гостевого чека.");
-        var allowed = new HashSet<string>(new[] { "Logo","VenueName","Title","Guest","Pickup","Items","Total","Prepayment","Balance","Qr","Address","Thanks" }, StringComparer.Ordinal);
+        var allowed = new HashSet<string>(new[] { "Logo","VenueName","Title","Guest","Pickup","Items","Finance","Qr","Address","Thanks" }, StringComparer.Ordinal);
         var order = layout.ElementOrder.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (order.Length != allowed.Count || order.Distinct(StringComparer.Ordinal).Count() != allowed.Count || order.Any(x => !allowed.Contains(x)))
             throw new ArgumentException("Проверьте порядок элементов гостевого чека.");
@@ -378,10 +378,14 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     private static FlowDocument BuildClientReceiptDocument(OrderDetails o, ReceiptPrinterSetting setting,
         ClientReceiptLayout layout, OrderPaymentSummary? paymentSummary)
     {
+        // SAM4S GIANT-100: 80 mm roll, 72 mm effective printable area.
+        setting = setting with { PaperWidthMm = 80 };
         var doc = NewDocument(setting);
         doc.PagePadding = new Thickness(layout.PagePadding);
+        doc.ColumnWidth = 72d * 96d / 25.4d - layout.PagePadding * 2;
         var paid = paymentSummary?.Paid ?? 0m;
         var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
+
         foreach (var element in layout.ElementOrder.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             switch (element)
@@ -410,20 +414,11 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
                     {
                         AddClientLine(doc, "СОСТАВ ЗАКАЗА", true, setting, layout);
                         foreach (var item in o.Items)
-                        {
-                            AddClientLine(doc, item.Name + " × " + item.Quantity, true, setting, layout, layout.ItemFontSize);
-                            AddClientLine(doc, item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting, layout, layout.ItemFontSize);
-                        }
+                            AddClientItem(doc, item, setting, layout);
                     }
                     break;
-                case "Total":
-                    if (layout.ShowTotal) AddClientLine(doc, "Сумма заказа: " + o.Total.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout);
-                    break;
-                case "Prepayment":
-                    if (layout.ShowPrepayment && paid > 0m && remaining > 0m) AddClientLine(doc, "Предоплата: " + paid.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting, layout);
-                    break;
-                case "Balance":
-                    if (layout.ShowBalance) AddClientLine(doc, "Остаток: " + remaining.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout);
+                case "Finance":
+                    AddClientFinanceBlock(doc, setting, layout, o.Total, paid, remaining);
                     break;
                 case "Qr":
                     if (layout.ShowQr) AddReceiptImage(doc, layout.QrPath, setting, 110);
@@ -439,6 +434,75 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             }
         }
         return doc;
+    }
+
+    private static void AddClientItem(FlowDocument doc, OrderLineDetail item,
+        ReceiptPrinterSetting setting, ClientReceiptLayout layout)
+    {
+        var table = new Table { CellSpacing = 0, Margin = new Thickness(0, layout.LineSpacing / 2d, 0, layout.LineSpacing) };
+        table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+        table.Columns.Add(new TableColumn { Width = GridLength.Auto });
+        var group = new TableRowGroup();
+        var row = new TableRow();
+        var name = new TableCell(new Paragraph(new Run(item.Name + " × " + item.Quantity))
+        {
+            FontSize = layout.ItemFontSize, FontWeight = FontWeights.Bold, Margin = new Thickness(0), KeepTogether = true
+        }) { Padding = new Thickness(0), BorderThickness = new Thickness(0) };
+        var amount = new TableCell(new Paragraph(new Run(item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽"))
+        {
+            FontSize = layout.ItemFontSize, FontWeight = FontWeights.Bold,
+            TextAlignment = TextAlignment.Right, Margin = new Thickness(0), KeepTogether = true
+        }) { Padding = new Thickness(0), BorderThickness = new Thickness(0), TextAlignment = TextAlignment.Right };
+        row.Cells.Add(name);
+        row.Cells.Add(amount);
+        group.Rows.Add(row);
+        table.RowGroups.Add(group);
+        doc.Blocks.Add(table);
+
+        var details = string.Join(" · ", new[] { item.Weight, item.ModifierText }
+            .Where(x => !string.IsNullOrWhiteSpace(x)));
+        if (!string.IsNullOrWhiteSpace(details))
+            AddClientLine(doc, details, false, setting, layout, Math.Max(7, layout.ItemFontSize - 1));
+    }
+
+    private static void AddClientFinanceBlock(FlowDocument doc, ReceiptPrinterSetting setting,
+        ClientReceiptLayout layout, decimal total, decimal paid, decimal remaining)
+    {
+        var rows = new List<(string Label, decimal Amount, bool Emphasize)>();
+        if (layout.ShowTotal) rows.Add(("СУММА ЗАКАЗА", total, true));
+        if (layout.ShowPrepayment && paid > 0m) rows.Add(("ПРЕДОПЛАТА", paid, false));
+        if (layout.ShowBalance) rows.Add(("ОСТАТОК", remaining, true));
+        if (rows.Count == 0) return;
+
+        var table = new Table
+        {
+            CellSpacing = 0,
+            BorderBrush = Brushes.Black,
+            BorderThickness = new Thickness(1.4),
+            Margin = new Thickness(0, layout.LineSpacing + 2, 0, layout.LineSpacing + 2)
+        };
+        table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+        table.Columns.Add(new TableColumn { Width = GridLength.Auto });
+        var group = new TableRowGroup();
+        foreach (var item in rows)
+        {
+            var row = new TableRow();
+            var size = item.Emphasize ? setting.FontSize + 1 : setting.FontSize;
+            var label = new TableCell(new Paragraph(new Run(item.Label))
+            {
+                FontSize = size, FontWeight = FontWeights.Bold, Margin = new Thickness(0), KeepTogether = true
+            }) { Padding = new Thickness(5, 3, 4, 3), BorderThickness = new Thickness(0) };
+            var amount = new TableCell(new Paragraph(new Run(item.Amount.ToString("0.00", CultureInfo.InvariantCulture) + " ₽"))
+            {
+                FontSize = size, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Right,
+                Margin = new Thickness(0), KeepTogether = true
+            }) { Padding = new Thickness(4, 3, 5, 3), BorderThickness = new Thickness(0), TextAlignment = TextAlignment.Right };
+            row.Cells.Add(label);
+            row.Cells.Add(amount);
+            group.Rows.Add(row);
+        }
+        table.RowGroups.Add(group);
+        doc.Blocks.Add(table);
     }
 
     private static void AddClientLine(FlowDocument doc, string text, bool bold, ReceiptPrinterSetting setting,
@@ -603,7 +667,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     private static FlowDocument NewDocument(ReceiptPrinterSetting s)
     {
         var width = s.PaperWidthMm * 96d / 25.4d;
-        return new FlowDocument { PageWidth = width, PageHeight = 1800, ColumnWidth = width - 18,
+        return new FlowDocument { PageWidth = width, PageHeight = 1800, ColumnWidth = s.ReceiptType == "Client" ? 72d * 96d / 25.4d - 14 : width - 18,
             PagePadding = new Thickness(7), FontFamily = new FontFamily("Consolas"), FontSize = s.FontSize,
             Foreground = Brushes.Black };
     }
