@@ -590,17 +590,38 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
 
     private static void AddReceiptImage(FlowDocument doc, string? path, ReceiptPrinterSetting setting, double maxHeight)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
         try
         {
-            var image = new BitmapImage();
-            image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad;
-            image.UriSource = new Uri(Path.GetFullPath(path)); image.EndInit(); image.Freeze();
-            var paragraph = new Paragraph { TextAlignment = Align(setting.TextAlignment), Margin = new Thickness(0, 2, 0, 5) };
+            BitmapSource original;
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            {
+                var image = new BitmapImage();
+                image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad;
+                image.UriSource = new Uri(Path.GetFullPath(path)); image.EndInit(); image.Freeze();
+                original = image;
+            }
+            else
+            {
+                // Use the repository's Phoenix logo when no custom logo is selected.
+                var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Resources/phoenix.png"));
+                if (resource is null) return;
+                using var stream = resource.Stream;
+                var image = new BitmapImage();
+                image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad;
+                image.StreamSource = stream; image.EndInit(); image.Freeze();
+                original = image;
+            }
+
+            // Thermal printers reproduce a clean 1-bit mark more reliably than
+            // antialiased colour artwork. Keep aspect ratio and center it.
+            var monochrome = new FormatConvertedBitmap(original, PixelFormats.BlackWhite, null, 0);
+            monochrome.Freeze();
+            var paragraph = new Paragraph { TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 2, 0, 5), KeepTogether = true };
             paragraph.Inlines.Add(new InlineUIContainer(new Image
             {
-                Source = image, MaxHeight = maxHeight,
-                MaxWidth = setting.PaperWidthMm == 58 ? 130 : 190, Stretch = Stretch.Uniform
+                Source = monochrome, MaxHeight = maxHeight,
+                MaxWidth = setting.PaperWidthMm == 58 ? 130 : 190, Stretch = Stretch.Uniform,
+                SnapsToDevicePixels = true
             }));
             doc.Blocks.Add(paragraph);
         }
