@@ -162,7 +162,9 @@ internal static class AtolNativeApiProbe
 
     private static object? Invoke(object target, string name, params object[] args)
     {
-        var methods = target.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
+        var apiType = target.GetType().GetInterfaces()
+            .FirstOrDefault(type => type.FullName == "Atol.Drivers10.Fptr.IFptr") ?? target.GetType();
+        var methods = apiType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
             .Where(method => method.Name == name && method.GetParameters().Length == args.Length);
         foreach (var method in methods)
         {

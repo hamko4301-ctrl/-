@@ -271,13 +271,13 @@ internal sealed class MainWindow : Window
         catch (Exception ex) { _status.Text = "Ошибка чтения общей конфигурации: " + ex.Message; }
     }
 
-    private void ProbeNativeApi()
+    private async void ProbeNativeApi()
     {
         try
         {
             _nativeProbe.IsEnabled = false;
             _status.Text = "Проверяю установленные библиотеки АТОЛ Native API…";
-            var report = AtolNativeApiProbe.Run();
+            var report = await Task.Run(AtolNativeApiProbe.Run);
             _nativeConnectionVerified = report.Contains("USB: СВЯЗЬ УСТАНОВЛЕНА", StringComparison.OrdinalIgnoreCase);
             _details.Text = report;
             _status.Text = _nativeConnectionVerified

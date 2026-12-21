@@ -169,12 +169,13 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                 });
                 var result = session.ExecuteJsonTask(task);
                 var document = ParseFiscalDocument(result);
+                var printWarning = TryContinuePrintIfNeeded(session, result);
                 var after = GetShiftStatus();
                 var confirmed = after.IsAvailable && after.IsOpen == true && after.Error is null &&
                     !string.IsNullOrWhiteSpace(document.FiscalDocumentNumber) &&
                     !string.IsNullOrWhiteSpace(document.FiscalSign);
                 return new FiscalShiftCommandResult(confirmed, after, document.FiscalDocumentNumber,
-                    document.FiscalSign, confirmed ? null : "АТОЛ не подтвердил открытие смены и реквизиты фискального отчёта.");
+                    document.FiscalSign, confirmed ? printWarning : "АТОЛ не подтвердил открытие смены и реквизиты фискального отчёта.");
             }
             catch (Exception ex)
             {
@@ -210,12 +211,13 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                 });
                 var result = session.ExecuteJsonTask(task);
                 var document = ParseFiscalDocument(result);
+                var printWarning = TryContinuePrintIfNeeded(session, result);
                 var after = GetShiftStatus();
                 var confirmed = after.IsAvailable && after.IsOpen == false &&
                     !string.IsNullOrWhiteSpace(document.FiscalDocumentNumber) &&
                     !string.IsNullOrWhiteSpace(document.FiscalSign);
                 return new FiscalShiftCommandResult(confirmed, after, document.FiscalDocumentNumber,
-                    document.FiscalSign, confirmed ? null : "АТОЛ не подтвердил закрытие смены и реквизиты фискального отчёта.");
+                    document.FiscalSign, confirmed ? printWarning : "АТОЛ не подтвердил закрытие смены и реквизиты фискального отчёта.");
             }
             catch (Exception ex)
             {
@@ -265,8 +267,10 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                     return Unknown("ATOL_NATIVE_RESULT_INCOMPLETE",
                         "Драйвер выполнил задание, но не вернул номер ФД и ФПД. Повторная отправка запрещена.", resultJson);
 
+                var printWarning = TryContinuePrintIfNeeded(session, resultJson);
                 return new FiscalProviderResult(FiscalProviderResultKind.Confirmed,
-                    Document: document, ResponsePayload: resultJson);
+                    ErrorCode: printWarning is null ? null : "ATOL_NOT_PRINTED",
+                    ErrorMessage: printWarning, Document: document, ResponsePayload: resultJson);
             }
             catch (Exception ex)
             {
@@ -357,7 +361,8 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         {
             foreach (var candidate in session.ReadRecentDocuments(50))
             {
-                if (!string.Equals(candidate.Marker, marker, StringComparison.Ordinal)) continue;
+                if (!string.Equals(candidate.Marker, marker, StringComparison.Ordinal) ||
+                    string.IsNullOrWhiteSpace(candidate.Number) || string.IsNullOrWhiteSpace(candidate.FiscalSign)) continue;
                 return new FiscalDocumentResult(candidate.Number, candidate.FiscalSign, null, null,
                     candidate.DateTime?.ToString("O", CultureInfo.InvariantCulture), candidate.Raw, false);
             }
@@ -374,6 +379,32 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             return documents.Count > 0 ? documents[0].Raw : "Последний документ ФН не найден.";
         }
         catch (Exception ex) { return "Не удалось прочитать последний документ ФН: " + ex.Message; }
+    }
+
+    private static string? TryContinuePrintIfNeeded(NativeApiSession session, string resultJson)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(resultJson);
+            if (!document.RootElement.TryGetProperty("warnings", out var warnings) ||
+                !warnings.TryGetProperty("notPrinted", out var notPrinted) ||
+                notPrinted.ValueKind != JsonValueKind.True)
+                return null;
+
+            try
+            {
+                session.ExecuteJsonCommand("{\"type\":\"continuePrint\"}");
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return "Фискальный документ уже закрыт в ФН, но не допечатан. Исправьте проблему с бумагой/печатью и выполните допечатку. Повторно проводить продажу или возврат нельзя. " + ex.Message;
+            }
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string? GetDeviceReadinessError(string json)
@@ -488,6 +519,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
     private sealed class NativeApiSession : IDisposable
     {
         private readonly object _fptr;
+        private readonly Type _apiType;
         private readonly Type _constants;
         private bool _opened;
 
@@ -495,6 +527,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         {
             var assembly = Assembly.LoadFrom(wrapperPath);
             var fptrType = assembly.GetType("Atol.Drivers10.Fptr.Fptr", throwOnError: true)!;
+            _apiType = assembly.GetType("Atol.Drivers10.Fptr.IFptr", throwOnError: true)!;
             _constants = assembly.GetTypes().First(type =>
                 type.Name == "Constants" && type.Namespace == "Atol.Drivers10.Fptr");
             _fptr = Activator.CreateInstance(fptrType, nativePath)
@@ -525,6 +558,13 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             Check("processJson");
             return Convert.ToString(Call("getParamString", Constant("LIBFPTR_PARAM_JSON_DATA")),
                 CultureInfo.InvariantCulture) ?? throw new InvalidOperationException("АТОЛ не вернул результат JSON-задания.");
+        }
+
+        public void ExecuteJsonCommand(string task)
+        {
+            ValidateJsonTask(task);
+            SetParam(Constant("LIBFPTR_PARAM_JSON_DATA"), task);
+            Check("processJson");
         }
 
         public (int State, int Number, int Closed, int Opened, int Expired, DateTime? DateTime) ReadShiftState()
@@ -640,7 +680,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
 
         private object? Call(string name, params object[] args)
         {
-            var methods = _fptr.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            var methods = _apiType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
                 .Where(method => method.Name == name && method.GetParameters().Length == args.Length);
             foreach (var method in methods)
             {
