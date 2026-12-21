@@ -48,7 +48,7 @@ public static class ReceiptPrintingRepository
         return new ClientReceiptLayout(
             Read("ClientVenueName", Read("VenueName", "Феникс-Баган")),
             Read("ClientVenueAddress", ""),
-            Read("ClientQrPath", ""),
+            Read("ClientQrPath", "https://max.ru/join/n2DB9iTQIkjvRYmXO4qGoaM1vH8NUS6qC0mRLr9heJQ"),
             Read("ClientThankYou", "Спасибо за ваш заказ!"),
             NormalizeClientElementOrder(Read("ClientElementOrder", "Logo,VenueName,Title,Guest,Pickup,Items,Finance,Qr,Address,Thanks")),
             double.TryParse(Read("ClientTitleFontSize", "14"), CultureInfo.InvariantCulture, out var titleFont) ? Math.Clamp(titleFont, 8, 24) : 14,
@@ -435,7 +435,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
                     AddClientFinanceBlock(doc, setting, layout, o.Total, paid, remaining);
                     break;
                 case "Qr":
-                    if (layout.ShowQr) AddReceiptImage(doc, layout.QrPath, setting, 110);
+                    if (layout.ShowQr) AddReceiptQr(doc, layout.QrPath, setting);
                     break;
                 case "Address":
                     if (layout.ShowAddress && !string.IsNullOrWhiteSpace(layout.VenueAddress))
@@ -529,6 +529,63 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             Margin = new Thickness(0, layout.LineSpacing / 2d, 0, layout.LineSpacing),
             TextAlignment = Align(setting.TextAlignment), KeepTogether = true
         });
+    }
+
+    private static void AddReceiptQr(FlowDocument doc, string? value, ReceiptPrinterSetting setting)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        try
+        {
+            BitmapSource source;
+            if (Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri) &&
+                (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+            {
+                // Generate locally with a four-module quiet zone for thermal-print scanning.
+                using var generator = new QRCoder.QRCodeGenerator();
+                using var data = generator.CreateQrCode(value.Trim(), QRCoder.QRCodeGenerator.ECCLevel.Q);
+                var bytes = new QRCoder.PngByteQRCode(data).GetGraphic(8, drawQuietZones: true);
+                using var stream = new MemoryStream(bytes);
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.StreamSource = stream;
+                bitmap.EndInit();
+                bitmap.Freeze();
+                source = bitmap;
+            }
+            else
+            {
+                // Keep compatibility with existing user-selected QR image files.
+                if (!File.Exists(value)) return;
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.UriSource = new Uri(Path.GetFullPath(value));
+                bitmap.EndInit();
+                bitmap.Freeze();
+                source = bitmap;
+            }
+
+            var paragraph = new Paragraph
+            {
+                TextAlignment = TextAlignment.Center,
+                Margin = new Thickness(0, 4, 0, 6),
+                KeepTogether = true
+            };
+            paragraph.Inlines.Add(new InlineUIContainer(new Image
+            {
+                Source = source,
+                Width = 145,
+                Height = 145,
+                Stretch = Stretch.Uniform,
+                SnapsToDevicePixels = true
+            }));
+            doc.Blocks.Add(paragraph);
+        }
+        catch
+        {
+            // QR failure must not block printing the rest of the receipt.
+        }
     }
 
     private static void AddReceiptImage(FlowDocument doc, string? path, ReceiptPrinterSetting setting, double maxHeight)
