@@ -135,6 +135,17 @@ public partial class App : Application
             Database.Initialize();
             _atolFiscalProvider = AtolNativeFiscalProvider.TryCreateFromSettings();
             FiscalOperationCoordinator.ConfigureProductionProvider(_atolFiscalProvider);
+            if (_atolFiscalProvider is not null)
+            {
+                // Read-only startup probe: query device readiness and fiscal shift state.
+                // This does not open/close a shift or create a fiscal document.
+                var atolStatus = _atolFiscalProvider.GetShiftStatus();
+                SystemDiagnosticsRepository.WriteEvent(
+                    atolStatus.IsAvailable && string.IsNullOrWhiteSpace(atolStatus.Error) ? "INFO" : "WARN",
+                    "ATOL Native API",
+                    AtolNativeFiscalProvider.InitializationDiagnostic + " " +
+                    AtolNativeFiscalProvider.ConnectionDiagnostic);
+            }
             FiscalOperationCoordinator.RecoverAtStartup();
             SystemDiagnosticsRepository.WriteEvent("INFO", "Startup", "Приложение запускается; миграция БД выполнена.");
             _backupService = new AutomaticBackupService();
