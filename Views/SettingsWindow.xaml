@@ -11,7 +11,7 @@
     <DockPanel><TextBlock DockPanel.Dock="Top" Text="ПОДРАЗДЕЛЫ" Foreground="#FFFF8994" FontWeight="Bold" Margin="8,6,8,10"/><ListBox x:Name="SubsectionList" SelectionChanged="Subsection_SelectionChanged" FontSize="17" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/></DockPanel>
    </Border>
    <Border Grid.Column="3" Style="{StaticResource MetalPanel}" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"><Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <Border Background="#FF241017" Padding="18,14"><StackPanel><TextBlock x:Name="SectionTitleText" Text="Системные" FontSize="25" FontWeight="Bold" Foreground="#FFFF8994"/><TextBlock x:Name="SectionDescriptionText" Text="Общие параметры программы." Foreground="#FFB9AEB0" Margin="0,3,0,0"/></StackPanel></Border>
+    <Border x:Name="SectionHeader" Background="#FF241017" Padding="18,14"><StackPanel><TextBlock x:Name="SectionTitleText" Text="Системные" FontSize="25" FontWeight="Bold" Foreground="#FFFF8994"/><TextBlock x:Name="SectionDescriptionText" Text="Общие параметры программы." Foreground="#FFB9AEB0" Margin="0,3,0,0"/></StackPanel></Border>
     <Grid Grid.Row="1" x:Name="SectionsHost" Margin="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="True">
      <ScrollViewer x:Name="SectionGeneral" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"><StackPanel Margin="18" HorizontalAlignment="Stretch">
       <TextBlock Text="Заведение" FontSize="21" Foreground="#FFFF8994"/><TextBlock Text="Название"/><TextBox x:Name="VenueNameBox"/><TextBlock Text="Логотип (путь к файлу)"/><DockPanel><TextBox x:Name="LogoPathBox"/><Button Content="Обзор…" Click="BrowseLogo_Click"/></DockPanel>
@@ -30,27 +30,27 @@
      <ScrollViewer x:Name="SectionFiscal" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
       <StackPanel Margin="22" HorizontalAlignment="Stretch">
        <TextBlock Text="КАССА И ФИСКАЛИЗАЦИЯ" FontSize="22" Foreground="#FFFF8994"/>
-       <TextBlock Text="АТОЛ 77Ф · подключение через локальную службу АТОЛ WebRequests · налоговый режим ПСН (патент)" TextWrapping="Wrap" Foreground="#FFE4DADD" Margin="0,8,0,16"/>
+       <TextBlock Text="АТОЛ 77Ф · прямое подключение по USB через ATOL Native API · налоговый режим ПСН (патент)" TextWrapping="Wrap" Foreground="#FFE4DADD" Margin="0,8,0,16"/>
        <Border Style="{StaticResource MetalPanel}" Padding="16">
         <StackPanel>
          <TextBlock Text="ПОДКЛЮЧЕНИЕ ККТ" FontWeight="Bold" Foreground="#FFFF8994" FontSize="18"/>
          <TextBlock Text="Модель ККТ"/>
          <ComboBox x:Name="AtolModelBox" SelectedIndex="0" Margin="0,4,0,10"><ComboBoxItem Content="АТОЛ 77Ф" Tag="ATOL_77F"/></ComboBox>
          <TextBlock Text="Способ подключения"/>
-         <ComboBox x:Name="AtolConnectionBox" SelectedIndex="0" Margin="0,4,0,10"><ComboBoxItem Content="USB через АТОЛ WebRequests" Tag="WebRequests"/></ComboBox>
-         <TextBlock Text="Адрес компьютера со службой WebRequests"/>
-         <TextBox x:Name="AtolHostBox" Text="127.0.0.1" Margin="0,4,0,10"/>
-         <TextBlock Text="Порт службы"/>
-         <TextBox x:Name="AtolPortBox" Text="16732" Margin="0,4,0,10"/>
-         <TextBlock Text="Идентификатор кассы (Device ID из WebRequests)"/>
+         <ComboBox x:Name="AtolConnectionBox" SelectedIndex="0" IsEnabled="False" Margin="0,4,0,10"><ComboBoxItem Content="USB · ATOL Native API" Tag="NativeApi"/></ComboBox>
+         <TextBlock Text="Идентификатор ККТ (Device ID / серийный номер)"/>
          <TextBox x:Name="AtolDeviceIdBox" Margin="0,4,0,10"/>
          <TextBlock Text="ФИО кассира для фискального чека/открытия смены"/>
          <TextBox x:Name="AtolOperatorNameBox" Margin="0,4,0,10"/>
          <TextBlock Text="ИНН кассира (если требуется настройками ККТ)"/>
          <TextBox x:Name="AtolOperatorInnBox" MaxLength="12" Margin="0,4,0,10"/>
-         <Button Content="ПРОВЕРИТЬ WEBREQUESTS И ККТ" Width="390" HorizontalAlignment="Left" Click="AtolTestConnection_Click"/>
+         <TextBlock Text="Адрес расчётов (обязателен для Native API)"/>
+         <TextBox x:Name="AtolSettlementAddressBox" Margin="0,4,0,10"/>
+         <TextBlock Text="Место расчётов (необязательно)"/>
+         <TextBox x:Name="AtolSettlementPlaceBox" Margin="0,4,0,10"/>
+         <Button Content="ПРОВЕРИТЬ NATIVE API И USB" Width="390" HorizontalAlignment="Left" Click="AtolTestConnection_Click"/>
          <TextBlock x:Name="AtolConnectionStatusText" Text="Касса ещё не настроена." TextWrapping="Wrap" Foreground="#FFFFC5CA" Margin="0,8,0,10"/>
-         <TextBlock Text="WebRequests использует Basic Auth. Логин и пароль хранятся в базе только в зашифрованном виде Windows DPAPI. Для безопасности разрешено подключение только к локальной службе на этом компьютере." TextWrapping="Wrap" Foreground="#FFB9AEB0" Margin="0,0,0,12"/>
+         <TextBlock Text="Проверка выполняется напрямую через установленный драйвер ATOL Native API и USB. Используется только чтение состояния ККТ и смены: проверка не открывает и не закрывает смену, не печатает и не создаёт фискальные документы." TextWrapping="Wrap" Foreground="#FFB9AEB0" Margin="0,0,0,12"/>
          <Separator Margin="0,10,0,10" Background="#FF70434A"/>
          <TextBlock Text="НАЛОГОВЫЕ РЕКВИЗИТЫ" FontWeight="Bold" Foreground="#FFFF8994" FontSize="18" Margin="0,12,0,8"/>
          <TextBlock Text="Система налогообложения"/>
