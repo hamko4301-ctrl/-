@@ -21,6 +21,16 @@ public partial class PrinterSettingsControl : UserControl
         }));
     }
 
+    public void ShowReceiptSection(string section)
+    {
+        SettingsTabs.SelectedIndex = section switch
+        {
+            "KitchenReceipt" => 0,
+            "ClientReceipt" => 1,
+            _ => SettingsTabs.SelectedIndex
+        };
+    }
+
     public void InitializeForUser(AppUser user)
     {
         _user = user ?? throw new ArgumentNullException(nameof(user));
