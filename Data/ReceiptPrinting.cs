@@ -377,7 +377,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         if (setting.ReceiptType == "Kitchen")
         {
             var logo = GetSettings().FirstOrDefault(x => x.ReceiptType == "Client")?.LogoPath;
-            AddReceiptImage(doc, ResolveLogoPath(logo), setting, 48);
+            AddBrandLogo(doc, logo, setting, 48);
             AddLine(doc, "КУХОННЫЙ ЧЕК", true, setting, 16);
             AddLine(doc, "ЗАКАЗ № ТЕСТ-001", true, setting, 23);
             AddLine(doc, "К ВЫДАЧЕ:", true, setting, 16);
@@ -406,7 +406,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         var doc = NewDocument(setting);
         var paid = paymentSummary?.Paid ?? 0m;
         var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
-        AddReceiptImage(doc, ResolveLogoPath(setting.LogoPath), setting, 58);
+        AddBrandLogo(doc, setting.LogoPath, setting, 58);
         AddClientLine(doc, layout.VenueName, true, setting, layout, 19);
         AddClientLine(doc, "ВАШ ЗАКАЗ", true, setting, layout, 23);
         AddClientLine(doc, "ЗАКАЗ № " + o.Number, true, setting, layout, 19);
@@ -442,11 +442,39 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         });
     }
 
-    private static string? ResolveLogoPath(string? configuredPath)
+    private static void AddBrandLogo(FlowDocument doc, string? configuredPath, ReceiptPrinterSetting setting, double maxHeight)
     {
-        if (!string.IsNullOrWhiteSpace(configuredPath) && File.Exists(configuredPath)) return configuredPath;
-        var bundled = Path.Combine(AppContext.BaseDirectory, "Resources", "phoenix.png");
-        return File.Exists(bundled) ? bundled : null;
+        try
+        {
+            BitmapSource source;
+            if (!string.IsNullOrWhiteSpace(configuredPath) && File.Exists(configuredPath))
+            {
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.UriSource = new Uri(Path.GetFullPath(configuredPath)); bitmap.EndInit(); bitmap.Freeze();
+                source = bitmap;
+            }
+            else
+            {
+                var resource = Application.GetResourceStream(new Uri("/Resources/phoenix.png", UriKind.Relative));
+                if (resource is null) return;
+                using (resource.Stream)
+                {
+                    var bitmap = new BitmapImage();
+                    bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                    bitmap.StreamSource = resource.Stream; bitmap.EndInit(); bitmap.Freeze();
+                    source = bitmap;
+                }
+            }
+            var mono = new FormatConvertedBitmap(source, PixelFormats.Gray8, null, 0); mono.Freeze();
+            var paragraph = new Paragraph { TextAlignment = Align(setting.TextAlignment), Margin = new Thickness(0, 2, 0, 5) };
+            paragraph.Inlines.Add(new InlineUIContainer(new Image
+            {
+                Source = mono, MaxHeight = maxHeight, MaxWidth = 190, Stretch = Stretch.Uniform
+            }));
+            doc.Blocks.Add(paragraph);
+        }
+        catch { /* Missing/invalid brand artwork must never block receipt printing. */ }
     }
 
     private static void AddReceiptImage(FlowDocument doc, string? path, ReceiptPrinterSetting setting, double maxHeight)
