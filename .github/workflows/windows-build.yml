@@ -102,11 +102,19 @@ jobs:
           if-no-files-found: error
       - name: Build Debug
         run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
+      - name: Publish self-contained x86 smoke-test host
+        run: dotnet publish FeniksBagan.csproj --configuration Debug --runtime win-x86 --self-contained true --no-restore -p:PublishSingleFile=false -o artifacts/FeniksBagan-smoke-win-x86
+      - name: Resolve x86 smoke-test executable
+        shell: pwsh
+        run: |
+          $smokeExe = Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe"
+          if (!(Test-Path $smokeExe)) { throw "Self-contained x86 smoke-test executable was not published." }
+          Write-Host "Using self-contained x86 smoke-test host: $smokeExe"
       - name: ATOL WebRequests mapping smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_ATOL_PROVIDER_SMOKE_TEST = "1"
-          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
           $report = Join-Path $env:TEMP "feniksbagan-atol-provider-smoke-result.txt"
           if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "ATOL provider smoke test reported FAIL" } }
           else { throw "ATOL provider smoke report was not created: $report" }
@@ -115,7 +123,7 @@ jobs:
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_ATOL_NATIVE_PROVIDER_SMOKE_TEST = "1"
-          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
           $report = Join-Path $env:TEMP "feniksbagan-atol-native-provider-smoke-result.txt"
           if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "ATOL Native API smoke test reported FAIL" } }
           else { throw "ATOL Native API smoke report was not created: $report" }
@@ -124,7 +132,7 @@ jobs:
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST = "1"
-          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
           $report = Join-Path $env:TEMP "feniksbagan-fiscal-core-smoke-result.txt"
           if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Fiscal core smoke test reported FAIL" } }
           else { throw "Fiscal core smoke report was not created: $report" }
@@ -132,19 +140,19 @@ jobs:
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_SHIFT_RECONCILIATION_SMOKE_TEST = "1"
-          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
           if ($LASTEXITCODE -ne 0) { throw "Fiscal shift reconciliation smoke test failed: $LASTEXITCODE" }
       - name: Fiscal shift smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_SHIFT_SMOKE_TEST = "1"
-          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
           if ($LASTEXITCODE -ne 0) { throw "Fiscal shift smoke test failed: $LASTEXITCODE" }
       - name: Shift cash smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_SHIFT_CASH_SMOKE_TEST = "1"
-          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
           $runExitCode = $LASTEXITCODE
           $report = Join-Path $env:TEMP "feniksbagan-shift-cash-smoke-result.txt"
           if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Shift cash smoke test reported FAIL (process exit: $runExitCode)" } }
@@ -154,19 +162,19 @@ jobs:
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_PAYMENT_SMOKE_TEST = "1"
-          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
           if ($LASTEXITCODE -ne 0) { throw "Payment atomicity smoke test failed: $LASTEXITCODE" }
       - name: Refund atomicity smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_REFUND_SMOKE_TEST = "1"
-          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
           if ($LASTEXITCODE -ne 0) { throw "Refund atomicity smoke test failed: $LASTEXITCODE" }
       - name: Reporting smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_REPORTING_SMOKE_TEST = "1"
-          dotnet run --project FeniksBagan.csproj --configuration Debug --no-build
+          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
           $runExitCode = $LASTEXITCODE
           $report = Join-Path (Join-Path $env:TEMP "FeniksBaganReportingSmokeTest") "reporting-smoke-result.txt"
           if (Test-Path $report) {
