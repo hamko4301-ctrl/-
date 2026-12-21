@@ -18,10 +18,31 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
-        var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
-        var gate = new AdminGateWindow();
-        if (gate.ShowDialog() != true) return;
-        app.Run(new MainWindow());
+        try
+        {
+            // The password window is shown before Application.Run. Keep the application
+            // alive when that first (modal) window closes, otherwise WPF can shut down
+            // its dispatcher before the settings window is created.
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var gate = new AdminGateWindow();
+            if (gate.ShowDialog() != true)
+            {
+                app.Shutdown();
+                return;
+            }
+
+            var mainWindow = new MainWindow();
+            app.ShutdownMode = ShutdownMode.OnMainWindowClose;
+            app.Run(mainWindow);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "Не удалось запустить утилиту настройки АТОЛ после проверки пароля.\n\n" + ex,
+                "KKT ATOL SETTINGS — ошибка запуска",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
     }
 }
 
