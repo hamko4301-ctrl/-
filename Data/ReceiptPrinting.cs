@@ -31,10 +31,13 @@ public static class ReceiptPrintingRepository
     private static void EnsureThermalReceiptDefaults()
     {
         var settings = SettingsRepository.GetAll();
-        if (settings.TryGetValue("ReceiptLayoutProfile", out var profile) && profile == "sam4s-80mm-v3") return;
+        if (settings.TryGetValue("ReceiptLayoutProfile", out var profile) && profile == "sam4s-80mm-v4") return;
+        // One-time migration to the only supported order-receipt layouts:
+        // the approved guest receipt and kitchen receipt. This replaces any
+        // earlier layout values without touching orders, payments or print history.
         SettingsRepository.Save(new Dictionary<string, string>
         {
-            ["ReceiptLayoutProfile"] = "sam4s-80mm-v3",
+            ["ReceiptLayoutProfile"] = "sam4s-80mm-v4",
             ["KitchenDishNameFontSize"] = "26", ["KitchenQuantityFontSize"] = "34",
             ["KitchenDetailsFontSize"] = "11", ["KitchenFrameEnabled"] = "0", ["KitchenCardSpacing"] = "3",
             ["ClientVenueName"] = "ФЕНИКС-БАГАН", ["ClientThankYou"] = "Спасибо за заказ!",
@@ -46,6 +49,21 @@ public static class ReceiptPrintingRepository
             ["ClientShowTotal"] = "1", ["ClientShowPrepayment"] = "1", ["ClientShowBalance"] = "1",
             ["ClientShowQr"] = "1", ["ClientShowAddress"] = "0", ["ClientShowThanks"] = "1"
         });
+
+        // Normalize the persisted printer settings to the single approved
+        // 80 mm, left-aligned roll format. Keep each receipt's enabled/copy
+        // settings and preserve the print-job history.
+        var preferredPrinter = GetInstalledPrinters().FirstOrDefault(name =>
+            name.Contains("SAM4S GIANT-100", StringComparison.OrdinalIgnoreCase));
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection(Database.ConnectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = @"UPDATE ReceiptPrinterSettings
+SET PaperWidthMm=80, TextAlignment='Left',
+    PrinterName=CASE WHEN $printer IS NOT NULL AND $printer<>'' THEN $printer ELSE PrinterName END
+WHERE ReceiptType IN ('Kitchen','Client');";
+        command.Parameters.AddWithValue("$printer", (object?)preferredPrinter ?? DBNull.Value);
+        command.ExecuteNonQuery();
     }
 
     public static KitchenReceiptLayout GetKitchenLayout()
@@ -621,7 +639,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             if (!string.IsNullOrWhiteSpace(setting.LogoPath) && System.IO.File.Exists(setting.LogoPath))
                 AddReceiptImage(doc, setting.LogoPath, setting, 58);
             AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
-            AddLine(doc, type == "Payment" ? "ЧЕК ОПЛАТЫ" : "КЛИЕНТСКИЙ ЧЕК", true, setting);
+            AddLine(doc, "ЧЕК ОПЛАТЫ", true, setting);
             AddLine(doc, $"Заказ № {o.Number}", true, setting);
             AddLine(doc, $"Создан: {o.CreatedAt}", false, setting);
             AddLine(doc, $"Выдача: {o.PickupDate} · {o.PickupTime}", false, setting);
