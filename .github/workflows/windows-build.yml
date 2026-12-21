@@ -245,24 +245,6 @@ jobs:
           if ($reportText -notmatch "(?m)^PASS(?:$|\s)") { throw "Reporting smoke test reported FAIL (exit code: $($process.ExitCode))" }
           if ($process.ExitCode -ne 0) { throw "Reporting smoke test process failed: $($process.ExitCode)" }
 
-      - name: Upload KKT utility
-        uses: actions/upload-artifact@v4
-        with:
-          name: KKT-ATOL-SETTINGS-win-x86
-          path: artifacts/KKT-ATOL-SETTINGS-win-x86/
-          if-no-files-found: error
-      - name: Upload Windows x86 package
-        uses: actions/upload-artifact@v4
-        with:
-          name: FeniksBagan-win-x86
-          path: artifacts/FeniksBagan-win-x86/
-          if-no-files-found: error
-      - name: Upload database reset utility
-        uses: actions/upload-artifact@v4
-        with:
-          name: FeniksBagan-Data-Reset-win-x64
-          path: artifacts/FeniksBagan-Data-Reset-win-x64/
-          if-no-files-found: error
       - name: Upload Setup.exe
         uses: actions/upload-artifact@v4
         with:
