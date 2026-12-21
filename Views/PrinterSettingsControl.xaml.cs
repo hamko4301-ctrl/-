@@ -24,7 +24,13 @@ public partial class PrinterSettingsControl : UserControl
             foreach (var box in new[] { KitchenPrinter, ClientPrinter })
             {
                 var selected = box.SelectedItems.Cast<string>().ToArray(); box.ItemsSource = printers;
-                foreach (var name in selected) if (printers.Contains(name)) box.SelectedItems.Add(name);
+                foreach (var name in selected)
+                {
+                    var actualName = printers.FirstOrDefault(candidate =>
+                        string.Equals(candidate.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (actualName is not null && !box.SelectedItems.Cast<string>().Contains(actualName, StringComparer.OrdinalIgnoreCase))
+                        box.SelectedItems.Add(actualName);
+                }
             }
             StatusText.Text = printers.Count == 0 ? "Windows не обнаружила принтеры." : $"Найдено принтеров: {printers.Count}";
         }
@@ -53,8 +59,13 @@ public partial class PrinterSettingsControl : UserControl
     }
     private static void Set(ListBox printer, ComboBox width, ComboBox copies, ComboBox font, ComboBox align, CheckBox enabled, TextBox logo, ReceiptPrinterSetting s)
     {
-        foreach (var name in s.PrinterName.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            if (printer.Items.Contains(name)) printer.SelectedItems.Add(name);
+        foreach (var name in s.PrinterName.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var actualName = printer.Items.Cast<string>().FirstOrDefault(candidate =>
+                string.Equals(candidate.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (actualName is not null && !printer.SelectedItems.Cast<string>().Contains(actualName, StringComparer.OrdinalIgnoreCase))
+                printer.SelectedItems.Add(actualName);
+        }
         width.SelectedValue = s.PaperWidthMm.ToString();
         width.SelectedItem = width.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string?)x.Tag == s.PaperWidthMm.ToString());
         copies.SelectedItem = copies.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string?)x.Content == s.Copies.ToString());
