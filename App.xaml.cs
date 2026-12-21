@@ -7,7 +7,7 @@ namespace FeniksBagan;
 public partial class App : Application
 {
     private AutomaticBackupService? _backupService;
-    private AtolWebRequestsFiscalProvider? _atolFiscalProvider;
+    private AtolNativeFiscalProvider? _atolFiscalProvider;
     private SplashWindow? _startupSplash;
 
     private async void Application_Startup(object sender, StartupEventArgs e)
@@ -124,7 +124,7 @@ public partial class App : Application
             }
 
             Database.Initialize();
-            _atolFiscalProvider = AtolWebRequestsFiscalProvider.TryCreateFromSettings();
+            _atolFiscalProvider = AtolNativeFiscalProvider.TryCreateFromSettings();
             FiscalOperationCoordinator.ConfigureProductionProvider(_atolFiscalProvider);
             FiscalOperationCoordinator.RecoverAtStartup();
             SystemDiagnosticsRepository.WriteEvent("INFO", "Startup", "Приложение запускается; миграция БД выполнена.");

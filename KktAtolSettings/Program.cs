@@ -108,8 +108,8 @@ internal sealed class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FeniksBagan", "feniksbagan.db");
     private readonly TextBox _host = Field("127.0.0.1");
     private readonly TextBox _port = Field("16732");
-    private readonly TextBox _deviceId = Field("");
-    private readonly TextBox _model = Field("АТОЛ 77Ф");
+    private readonly TextBox _deviceId = ReadOnlyField();
+    private readonly TextBox _model = ReadOnlyField();
     private readonly TextBox _kktSerial = ReadOnlyField();
     private readonly TextBox _ffdVersion = ReadOnlyField();
     private readonly TextBox _fnSerial = ReadOnlyField();
@@ -130,16 +130,17 @@ internal sealed class MainWindow : Window
     private readonly PasswordBox _password = new() { Height = 38, FontSize = 16, Margin = new Thickness(0, 4, 0, 10), Background = Brush("#171014"), Foreground = Brushes.White, BorderBrush = Brush("#75404A") };
     private readonly TextBlock _status = new() { Text = "Готов к поиску оборудования.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#FFE1A6"), Margin = new Thickness(0, 10, 0, 10) };
     private readonly TextBox _details = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 170, Background = Brush("#090708"), Foreground = Brush("#D8CDD0"), BorderBrush = Brush("#493039"), FontFamily = new FontFamily("Consolas") };
-    private readonly Button _nativeProbe = ActionButton("ПРОВЕРИТЬ NATIVE API");
+    private readonly Button _nativeProbe = ActionButton("ПРОВЕРИТЬ USB / NATIVE API");
     private readonly Button _scan = ActionButton("АВТОПОИСК И НАСТРОЙКА");
     private readonly Button _check = ActionButton("ПРОВЕРИТЬ ПОДКЛЮЧЕНИЕ");
     private readonly Button _recoverCloseShift = ActionButton("ЗАКРЫТЬ СМЕНУ АТОЛ (ВОССТАНОВЛЕНИЕ)");
-    private readonly Button _save = ActionButton("СОХРАНИТЬ В ОБЩУЮ КОНФИГУРАЦИЮ");
+    private readonly Button _save = ActionButton("СОХРАНИТЬ НАСТРОЙКИ NATIVE API");
+    private bool _nativeConnectionVerified;
     private readonly CheckBox _enableFiscal = new()
     {
         Content = new TextBlock
         {
-            Text = "Разрешить реальную фискализацию в основной программе (включать только после аппаратной проверки ККТ и проверки налоговых реквизитов)",
+            Text = "Разрешить реальную фискализацию через Native API (только после полной аппаратной проверки ККТ и налоговых реквизитов)",
             TextWrapping = TextWrapping.Wrap
         },
         IsChecked = false, Foreground = Brush("#FFFFD18B"), FontSize = 14,
@@ -170,37 +171,27 @@ internal sealed class MainWindow : Window
         DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
 
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        footer.Children.Add(_nativeProbe); footer.Children.Add(_scan); footer.Children.Add(_check); footer.Children.Add(_recoverCloseShift); footer.Children.Add(_save);
+        footer.Children.Add(_nativeProbe); footer.Children.Add(_save);
         DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
 
         var body = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var stack = new StackPanel();
-        stack.Children.Add(Panel("ПРЯМОЕ ПОДКЛЮЧЕНИЕ АТОЛ · NATIVE API",
+        stack.Children.Add(Panel("ПРЯМОЕ ПОДКЛЮЧЕНИЕ АТОЛ · NATIVE API / USB",
             new TextBlock
             {
-                Text = "Проверка установленных библиотек Native API и их разрядности. Диагностика не открывает смену, не печатает и не создаёт фискальные документы. Целевой способ связи — прямое USB-подключение без WebRequests.",
+                Text = "Работа без WebRequests, HTTP, локального веб-сервера и Basic Auth. Кнопка проверки определяет комплект библиотек, разрядность и выполняет только чтение состояния ККТ через USB. Проверка не открывает/закрывает смену и не создаёт фискальные документы.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0")
             }));
-        stack.Children.Add(Panel("СТАРАЯ ИНТЕГРАЦИЯ WEBREQUESTS · ВРЕМЕННО ДО ЗАВЕРШЕНИЯ ПЕРЕХОДА", MakeGrid(
-            ("Компьютер / IP службы WebRequests", _host), ("Порт службы", _port),
-            ("Идентификатор устройства (Device ID)", _deviceId), ("Модель ККТ", _model),
-            ("Локальные USB/COM-порты Windows", new TextBox { Text = ReadComPorts(), IsReadOnly = true, MinHeight = 54, TextWrapping = TextWrapping.Wrap }))));
+        stack.Children.Add(Panel("УСТРОЙСТВО", MakeGrid(
+            ("Модель ККТ", _model), ("Идентификатор USB-устройства", _deviceId))));
         stack.Children.Add(Panel("ДАННЫЕ КАССИРА И НАЛОГОВЫЕ НАСТРОЙКИ", MakeGrid(
             ("Имя кассира", _cashier), ("ИНН кассира (если требуется)", _inn),
-            ("Система налогообложения (проверить по патенту)", _tax), ("НДС (не выбирается автоматически)", _vat),
+            ("Система налогообложения (сверить с регистрацией ККТ)", _tax), ("НДС (сверить с регистрацией ККТ)", _vat),
             ("Предмет расчёта (по фактической деятельности)", _subject))));
         stack.Children.Add(Panel("РЕКВИЗИТЫ МЕСТА РАСЧЁТА", MakeGrid(
             ("Адрес места расчёта", _address), ("Место расчёта / торговый объект", _place),
             ("E-mail для электронных чеков", _email), ("Телефон для электронных чеков", _phone))));
-        stack.Children.Add(Panel("АВТОРИЗАЦИЯ WEBREQUESTS (ОБЯЗАТЕЛЬНА)", MakeGrid(
-            ("Логин WebRequests", _login), ("Пароль WebRequests", _password))));
         stack.Children.Add(Panel("РЕЖИМ ФИСКАЛИЗАЦИИ", _enableFiscal));
-        stack.Children.Add(Panel("ВОССТАНОВЛЕНИЕ СМЕНЫ ККТ",
-            new TextBlock
-            {
-                Text = "Используйте только при расхождении состояния: смена АТОЛ открыта, а общая смена FeniksBagan закрыта. Перед командой программа проверит, что внутренняя смена закрыта. Закрытие создаёт фискальный отчёт на ККТ и требует явного подтверждения.",
-                TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0")
-            }));
         stack.Children.Add(Panel("АВТОМАТИЧЕСКИ СЧИТАННЫЕ ДАННЫЕ ККТ / ФН / ОФД", MakeGrid(
             ("Заводской номер ККТ", _kktSerial), ("Версия ФФД ККТ / ФН", _ffdVersion),
             ("Серийный номер ФН", _fnSerial), ("Срок действия ФН", _fnExpiry),
@@ -208,7 +199,7 @@ internal sealed class MainWindow : Window
             ("Предупреждения ФН", _fnWarnings))));
         stack.Children.Add(new TextBlock { Text = "ДИАГНОСТИКА", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brush("#FF8994"), Margin = new Thickness(4, 12, 4, 6) });
         stack.Children.Add(_status); stack.Children.Add(_details);
-        stack.Children.Add(new TextBlock { Text = "WebRequests устанавливается отдельным компонентом драйвера АТОЛ и требует учётные данные Basic Auth; проверьте наличие лицензии WebRequests. Автоматически определяются только данные, которые реально возвращает служба/ККТ. Налоговый режим, НДС и предмет расчёта не угадываются и не меняются без подтверждения по документам ИП и регистрации ККТ. Диагностика выполняет только запросы чтения: не открывает/закрывает смену, не печатает и не отправляет фискальные чеки.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0"), Margin = new Thickness(4, 12, 4, 16) });
+        stack.Children.Add(new TextBlock { Text = "Фискализация по умолчанию выключена. Перед включением требуется полная проверка АТОЛ 77Ф, ФН, ФФД, налоговых реквизитов и всех видов чеков. Старые параметры WebRequests будут отключены при сохранении.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0"), Margin = new Thickness(4, 12, 4, 16) });
         body.Content = stack; root.Children.Add(body);
         return root;
     }
@@ -266,19 +257,15 @@ internal sealed class MainWindow : Window
         try
         {
             var values = ReadSettings();
-            Set(_host, values, "AtolHost", "127.0.0.1"); Set(_port, values, "AtolPort", "16732");
-            Set(_deviceId, values, "AtolDeviceId", ""); Set(_model, values, "AtolModel", "АТОЛ 77Ф");
+            _deviceId.Text = "ATOL77F-USB";
+            _model.Text = "АТОЛ 77Ф";
             Set(_cashier, values, "AtolOperatorName", ""); Set(_inn, values, "AtolOperatorInn", "");
             SetChoice(_tax, values, "FiscalTaxSystem", "patent"); SetChoice(_vat, values, "FiscalVatMode", "");
             SetChoice(_subject, values, "FiscalSubjectType", ""); Set(_address, values, "AtolSettlementAddress", "");
             Set(_place, values, "AtolSettlementPlace", ""); Set(_email, values, "AtolReceiptEmail", "");
-            Set(_phone, values, "AtolReceiptPhone", ""); Set(_login, values, "AtolAuthUser", "");
-            _enableFiscal.IsChecked = values.TryGetValue("AtolFiscalProviderEnabled", out var enabled) && enabled == "1";
-            if (values.TryGetValue("AtolAuthPasswordProtected", out var protectedValue) && protectedValue.Length > 0)
-            {
-                try { _password.Password = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(protectedValue), null, DataProtectionScope.CurrentUser)); }
-                catch { _status.Text = "Не удалось расшифровать сохранённый пароль WebRequests. Введите его заново."; }
-            }
+            Set(_phone, values, "AtolReceiptPhone", "");
+            _enableFiscal.IsChecked = values.TryGetValue("AtolNativeFiscalProviderEnabled", out var enabled) && enabled == "1";
+            _nativeConnectionVerified = false;
             _status.Text = "Общая конфигурация загружена из базы FeniksBagan.";
         }
         catch (Exception ex) { _status.Text = "Ошибка чтения общей конфигурации: " + ex.Message; }
@@ -291,12 +278,13 @@ internal sealed class MainWindow : Window
             _nativeProbe.IsEnabled = false;
             _status.Text = "Проверяю установленные библиотеки АТОЛ Native API…";
             var report = AtolNativeApiProbe.Run();
+            _nativeConnectionVerified = report.Contains("USB: СВЯЗЬ УСТАНОВЛЕНА", StringComparison.OrdinalIgnoreCase);
             _details.Text = report;
-            _status.Text = report.Contains("НЕСОВМЕСТИМА", StringComparison.OrdinalIgnoreCase)
-                ? "Библиотеки найдены, но разрядность требует отдельного решения."
-                : report.Contains("Native API найден", StringComparison.OrdinalIgnoreCase)
-                    ? "Проверка файлов Native API завершена. Физическое подключение ещё не проверялось."
-                    : "Полный комплект Native API не обнаружен.";
+            _status.Text = _nativeConnectionVerified
+                ? "USB-связь с АТОЛ подтверждена запросом состояния смены. Фискальные операции не выполнялись."
+                : report.Contains("НЕСОВМЕСТИМА", StringComparison.OrdinalIgnoreCase)
+                    ? "Библиотеки найдены, но разрядность требует отдельного решения."
+                    : "Проверка Native API не подтвердила прямую USB-связь.";
         }
         catch (Exception ex)
         {
@@ -743,32 +731,32 @@ internal sealed class MainWindow : Window
     private void SaveSharedSettings()
     {
         if (!File.Exists(DbPath)) { _status.Text = "Общая база FeniksBagan не найдена."; return; }
-        if (!int.TryParse(_port.Text.Trim(), out var port) || port is < 1 or > 65535) { _status.Text = "Порт должен быть от 1 до 65535."; return; }
-        if (string.IsNullOrWhiteSpace(_host.Text) || string.IsNullOrWhiteSpace(_deviceId.Text)) { _status.Text = "Для сохранения нужны адрес службы и Device ID."; return; }
-        if (_inn.Text.Length > 0 && (_inn.Text.Length is not (10 or 12) || !_inn.Text.All(char.IsDigit))) { _status.Text = "ИНН кассира должен содержать 10 или 12 цифр."; return; }
+        if (_inn.Text.Length > 0 && (_inn.Text.Length is not (10 or 12) || !_inn.Text.All(char.IsDigit)))
+        { _status.Text = "ИНН кассира должен содержать 10 или 12 цифр."; return; }
+        if (_enableFiscal.IsChecked == true && !_nativeConnectionVerified)
+        { _status.Text = "Нельзя включить фискализацию: сначала подтвердите прямую USB-связь кнопкой проверки Native API."; return; }
         if (_enableFiscal.IsChecked == true &&
-            (string.IsNullOrWhiteSpace(_login.Text) || string.IsNullOrWhiteSpace(_password.Password) ||
-             string.IsNullOrWhiteSpace(_cashier.Text) || string.IsNullOrWhiteSpace(_address.Text) ||
+            (string.IsNullOrWhiteSpace(_cashier.Text) || string.IsNullOrWhiteSpace(_address.Text) ||
              string.IsNullOrWhiteSpace(SelectedTag(_tax)) || string.IsNullOrWhiteSpace(SelectedTag(_vat)) ||
              string.IsNullOrWhiteSpace(SelectedTag(_subject))))
-        { _status.Text = "Для включения фискализации заполните авторизацию, кассира, адрес расчётов, СНО, НДС и предмет расчёта."; return; }
+        { _status.Text = "Для Native API заполните кассира, адрес расчётов, СНО, НДС и предмет расчёта."; return; }
         if (_enableFiscal.IsChecked == true && SelectedTag(_tax) is "npd" or "auto_usn")
         { _status.Text = "Выбранный налоговый режим пока не поддерживается производственным адаптером АТОЛ. Фискализация останется выключенной."; return; }
+
         try
         {
+            const string deviceIdentity = "ATOL77F-USB";
             var values = new Dictionary<string, string>
             {
-                ["AtolHost"] = _host.Text.Trim(), ["AtolPort"] = port.ToString(),
-                ["AtolDeviceId"] = _deviceId.Text.Trim(), ["AtolModel"] = _model.Text.Trim(),
-                ["AtolConnection"] = "WebRequests", ["AtolOperatorName"] = _cashier.Text.Trim(),
-                ["AtolOperatorInn"] = _inn.Text.Trim(), ["FiscalTaxSystem"] = SelectedTag(_tax),
-                ["FiscalVatMode"] = SelectedTag(_vat), ["FiscalSubjectType"] = SelectedTag(_subject),
-                ["AtolSettlementAddress"] = _address.Text.Trim(), ["AtolSettlementPlace"] = _place.Text.Trim(),
-                ["AtolReceiptEmail"] = _email.Text.Trim(), ["AtolReceiptPhone"] = _phone.Text.Trim(),
-                ["AtolAuthUser"] = _login.Text.Trim(),
-                ["AtolFiscalProviderEnabled"] = _enableFiscal.IsChecked == true ? "1" : "0",
-                ["AtolAuthPasswordProtected"] = _password.Password.Length == 0 ? "" :
-                    Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(_password.Password), null, DataProtectionScope.CurrentUser))
+                ["AtolHost"] = "", ["AtolPort"] = "", ["AtolDeviceId"] = deviceIdentity,
+                ["AtolModel"] = "АТОЛ 77Ф", ["AtolConnection"] = "NativeAPI-USB",
+                ["AtolOperatorName"] = _cashier.Text.Trim(), ["AtolOperatorInn"] = _inn.Text.Trim(),
+                ["FiscalTaxSystem"] = SelectedTag(_tax), ["FiscalVatMode"] = SelectedTag(_vat),
+                ["FiscalSubjectType"] = SelectedTag(_subject), ["AtolSettlementAddress"] = _address.Text.Trim(),
+                ["AtolSettlementPlace"] = _place.Text.Trim(), ["AtolReceiptEmail"] = _email.Text.Trim(),
+                ["AtolReceiptPhone"] = _phone.Text.Trim(), ["AtolAuthUser"] = "",
+                ["AtolAuthPasswordProtected"] = "", ["AtolFiscalProviderEnabled"] = "0",
+                ["AtolNativeFiscalProviderEnabled"] = _enableFiscal.IsChecked == true ? "1" : "0"
             };
             using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DbPath, ForeignKeys = true, Pooling = false }.ToString());
             connection.Open();
@@ -781,9 +769,11 @@ internal sealed class MainWindow : Window
                 command.Parameters.AddWithValue("$t", DateTimeOffset.Now.ToString("O")); command.ExecuteNonQuery();
             }
             transaction.Commit();
-            _status.Text = "Настройки сохранены в общей базе FeniksBagan. Перезапустите основную программу, если она была открыта.";
+            _status.Text = _enableFiscal.IsChecked == true
+                ? "Настройки Native API сохранены. Фискализация будет доступна после перезапуска основной программы."
+                : "Параметры Native API сохранены, фискализация оставлена выключенной. WebRequests отключён.";
         }
-        catch (Exception ex) { _status.Text = "Не удалось сохранить общую конфигурацию: " + ex.Message; }
+        catch (Exception ex) { _status.Text = "Не удалось сохранить конфигурацию Native API: " + ex.Message; }
     }
 
     private static Dictionary<string, string> ReadSettings()
