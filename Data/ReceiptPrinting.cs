@@ -311,10 +311,15 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         var setting = GetSettings().First(s => s.ReceiptType == settingType);
         if (type == "Kitchen") setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
         var printers = SelectedPrinters(setting);
-        if (!setting.IsEnabled || printers.Length == 0)
+        if (!setting.IsEnabled)
         {
-            TryLog(order.Id, payment?.Id, type, "Failed", setting.PrinterName, "Принтер не настроен или автоматическая печать отключена.");
-            return new(false, "Печать не настроена: проверьте назначение принтеров в настройках.");
+            TryLog(order.Id, payment?.Id, type, "Skipped", setting.PrinterName, "Автоматическая печать отключена в настройках.");
+            return new(false, "Автоматическая печать отключена в настройках. Включите её для этого типа чека или используйте ручную печать.");
+        }
+        if (printers.Length == 0)
+        {
+            TryLog(order.Id, payment?.Id, type, "Failed", setting.PrinterName, "Не назначен принтер Windows.");
+            return new(false, "Для этого типа чека не выбран принтер Windows. Откройте настройки печати и назначьте очередь принтера.");
         }
         if (type == "Payment" && payment is null) return new(false, "Не указан платёж для чека.");
         try
