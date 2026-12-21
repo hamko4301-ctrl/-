@@ -135,23 +135,32 @@ public static class ReceiptPrintingRepository
 
     public static IReadOnlyList<string> GetInstalledPrinters()
     {
-        using var server = new LocalPrintServer();
-        // Explicitly enumerate local queues and per-user printer connections.
-        // The parameterless overload can omit queues that are visible to Windows
-        // applications but are not returned by the default enumeration flags.
-        var queues = server.GetPrintQueues(new[]
+        // Use the same Windows spooler inventory exposed to ordinary desktop
+        // applications first. WPF PrintQueue enumeration can omit USB queues
+        // installed per-user or by some vendor drivers (including receipt printers).
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
         {
-            EnumeratedPrintQueueTypes.Local,
-            EnumeratedPrintQueueTypes.Connections,
-            EnumeratedPrintQueueTypes.Shared
-        });
-        return queues
-            .Select(q => q.Name?.Trim())
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => name!)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
-            .ToArray();
+            foreach (string name in System.Drawing.Printing.PrinterSettings.InstalledPrinters)
+                if (!string.IsNullOrWhiteSpace(name)) names.Add(name.Trim());
+        }
+        catch { /* Continue with the WPF spooler API below. */ }
+
+        try
+        {
+            using var server = new LocalPrintServer();
+            var queues = server.GetPrintQueues(new[]
+            {
+                EnumeratedPrintQueueTypes.Local,
+                EnumeratedPrintQueueTypes.Connections,
+                EnumeratedPrintQueueTypes.Shared
+            });
+            foreach (var queue in queues)
+                if (!string.IsNullOrWhiteSpace(queue.Name)) names.Add(queue.Name.Trim());
+        }
+        catch { /* The Windows-installed printer inventory remains available. */ }
+
+        return names.OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
 
     public static IReadOnlyList<ReceiptPrinterSetting> GetSettings()
@@ -606,16 +615,24 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     private static void SendToPrinter(ReceiptPrinterSetting setting, FlowDocument document)
     {
         using var server = new LocalPrintServer();
-        var queues = server.GetPrintQueues(new[]
+        PrintQueue queue;
+        try
         {
-            EnumeratedPrintQueueTypes.Local,
-            EnumeratedPrintQueueTypes.Connections,
-            EnumeratedPrintQueueTypes.Shared
-        });
-        var queue = queues.FirstOrDefault(q => string.Equals(q.Name?.Trim(), setting.PrinterName.Trim(), StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException("Принтер '" + setting.PrinterName + "' не найден среди локальных и подключённых очередей Windows. Проверьте точное имя очереди в разделе «Устройства и принтеры».");
-        queue.Refresh();
-        if (queue.IsOffline || queue.IsNotAvailable) throw new InvalidOperationException("Принтер отключён или недоступен.");
+            // Resolve the queue by its exact Windows name instead of relying on
+            // enumeration flags: some USB receipt-printer drivers register a local
+            // queue that is visible in Windows but omitted from GetPrintQueues().
+            queue = server.GetPrintQueue(setting.PrinterName.Trim());
+            queue.Refresh();
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(
+                "Очередь принтера '" + setting.PrinterName + "' не найдена в диспетчере печати Windows. " +
+                "Обновите список принтеров и выберите точное имя очереди. Подробности: " + ex.Message, ex);
+        }
+        // Do not reject a queue solely because Windows reports IsOffline/IsNotAvailable.
+        // USB receipt drivers can leave these status bits stale while accepting jobs.
+
         var ticket = queue.DefaultPrintTicket;
         try { ticket.PageMediaSize = new PageMediaSize(setting.PaperWidthMm * 96d / 25.4d, 1800); } catch { /* Драйвер может не поддерживать пользовательский формат. */ }
         var dialog = new PrintDialog { PrintQueue = queue, PrintTicket = ticket };
