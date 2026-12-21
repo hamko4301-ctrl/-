@@ -29,7 +29,7 @@ public static class AtolNativeFiscalProviderSmokeTest
                         type = "sell",
                         items = new[]
                         {
-                            new { type = "position", name = "Тестовое блюдо 1", price = 100m, quantity = 1, amount = 100m },
+                            new { type = "position", name = "Тестовое блюдо 1", price = 100m, quantity = 1, amount = 100m, additionalAttribute = "ORIGINAL-ATTRIBUTE", additionalAttributePrint = true },
                             new { type = "position", name = "Тестовое блюдо 2", price = 50m, quantity = 2, amount = 100m }
                         },
                         payments = new[] { new { type = "cash", sum = 200m } },
@@ -48,18 +48,18 @@ public static class AtolNativeFiscalProviderSmokeTest
             var items = root.GetProperty("items").EnumerateArray().ToArray();
             if (items.Length != 2)
                 throw new InvalidOperationException("Количество товарных позиций изменилось.");
-            foreach (var item in items)
-            {
-                if (item.GetProperty("additionalAttribute").GetString() != marker ||
-                    item.GetProperty("additionalAttributePrint").GetBoolean())
-                    throw new InvalidOperationException("Маркер 1191 не записан как непечатаемый реквизит позиции.");
-            }
+            if (items[0].GetProperty("additionalAttribute").GetString() != "ORIGINAL-ATTRIBUTE" ||
+                !items[0].GetProperty("additionalAttributePrint").GetBoolean())
+                throw new InvalidOperationException("Существующий реквизит позиции был изменён.");
+            if (items[1].GetProperty("additionalAttribute").GetString() != marker ||
+                items[1].GetProperty("additionalAttributePrint").GetBoolean())
+                throw new InvalidOperationException("Маркер 1191 не добавлен в свободную позицию как непечатаемый реквизит.");
             if (marker == AtolNativeFiscalProvider.CreateOperationMarker(operationKey + ":different", snapshotHash))
                 throw new InvalidOperationException("Разные операции получили одинаковый маркер.");
 
             report.Add("PASS: стабильный уникальный маркер операции.");
             report.Add("PASS: HTTP-конверт преобразован в локальное JSON-задание Native API.");
-            report.Add("PASS: маркер 1191 добавлен ко всем позициям без печати на чеке.");
+            report.Add("PASS: маркер 1191 добавлен в свободную позицию, существующий реквизит сохранён.");
             report.Add("PASS: тест не обращается к физической ККТ и не создаёт фискальные документы.");
             return (true, string.Join(Environment.NewLine, report));
         }

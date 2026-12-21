@@ -25,6 +25,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
     private readonly string _settlementAddress;
     private readonly string _settlementPlace;
     private readonly object _sync = new();
+    private NativeApiSession? _session;
 
     private AtolNativeFiscalProvider(AtolNativeApiRuntime runtime, string deviceIdentity,
         string taxSystem, string vatMode, string subjectType, string operatorName,
@@ -106,13 +107,28 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             throw new InvalidOperationException("Настройки Native API или налоговые реквизиты изменились. Перезапустите FeniksBagan.");
     }
 
+    private NativeApiSession GetSession()
+    {
+        if (_session is { IsOpen: true }) return _session;
+        ResetSession();
+        _session = _runtime.OpenSession();
+        return _session;
+    }
+
+    private void ResetSession()
+    {
+        var current = _session;
+        _session = null;
+        try { current?.Dispose(); } catch { }
+    }
+
     public AtolShiftStatus GetShiftStatus()
     {
         lock (_sync)
         {
             try
             {
-                using var session = _runtime.OpenSession();
+                var session = GetSession();
                 var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
                     JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
                 var shift = session.ReadShiftState();
@@ -129,6 +145,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             }
             catch (Exception ex)
             {
+                ResetSession();
                 return new AtolShiftStatus(false, null, ProviderName, _deviceIdentity, Error: ex.Message);
             }
         }
@@ -156,7 +173,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
 
             try
             {
-                using var session = _runtime.OpenSession();
+                var session = GetSession();
                 var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
                     JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
                 if (readinessError is not null)
@@ -179,6 +196,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             }
             catch (Exception ex)
             {
+                ResetSession();
                 return new FiscalShiftCommandResult(false, GetShiftStatus(), Error: ex.Message);
             }
         }
@@ -198,7 +216,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
 
             try
             {
-                using var session = _runtime.OpenSession();
+                var session = GetSession();
                 var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
                     JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
                 if (readinessError is not null)
@@ -221,6 +239,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             }
             catch (Exception ex)
             {
+                ResetSession();
                 return new FiscalShiftCommandResult(false, GetShiftStatus(), Error: ex.Message);
             }
         }
@@ -235,9 +254,10 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
 
             var marker = CreateOperationMarker(snapshot.OperationKey, FiscalRepository.ComputeSnapshotHash(snapshot.PayloadJson));
             var attempted = false;
-            using var session = _runtime.OpenSession();
+            NativeApiSession? session = null;
             try
             {
+                session = GetSession();
                 ValidateConfiguration(snapshot.Document.TaxAttributes);
                 var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
                     JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
@@ -276,14 +296,17 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             {
                 if (attempted)
                 {
-                    var recovered = TryReadLastDocument(session, marker);
+                    var recovered = session is null ? null : TryReadLastDocument(session, marker);
                     if (recovered is not null)
                         return new FiscalProviderResult(FiscalProviderResultKind.Confirmed,
                             Document: recovered, ResponsePayload: "Восстановлено по реквизиту операции 1191.");
+                    var diagnostic = session is null ? ex.Message : TryReadLastDocumentDiagnostic(session);
+                    ResetSession();
                     return Unknown("ATOL_NATIVE_RESULT_UNKNOWN",
                         "Результат прямой фискализации неоднозначен. Автоматический повтор запрещён; требуется сверка последнего документа ФН. " + ex.Message,
-                        TryReadLastDocumentDiagnostic(session));
+                        diagnostic);
                 }
+                ResetSession();
                 return new FiscalProviderResult(FiscalProviderResultKind.Rejected,
                     "ATOL_NATIVE_PRECHECK_FAILED", ex.Message, DefinitelyNotCreated: true);
             }
@@ -297,7 +320,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             var marker = CreateOperationMarker(operationKey, snapshotHash);
             try
             {
-                using var session = _runtime.OpenSession();
+                var session = GetSession();
                 var recovered = TryReadLastDocument(session, marker);
                 if (recovered is not null)
                     return new FiscalProviderCheckResult(FiscalProviderCheckKind.Confirmed,
@@ -310,6 +333,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             }
             catch (Exception ex)
             {
+                ResetSession();
                 return new FiscalProviderCheckResult(FiscalProviderCheckKind.Unknown,
                     ErrorCode: "ATOL_NATIVE_CHECK_FAILED", ErrorMessage: ex.Message);
             }
@@ -328,15 +352,22 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         var items = task["items"] as JsonArray;
         if (items is null || items.Count == 0)
             throw new InvalidOperationException("Фискальный документ не содержит товарных позиций.");
+        JsonObject? markerTarget = null;
         foreach (var node in items)
         {
             if (node is not JsonObject item)
                 throw new InvalidOperationException("Неверный формат товарной позиции фискального документа.");
-            // Tag 1191 is a non-printing additional attribute of the item.
-            // It allows recovery to correlate the last FN document with this operation.
-            item["additionalAttribute"] = marker;
-            item["additionalAttributePrint"] = false;
+            var hasAttribute = item.TryGetPropertyValue("additionalAttribute", out var attribute) &&
+                attribute is not null &&
+                !(attribute is JsonValue jsonValue && jsonValue.TryGetValue<string>(out var existing) &&
+                  string.IsNullOrWhiteSpace(existing));
+            if (!hasAttribute && markerTarget is null) markerTarget = item;
         }
+        if (markerTarget is null)
+            throw new InvalidOperationException("Нельзя безопасно добавить маркер сверки: у всех позиций уже заполнен дополнительный реквизит 1191.");
+        // Preserve existing item attributes. Store the recovery marker only on the first free position.
+        markerTarget["additionalAttribute"] = marker;
+        markerTarget["additionalAttributePrint"] = false;
         return task.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
     }
 
@@ -457,7 +488,10 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
     private static FiscalProviderResult Unknown(string code, string message, string? payload = null) =>
         new(FiscalProviderResultKind.Unknown, code, message, ResponsePayload: payload);
 
-    public void Dispose() { }
+    public void Dispose()
+    {
+        lock (_sync) ResetSession();
+    }
 
     private sealed class AtolNativeApiRuntime
     {
@@ -522,6 +556,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         private readonly Type _apiType;
         private readonly Type _constants;
         private bool _opened;
+        public bool IsOpen => _opened;
 
         public NativeApiSession(string nativePath, string wrapperPath)
         {
@@ -532,12 +567,21 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                 type.Name == "Constants" && type.Namespace == "Atol.Drivers10.Fptr");
             _fptr = Activator.CreateInstance(fptrType, nativePath)
                 ?? throw new InvalidOperationException("Не удалось создать экземпляр драйвера АТОЛ.");
-            var portSetting = Constant("LIBFPTR_SETTING_PORT");
-            var usbPort = Constant("LIBFPTR_PORT_USB");
-            Check("setSingleSetting", portSetting, Convert.ToString(usbPort, CultureInfo.InvariantCulture)!);
-            Check("applySingleSettings");
-            Check("open");
-            _opened = true;
+            try
+            {
+                var portSetting = Constant("LIBFPTR_SETTING_PORT");
+                var usbPort = Constant("LIBFPTR_PORT_USB");
+                Check("setSingleSetting", portSetting, Convert.ToString(usbPort, CultureInfo.InvariantCulture)!);
+                Check("applySingleSettings");
+                Check("open");
+                _opened = true;
+            }
+            catch
+            {
+                try { Call("close"); } catch { }
+                try { Call("destroy"); } catch { }
+                throw;
+            }
         }
 
         public string ExecuteJsonTask(string task)
@@ -710,10 +754,14 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
 
         public void Dispose()
         {
-            if (!_opened) return;
+            if (!_opened)
+            {
+                try { Call("destroy"); } catch { }
+                return;
+            }
             try { Call("close"); } catch { }
-            try { Call("destroy"); } catch { }
             _opened = false;
+            try { Call("destroy"); } catch { }
         }
     }
 }
