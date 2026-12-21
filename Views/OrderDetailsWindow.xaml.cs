@@ -60,7 +60,7 @@ public partial class OrderDetailsWindow : Window
                 RemainingText.Text=$"Остаток: {(balance?.Remaining ?? o.Total):0.00} ₽";
             }
             KitchenPrintButton.Visibility=(_user.Role is "Administrator" or "Cashier" or "Cook")?Visibility.Visible:Visibility.Collapsed;
-            ClientPrintButton.Visibility=(_user.Role is "Administrator" or "Cashier") && !o.IsCancelled && o.PaymentStatus=="Paid"?Visibility.Visible:Visibility.Collapsed;
+            ClientPrintButton.Visibility=(_user.Role is "Administrator" or "Cashier")?Visibility.Visible:Visibility.Collapsed;
             ReadyButton.Visibility=(_user.Role is "Administrator" or "Cook") && !o.IsCancelled && o.HandoverStatus!="Issued" && o.CookingStatus!="Ready"?Visibility.Visible:Visibility.Collapsed;
             IssueButton.Visibility=(_user.Role is "Administrator" or "Cashier") && !o.IsCancelled && o.HandoverStatus!="Issued"?Visibility.Visible:Visibility.Collapsed;
             RefundButton.Visibility=canSeePayments && !o.IsCancelled ? Visibility.Visible : Visibility.Collapsed;

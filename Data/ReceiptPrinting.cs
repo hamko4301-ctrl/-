@@ -27,6 +27,7 @@ public sealed record ClientReceiptLayout(
 /// <summary>Настройки и журнал печати. Ошибка печати никогда не отменяет заказ или платёж.</summary>
 public static class ReceiptPrintingRepository
 {
+    public const string DefaultClientQrUrl = "https://max.ru/join/n2DB9iTQIkjvRYmXO4qGoaM1vH8NUS6qC0mRLr9heJQ";
     public static KitchenReceiptLayout GetKitchenLayout()
     {
         var settings = SettingsRepository.GetAll();
@@ -48,7 +49,7 @@ public static class ReceiptPrintingRepository
         return new ClientReceiptLayout(
             Read("ClientVenueName", Read("VenueName", "Феникс-Баган")),
             Read("ClientVenueAddress", ""),
-            Read("ClientQrPath", "https://max.ru/join/n2DB9iTQIkjvRYmXO4qGoaM1vH8NUS6qC0mRLr9heJQ"),
+            (string.IsNullOrWhiteSpace(Read("ClientQrPath", "")) ? DefaultClientQrUrl : Read("ClientQrPath", "")),
             Read("ClientThankYou", "Спасибо за ваш заказ!"),
             NormalizeClientElementOrder(Read("ClientElementOrder", "Logo,VenueName,Title,Guest,Pickup,Items,Finance,Qr,Address,Thanks")),
             double.TryParse(Read("ClientTitleFontSize", "14"), CultureInfo.InvariantCulture, out var titleFont) ? Math.Clamp(titleFont, 8, 24) : 14,
@@ -229,7 +230,7 @@ Copies=excluded.Copies,IsEnabled=excluded.IsEnabled,FontSize=excluded.FontSize,T
         try
         {
             var order = OrderManagementRepository.Get(actor, orderId, includeGuestPhone: receiptType == "Kitchen") ?? throw new InvalidOperationException("Заказ не найден.");
-            return PrintCore(actor, order, receiptType, null);
+            return PrintCore(actor, order, receiptType, null, manualClientPrint: receiptType == "Client");
         }
         catch (Exception ex) { return new(false, "Не удалось подготовить чек. Заказ не изменён.\n" + ex.Message); }
     }
@@ -318,14 +319,14 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         }
     }
 
-    private static ReceiptPrintResult PrintCore(AppUser actor, OrderDetails order, string type, PaymentEntry? payment)
+    private static ReceiptPrintResult PrintCore(AppUser actor, OrderDetails order, string type, PaymentEntry? payment, bool manualClientPrint = false)
     {
         var settingType = type == "Kitchen" ? "Kitchen" : "Client";
         var setting = GetSettings().First(s => s.ReceiptType == settingType);
         if (type == "Kitchen") setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
         else setting = setting with { PaperWidthMm = 80 };
         var printers = SelectedPrinters(setting);
-        if (!setting.IsEnabled)
+        if (!setting.IsEnabled && !manualClientPrint)
         {
             TryLog(order.Id, payment?.Id, type, "Skipped", setting.PrinterName, "Автоматическая печать отключена в настройках.");
             return new(false, "Автоматическая печать отключена в настройках. Включите её для этого типа чека или используйте ручную печать.");
@@ -339,8 +340,6 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         try
         {
             var paymentSummary = type == "Client" ? PaymentRepository.GetOrder(actor, order.Id) : null;
-            if (type == "Client" && (paymentSummary is null || paymentSummary.Paid <= 0m))
-                return new(false, "Гостевой чек доступен после внесения предоплаты или полной оплаты.");
             var clientLayout = type == "Client" ? GetClientLayout() : null;
             var errors = new List<string>();
             foreach (var printer in printers)
