@@ -364,7 +364,13 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         }
     }
 
-    private static FlowDocument BuildTestDocument(ReceiptPrinterSetting setting)
+    public static FlowDocument BuildKitchenPreview(ReceiptPrinterSetting setting, KitchenReceiptLayout? layout = null)
+    {
+        if (setting.ReceiptType != "Kitchen") throw new ArgumentException("Для предпросмотра требуется настройка кухонного чека.", nameof(setting));
+        return BuildTestDocument(setting, layout);
+    }
+
+    private static FlowDocument BuildTestDocument(ReceiptPrinterSetting setting, KitchenReceiptLayout? kitchenLayout = null)
     {
         var doc = NewDocument(setting);
         if (setting.ReceiptType == "Kitchen")
@@ -376,7 +382,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             AddLine(doc, "Создан: 20.12.2026 20:10", false, setting);
             AddLine(doc, "Гость: Тестовый гость", false, setting);
             AddLine(doc, "Телефон: +7 900 000-00-00", false, setting);
-            AddKitchenItemCard(doc, "ТЕСТОВОЕ БЛЮДО", 2, "без лука", setting, GetKitchenLayout());
+            AddKitchenItemCard(doc, "ТЕСТОВОЕ БЛЮДО", 2, "без лука", setting, kitchenLayout ?? GetKitchenLayout());
             AddLine(doc, "Комментарий: соус отдельно", false, setting, 10);
             AddLine(doc, "КОНЕЦ ЗАКАЗА", true, setting, 12);
             return doc;
