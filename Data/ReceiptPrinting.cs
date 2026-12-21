@@ -136,7 +136,21 @@ public static class ReceiptPrintingRepository
     public static IReadOnlyList<string> GetInstalledPrinters()
     {
         using var server = new LocalPrintServer();
-        return server.GetPrintQueues().Select(q => q.Name).OrderBy(n => n).ToArray();
+        // Explicitly enumerate local queues and per-user printer connections.
+        // The parameterless overload can omit queues that are visible to Windows
+        // applications but are not returned by the default enumeration flags.
+        var queues = server.GetPrintQueues(new[]
+        {
+            EnumeratedPrintQueueTypes.Local,
+            EnumeratedPrintQueueTypes.Connections,
+            EnumeratedPrintQueueTypes.Shared
+        });
+        return queues
+            .Select(q => q.Name?.Trim())
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray()!;
     }
 
     public static IReadOnlyList<ReceiptPrinterSetting> GetSettings()
@@ -591,8 +605,14 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     private static void SendToPrinter(ReceiptPrinterSetting setting, FlowDocument document)
     {
         using var server = new LocalPrintServer();
-        var queue = server.GetPrintQueues().FirstOrDefault(q => string.Equals(q.Name, setting.PrinterName, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException("Выбранный принтер не найден в Windows.");
+        var queues = server.GetPrintQueues(new[]
+        {
+            EnumeratedPrintQueueTypes.Local,
+            EnumeratedPrintQueueTypes.Connections,
+            EnumeratedPrintQueueTypes.Shared
+        });
+        var queue = queues.FirstOrDefault(q => string.Equals(q.Name?.Trim(), setting.PrinterName.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException("Принтер '" + setting.PrinterName + "' не найден среди локальных и подключённых очередей Windows. Проверьте точное имя очереди в разделе «Устройства и принтеры».");
         queue.Refresh();
         if (queue.IsOffline || queue.IsNotAvailable) throw new InvalidOperationException("Принтер отключён или недоступен.");
         var ticket = queue.DefaultPrintTicket;
