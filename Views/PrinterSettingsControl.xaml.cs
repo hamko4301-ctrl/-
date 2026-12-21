@@ -54,6 +54,7 @@ public partial class PrinterSettingsControl : UserControl
             KitchenFrameEnabled.IsChecked = layout.FrameEnabled;
             LoadClientLayout(ReceiptPrintingRepository.GetClientLayout());
             RefreshClientPreview();
+            RefreshKitchenPreview();
         }
         catch (Exception ex) { StatusText.Text = ex.Message; }
     }
@@ -92,16 +93,12 @@ public partial class PrinterSettingsControl : UserControl
         try
         {
             var user = _user ?? throw new InvalidOperationException("Пользователь не инициализирован.");
-            ReceiptPrintingRepository.SaveKitchenLayout(user, new KitchenReceiptLayout(
-                double.Parse((KitchenDishFont.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "21", System.Globalization.CultureInfo.InvariantCulture),
-                double.Parse((KitchenQuantityFont.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "28", System.Globalization.CultureInfo.InvariantCulture),
-                double.Parse((KitchenDetailsFont.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "10", System.Globalization.CultureInfo.InvariantCulture),
-                KitchenFrameEnabled.IsChecked == true,
-                double.Parse((KitchenCardSpacing.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "5", System.Globalization.CultureInfo.InvariantCulture)));
+            ReceiptPrintingRepository.SaveKitchenLayout(user, ReadKitchenLayout());
             ReceiptPrintingRepository.SaveSettings(user, Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo));
             ReceiptPrintingRepository.SaveSettings(user, Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo));
             ReceiptPrintingRepository.SaveClientLayout(user, ReadClientLayout());
             RefreshClientPreview();
+            RefreshKitchenPreview();
             StatusText.Text = "Настройки сохранены.";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Настройки печати", MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -165,6 +162,28 @@ public partial class PrinterSettingsControl : UserControl
         return double.TryParse((box.SelectedItem as ComboBoxItem)?.Content?.ToString(),
             System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : fallback;
     }
+
+    private KitchenReceiptLayout ReadKitchenLayout() => new(
+        ReadSelectedDouble(KitchenDishFont, 21),
+        ReadSelectedDouble(KitchenQuantityFont, 28),
+        ReadSelectedDouble(KitchenDetailsFont, 10),
+        KitchenFrameEnabled.IsChecked == true,
+        ReadSelectedDouble(KitchenCardSpacing, 5));
+
+    private void RefreshKitchenPreview()
+    {
+        try
+        {
+            if (KitchenPreview is null || KitchenWidth.SelectedItem is null || KitchenCopies.SelectedItem is null ||
+                KitchenFont.SelectedItem is null || KitchenAlign.SelectedItem is null) return;
+            var setting = Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo);
+            KitchenPreview.Document = ReceiptPrintingRepository.BuildKitchenPreview(setting, ReadKitchenLayout());
+        }
+        catch (Exception ex) { StatusText.Text = "Предпросмотр кухонного чека: " + ex.Message; }
+    }
+
+    private void KitchenPreview_Changed(object sender, RoutedEventArgs e) => RefreshKitchenPreview();
+    private void KitchenPreview_Changed(object sender, SelectionChangedEventArgs e) => RefreshKitchenPreview();
 
     private void RefreshClientPreview()
     {
