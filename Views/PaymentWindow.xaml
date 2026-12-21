@@ -4,8 +4,8 @@
  Background="#FF080608" Foreground="White" SnapsToDevicePixels="True" UseLayoutRounding="True">
  <Window.Resources>
   <Style x:Key="PayTile" TargetType="RadioButton">
-   <Setter Property="Foreground" Value="#FFEDE7E8"/><Setter Property="Background" Value="#FF171417"/>
-   <Setter Property="BorderBrush" Value="#FF70434A"/><Setter Property="BorderThickness" Value="1.3"/>
+   <Setter Property="Foreground" Value="#FFE8EDF2"/><Setter Property="Background" Value="#FF171417"/>
+   <Setter Property="BorderBrush" Value="#FF596A79"/><Setter Property="BorderThickness" Value="1.3"/>
    <Setter Property="FontSize" Value="19"/><Setter Property="FontWeight" Value="ExtraBold"/>
    <Setter Property="Margin" Value="4"/><Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
@@ -15,19 +15,19 @@
     </Border>
     <ControlTemplate.Triggers>
      <Trigger Property="IsChecked" Value="True">
-      <Setter TargetName="tile" Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FF8F1B29"/><GradientStop Color="#FF321016" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
-      <Setter TargetName="tile" Property="BorderBrush" Value="#FFFF5968"/>
-      <Setter TargetName="tile" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF263B" BlurRadius="17" ShadowDepth="0" Opacity="0.58"/></Setter.Value></Setter>
+      <Setter TargetName="tile" Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FF842033"/><GradientStop Color="#FF321923" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
+      <Setter TargetName="tile" Property="BorderBrush" Value="#FFF05268"/>
+      <Setter TargetName="tile" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFF05268" BlurRadius="8" ShadowDepth="0" Opacity="0.58"/></Setter.Value></Setter>
      </Trigger>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tile" Property="BorderBrush" Value="#FFFFA0AA"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="MethodTile" TargetType="CheckBox">
-   <Setter Property="Foreground" Value="#FFEDE7E8"/><Setter Property="FontSize" Value="18"/>
+   <Setter Property="Foreground" Value="#FFE8EDF2"/><Setter Property="FontSize" Value="18"/>
    <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
-    <Border x:Name="tile" Background="#FF171417" BorderBrush="#FF70434A" BorderThickness="1.2" CornerRadius="5" Padding="14" MinHeight="76">
+    <Border x:Name="tile" Background="#FF171417" BorderBrush="#FF596A79" BorderThickness="1.2" CornerRadius="5" Padding="14" MinHeight="76">
      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <TextBlock x:Name="mark" Text="○" Foreground="#FF9B858A" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Center"/>
       <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
@@ -35,9 +35,9 @@
     </Border>
     <ControlTemplate.Triggers>
      <Trigger Property="IsChecked" Value="True">
-      <Setter TargetName="tile" Property="Background" Value="#FF32151C"/><Setter TargetName="tile" Property="BorderBrush" Value="#FFFF5968"/>
+      <Setter TargetName="tile" Property="Background" Value="#FF2B1B27"/><Setter TargetName="tile" Property="BorderBrush" Value="#FFF05268"/>
       <Setter TargetName="mark" Property="Text" Value="●"/><Setter TargetName="mark" Property="Foreground" Value="#FFFF6978"/>
-      <Setter TargetName="tile" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF263B" BlurRadius="14" ShadowDepth="0" Opacity="0.48"/></Setter.Value></Setter>
+      <Setter TargetName="tile" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFF05268" BlurRadius="6" ShadowDepth="0" Opacity="0.48"/></Setter.Value></Setter>
      </Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
@@ -45,7 +45,7 @@
   <Style x:Key="KeyButton" TargetType="Button">
    <Setter Property="Foreground" Value="#FFFFF7F8"/>
    <Setter Property="Background">
-    <Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FF63303B"/><GradientStop Color="#FF28151B" Offset="1"/></LinearGradientBrush></Setter.Value>
+    <Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FF63303B"/><GradientStop Color="#FF202A34" Offset="1"/></LinearGradientBrush></Setter.Value>
    </Setter>
    <Setter Property="BorderBrush" Value="#FFD45A6B"/><Setter Property="BorderThickness" Value="1.6"/>
    <Setter Property="FontSize" Value="25"/><Setter Property="FontWeight" Value="ExtraBold"/>
@@ -53,11 +53,11 @@
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
     <Border x:Name="keyBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="11" Padding="4">
-     <Border.Effect><DropShadowEffect Color="#FFB52A3B" BlurRadius="7" ShadowDepth="1" Opacity="0.22"/></Border.Effect>
+     <Border.Effect><DropShadowEffect Color="#FF8F3447" BlurRadius="7" ShadowDepth="1" Opacity="0.22"/></Border.Effect>
      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Border>
     <ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="keyBorder" Property="BorderBrush" Value="#FFFFA0AA"/><Setter TargetName="keyBorder" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF3048" BlurRadius="18" ShadowDepth="0" Opacity="0.72"/></Setter.Value></Setter></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="keyBorder" Property="BorderBrush" Value="#FFFFA0AA"/><Setter TargetName="keyBorder" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF3048" BlurRadius="8" ShadowDepth="0" Opacity="0.72"/></Setter.Value></Setter></Trigger>
      <Trigger Property="IsPressed" Value="True"><Setter TargetName="keyBorder" Property="Opacity" Value="0.72"/></Trigger>
      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="keyBorder" Property="Opacity" Value="0.4"/></Trigger>
     </ControlTemplate.Triggers>
@@ -69,7 +69,7 @@
    <Setter Property="FontSize" Value="15"/>
   </Style>
   <Style x:Key="BackspaceKeyButton" TargetType="Button" BasedOn="{StaticResource KeyButton}">
-   <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FF51434A"/><GradientStop Color="#FF251D22" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
+   <Setter Property="Background"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#FF35414C"/><GradientStop Color="#FF202A34" Offset="1"/></LinearGradientBrush></Setter.Value></Setter>
    <Setter Property="BorderBrush" Value="#FFB59AA2"/><Setter Property="FontSize" Value="27"/>
   </Style>
   <Style x:Key="AmountInput" TargetType="TextBox">
@@ -78,39 +78,39 @@
    <Setter Property="FontSize" Value="25"/><Setter Property="FontWeight" Value="ExtraBold"/>
    <Setter Property="Height" Value="58"/><Setter Property="Padding" Value="12,7"/>
    <Setter Property="CaretBrush" Value="#FFFF6978"/><Setter Property="VerticalContentAlignment" Value="Center"/>
-   <Setter Property="SelectionBrush" Value="#FFB52A3B"/>
+   <Setter Property="SelectionBrush" Value="#FF8F3447"/>
   </Style>
   <Style x:Key="SectionTitle" TargetType="TextBlock">
-   <Setter Property="Foreground" Value="#FFFFA1AB"/><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="Foreground" Value="#FFF3A0AA"/><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="Bold"/>
   </Style>
  </Window.Resources>
  <Grid Margin="20">
   <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
-  <Border Background="#FF100B0E" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="16" Padding="18" Margin="0,0,14,0">
+  <Border Background="#FF111820" BorderBrush="#FF465665" BorderThickness="1" CornerRadius="16" Padding="18" Margin="0,0,14,0">
    <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel>
      <TextBlock x:Name="PaymentTitle" Text="ПРЕДОПЛАТА ЗАКАЗА" Style="{StaticResource SectionTitle}" FontSize="23"/>
      <TextBlock x:Name="OrderTitle" FontSize="22" FontWeight="Bold" Margin="0,8,0,3"/>
-     <TextBlock x:Name="OrderInfo" Foreground="#FFBFAFB3" FontSize="15"/>
+     <TextBlock x:Name="OrderInfo" Foreground="#FFAAB5C0" FontSize="15"/>
     </StackPanel>
-    <Border Grid.Row="1" Background="#FF171215" BorderBrush="#FF63303A" BorderThickness="1" CornerRadius="5" Padding="14" Margin="0,14,0,10">
+    <Border Grid.Row="1" Background="#FF171215" BorderBrush="#FF465665" BorderThickness="1" CornerRadius="5" Padding="14" Margin="0,14,0,10">
      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <StackPanel><TextBlock Text="СОСТАВ ЗАКАЗА" Foreground="#FFFFA1AB" FontWeight="Bold" FontSize="17"/><TextBlock x:Name="PositionCountText" Foreground="#FFBFAFB3" FontSize="13" Margin="0,3,0,0"/></StackPanel>
-      <StackPanel Grid.Column="1" HorizontalAlignment="Right"><TextBlock Text="ИТОГО" Foreground="#FFBFAFB3" FontSize="12" HorizontalAlignment="Right"/><TextBlock x:Name="TotalText" FontSize="25" FontWeight="Bold"/></StackPanel>
+      <StackPanel><TextBlock Text="СОСТАВ ЗАКАЗА" Foreground="#FFF3A0AA" FontWeight="Bold" FontSize="17"/><TextBlock x:Name="PositionCountText" Foreground="#FFAAB5C0" FontSize="13" Margin="0,3,0,0"/></StackPanel>
+      <StackPanel Grid.Column="1" HorizontalAlignment="Right"><TextBlock Text="ИТОГО" Foreground="#FFAAB5C0" FontSize="12" HorizontalAlignment="Right"/><TextBlock x:Name="TotalText" FontSize="25" FontWeight="Bold"/></StackPanel>
      </Grid>
     </Border>
     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
      <ItemsControl x:Name="ItemsList">
       <ItemsControl.ItemTemplate><DataTemplate>
-       <Border Background="#FF171313" BorderBrush="#FF63303A" BorderThickness="1" CornerRadius="5" Padding="13" Margin="0,0,0,7">
+       <Border Background="#FF171313" BorderBrush="#FF465665" BorderThickness="1" CornerRadius="5" Padding="13" Margin="0,0,0,7">
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
          <StackPanel>
           <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding ModifierText}" Foreground="#FFFF9CA5" TextWrapping="Wrap" FontSize="12" Margin="0,3,0,0"/>
-          <TextBlock Text="{Binding PriceQuantityText}" Foreground="#FFD8C8CB" FontSize="14" Margin="0,5,0,0"/>
+          <TextBlock Text="{Binding PriceQuantityText}" Foreground="#FFB8C2CC" FontSize="14" Margin="0,5,0,0"/>
          </StackPanel>
-         <TextBlock Grid.Column="1" Text="{Binding LineTotalText}" FontSize="18" FontWeight="Bold" Foreground="#FFFF5968" VerticalAlignment="Center" Margin="12,0,0,0"/>
+         <TextBlock Grid.Column="1" Text="{Binding LineTotalText}" FontSize="18" FontWeight="Bold" Foreground="#FFF05268" VerticalAlignment="Center" Margin="12,0,0,0"/>
         </Grid>
        </Border>
       </DataTemplate></ItemsControl.ItemTemplate>
@@ -119,11 +119,11 @@
     <StackPanel Grid.Row="3" Margin="0,8,0,0">
      <TextBlock x:Name="PaidText" Foreground="#FF9BE39B" FontSize="15"/>
      <TextBlock x:Name="RemainingText" Foreground="#FFFFA0A0" FontSize="17" FontWeight="Bold" Margin="0,3,0,0"/>
-     <Button Content="ЗАКРЫТЬ" Click="Close_Click" Height="42" Margin="0,10,0,0" Background="#FF33272B" BorderBrush="#FF806068"/>
+     <Button Content="ЗАКРЫТЬ" Click="Close_Click" Height="42" Margin="0,10,0,0" Background="#FF33272B" BorderBrush="#FF66717C"/>
     </StackPanel>
    </Grid>
   </Border>
-  <Border Grid.Column="1" Background="#FF151014" BorderBrush="#FF9B2639" BorderThickness="1.4" CornerRadius="16" Padding="16">
+  <Border Grid.Column="1" Background="#FF151014" BorderBrush="#FF536272" BorderThickness="1.4" CornerRadius="16" Padding="16">
    <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <TextBlock x:Name="PaymentModeTitle" Text="ПРИЁМ ПРЕДОПЛАТЫ" Style="{StaticResource SectionTitle}" FontSize="22" Margin="0,0,0,8"/>
@@ -132,7 +132,7 @@
      <RadioButton x:Name="FullMode" Content="ПОЛНАЯ" Style="{StaticResource PayTile}" GroupName="PayMode" Checked="Mode_Changed"/>
     </UniformGrid>
     <StackPanel Grid.Row="2">
-     <TextBlock Text="СПОСОБ ОПЛАТЫ" Foreground="#FFBFAFB3" FontWeight="Bold" Margin="0,0,0,4"/>
+     <TextBlock Text="СПОСОБ ОПЛАТЫ" Foreground="#FFAAB5C0" FontWeight="Bold" Margin="0,0,0,4"/>
      <UniformGrid Columns="2">
       <CheckBox x:Name="CashCheck" Content="Наличные" Style="{StaticResource MethodTile}" Checked="Method_Changed" Unchecked="Method_Changed" Margin="3"/>
       <CheckBox x:Name="CardCheck" Content="Карта" Style="{StaticResource MethodTile}" Checked="Method_Changed" Unchecked="Method_Changed" Margin="3"/>
@@ -140,13 +140,13 @@
     </StackPanel>
     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,6,0,4">
      <StackPanel>
-      <TextBlock Text="ВВОД СУММЫ" Foreground="#FFBFAFB3" FontWeight="Bold" Margin="0,3,0,5"/>
-      <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="0,3,0,8">
+      <TextBlock Text="ВВОД СУММЫ" Foreground="#FFAAB5C0" FontWeight="Bold" Margin="0,3,0,5"/>
+      <Border Background="#FF1C242D" BorderBrush="#FF8F3447" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="0,3,0,8">
        <StackPanel><TextBlock Text="НАЛИЧНЫЕ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" Margin="2,0,0,5"/>
         <TextBox x:Name="CashAmount" Text="0" IsEnabled="False" Style="{StaticResource AmountInput}" GotKeyboardFocus="Amount_GotFocus" TextChanged="Amount_TextChanged"/>
        </StackPanel>
       </Border>
-      <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="0,3,0,8">
+      <Border Background="#FF1C242D" BorderBrush="#FF8F3447" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="0,3,0,8">
        <StackPanel><TextBlock Text="КАРТА" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" Margin="2,0,0,5"/>
         <TextBox x:Name="CardAmount" Text="0" IsEnabled="False" Style="{StaticResource AmountInput}" GotKeyboardFocus="Amount_GotFocus" TextChanged="Amount_TextChanged"/>
        </StackPanel>
@@ -158,16 +158,16 @@
        <Button Content="0" Style="{StaticResource KeyButton}" Click="Key_Click"/><Button Content="ВСЯ СУММА" Style="{StaticResource FullAmountKeyButton}" Click="Key_Click"/><Button Content="⌫" Style="{StaticResource BackspaceKeyButton}" Click="Key_Click"/>
       </UniformGrid>
       <TextBlock x:Name="FeedbackText" Foreground="#FF9BE39B" TextWrapping="Wrap" Margin="0,8,0,4"/>
-      <TextBlock Text="ИСТОРИЯ ПЛАТЕЖЕЙ" Foreground="#FFFFA1AB" FontWeight="Bold" Margin="0,8,0,4"/>
+      <TextBlock Text="ИСТОРИЯ ПЛАТЕЖЕЙ" Foreground="#FFF3A0AA" FontWeight="Bold" Margin="0,8,0,4"/>
       <ItemsControl x:Name="PaymentsList"/>
      </StackPanel>
     </ScrollViewer>
     <UniformGrid Grid.Row="4" Columns="3" Margin="0,5,0,10">
-     <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock Text="ВВЕДЕНО" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="EnteredText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
-     <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock Text="К ОПЛАТЕ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="NeedText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
-     <Border Background="#FF251116" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock x:Name="BalanceLabel" Text="ОСТАЛОСЬ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="BalanceText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
+     <Border Background="#FF1C242D" BorderBrush="#FF8F3447" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock Text="ВВЕДЕНО" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="EnteredText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
+     <Border Background="#FF1C242D" BorderBrush="#FF8F3447" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock Text="К ОПЛАТЕ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="NeedText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
+     <Border Background="#FF1C242D" BorderBrush="#FF8F3447" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock x:Name="BalanceLabel" Text="ОСТАЛОСЬ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="BalanceText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
     </UniformGrid>
-    <Button x:Name="RegisterButton" Grid.Row="5" Content="ПРИНЯТЬ ПРЕДОПЛАТУ" Click="Register_Click" Height="54" FontSize="20" FontWeight="Bold" Background="#FF9D1428" Foreground="White" BorderBrush="#FFFF5968"/>
+    <Button x:Name="RegisterButton" Grid.Row="5" Content="ПРИНЯТЬ ПРЕДОПЛАТУ" Click="Register_Click" Height="54" FontSize="20" FontWeight="Bold" Background="#FFB52C42" Foreground="White" BorderBrush="#FFF05268"/>
    </Grid>
   </Border>
  </Grid>

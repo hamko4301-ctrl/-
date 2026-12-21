@@ -23,7 +23,7 @@
         </DockPanel>
         <Border Grid.Row="1" Background="{StaticResource DarkMetalBrush}" BorderBrush="#FFB33B49" BorderThickness="1.5" CornerRadius="16" Padding="16" Grid.ColumnSpan="2">
             <Border.Effect>
-                <DropShadowEffect Color="#FFE20B1C" BlurRadius="24" ShadowDepth="0" Opacity="0.24"/>
+                <DropShadowEffect Color="#FFD9364C" BlurRadius="24" ShadowDepth="0" Opacity="0.24"/>
             </Border.Effect>
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16">
@@ -31,12 +31,12 @@
                     <DatePicker x:Name="SelectedDatePicker" SelectedDateChanged="Date_Changed" Width="200" Height="38"/>
                     <Button Content="СЕГОДНЯ" Click="Today_Click"/>
                 </StackPanel>
-                <DataGrid x:Name="OrdersGrid" AutoGenerateColumns="False" IsReadOnly="True" Background="#FF100B0E" Foreground="#FFFFF4F5" RowBackground="#FF1B1216" AlternatingRowBackground="#FF29171D" HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderBrush="#FF9A3441" BorderThickness="1" RowHeight="48" FontSize="15" MouseDoubleClick="OrdersGrid_DoubleClick">
+                <DataGrid x:Name="OrdersGrid" AutoGenerateColumns="False" IsReadOnly="True" Background="#FF111820" Foreground="#FFFFF4F5" RowBackground="#FF1B1216" AlternatingRowBackground="#FF29171D" HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderBrush="#FF596A79" BorderThickness="1" RowHeight="48" FontSize="15" MouseDoubleClick="OrdersGrid_DoubleClick">
                     <DataGrid.Resources>
                         <Style TargetType="{x:Type DataGridColumnHeader}">
                             <Setter Property="Background" Value="#FF48131D"/>
-                            <Setter Property="Foreground" Value="#FFFFE8EA"/>
-                            <Setter Property="BorderBrush" Value="#FF9A3441"/>
+                            <Setter Property="Foreground" Value="#FFF2F4F7"/>
+                            <Setter Property="BorderBrush" Value="#FF596A79"/>
                             <Setter Property="Padding" Value="12,10"/>
                             <Setter Property="FontWeight" Value="Bold"/>
                             <Setter Property="FontSize" Value="14"/>

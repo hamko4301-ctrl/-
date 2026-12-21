@@ -9,7 +9,7 @@
    <StackPanel>
                 <TextBlock Text="P H O E N I X  ·  B A G A N" Foreground="#FFFF8995" FontSize="12" FontWeight="Bold"/>
                 <TextBlock Text="НОВАЯ КАРТА ГОСТЯ" FontSize="25" FontWeight="Bold" Margin="0,6,0,4"/>
-    <TextBlock Text="Заполните основные данные гостя" Foreground="#FFBFAFB3" Margin="0,0,0,18"/>
+    <TextBlock Text="Заполните основные данные гостя" Foreground="#FFAAB5C0" Margin="0,0,0,18"/>
    </StackPanel>
    <StackPanel Grid.Row="1" Margin="0,8,0,8">
     <TextBlock Text="ФИО *" Foreground="#FFFFC4CA" FontWeight="SemiBold" Margin="5,5,5,0"/><TextBox x:Name="NameBox" Height="44"/>

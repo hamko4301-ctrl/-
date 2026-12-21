@@ -8,11 +8,11 @@
   <DockPanel Margin="0,0,0,18">
    <Button DockPanel.Dock="Right" Content="ЗАКРЫТЬ" Click="Close_Click" MinWidth="130"/>
    <StackPanel>
-    <TextBlock x:Name="HeaderText" Text="ЗАКАЗЫ И ОПЛАТА" FontSize="32" FontWeight="Bold" Foreground="#FFFF5968"/>
-    <TextBlock x:Name="SubtitleText" Text="Приём полной или частичной предоплаты · окончательный расчёт при выдаче" Foreground="#FFBBBBBB" Margin="0,4,0,0"/>
+    <TextBlock x:Name="HeaderText" Text="ЗАКАЗЫ И ОПЛАТА" FontSize="32" FontWeight="Bold" Foreground="#FFF05268"/>
+    <TextBlock x:Name="SubtitleText" Text="Приём полной или частичной предоплаты · окончательный расчёт при выдаче" Foreground="#FF9EABB7" Margin="0,4,0,0"/>
    </StackPanel>
   </DockPanel>
-  <Border Grid.Row="1" Background="{StaticResource DarkMetalBrush}" BorderBrush="#FFB33B49" BorderThickness="1.5" CornerRadius="16" Padding="16"><Border.Effect><DropShadowEffect Color="#FFE20B1C" BlurRadius="24" ShadowDepth="0" Opacity="0.24"/></Border.Effect>
+  <Border Grid.Row="1" Background="{StaticResource DarkMetalBrush}" BorderBrush="#FF536272" BorderThickness="1.5" CornerRadius="16" Padding="16"><Border.Effect><DropShadowEffect Color="#FFD9364C" BlurRadius="10" ShadowDepth="0" Opacity="0.24"/></Border.Effect>
    <DockPanel>
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,4,14">
      <CheckBox x:Name="ShowPaidCheck" Content="Показывать полностью оплаченные" VerticalAlignment="Center" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
@@ -20,9 +20,9 @@
      <Button Content="ОБНОВИТЬ" Click="Refresh_Click" Margin="18,0,0,0"/>
     </StackPanel>
     <DataGrid x:Name="OrdersGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
-     Background="#FF100B0E" Foreground="#FFFFF4F5" RowBackground="#FF1B1216" AlternatingRowBackground="#FF29171D"
-     HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderBrush="#FF9A3441" BorderThickness="1" RowHeight="48" FontSize="15" MouseDoubleClick="OrdersGrid_DoubleClick">
-     <DataGrid.Resources><Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#FF48131D"/><Setter Property="Foreground" Value="#FFFFE8EA"/><Setter Property="BorderBrush" Value="#FF9A3441"/><Setter Property="Padding" Value="12,10"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="14"/></Style></DataGrid.Resources>
+     Background="#FF111820" Foreground="#FFFFF4F5" RowBackground="#FF1B232C" AlternatingRowBackground="#FF252F3A"
+     HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderBrush="#FF596A79" BorderThickness="1" RowHeight="48" FontSize="15" MouseDoubleClick="OrdersGrid_DoubleClick">
+     <DataGrid.Resources><Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#FF29343F"/><Setter Property="Foreground" Value="#FFF2F4F7"/><Setter Property="BorderBrush" Value="#FF596A79"/><Setter Property="Padding" Value="12,10"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="14"/></Style></DataGrid.Resources>
      <DataGrid.Columns>
       <DataGridTextColumn Header="Номер" Binding="{Binding OrderNumber}" Width="190"/>
       <DataGridTextColumn Header="Гость" Binding="{Binding GuestName}" Width="*"/>
@@ -36,7 +36,7 @@
    </DockPanel>
   </Border>
   <DockPanel Grid.Row="2" Margin="0,18,0,0">
-   <TextBlock x:Name="StatusText" Text="Выберите заказ для приёма оплаты" Foreground="#FFBBBBBB" VerticalAlignment="Center"/>
+   <TextBlock x:Name="StatusText" Text="Выберите заказ для приёма оплаты" Foreground="#FF9EABB7" VerticalAlignment="Center"/>
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
     <Button x:Name="PayButton" Content="ПРИНЯТЬ ПРЕДОПЛАТУ" Height="54" MinWidth="220" Click="Pay_Click"/>
     <Button Content="КАРТОЧКА ЗАКАЗА" Height="54" MinWidth="220" Click="Details_Click"/>
