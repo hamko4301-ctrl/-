@@ -53,8 +53,11 @@ public partial class PrinterSettingsControl : UserControl
     }
     private static void Set(ListBox printer, ComboBox width, ComboBox copies, ComboBox font, ComboBox align, CheckBox enabled, TextBox logo, ReceiptPrinterSetting s)
     {
-        foreach (var name in s.PrinterName.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            if (printer.Items.Contains(name)) printer.SelectedItems.Add(name);
+        var preferred = printer.Items.Cast<string>().FirstOrDefault(name => name.Contains("SAM4S GIANT-100", StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(preferred)) printer.SelectedItems.Add(preferred);
+        else
+            foreach (var name in s.PrinterName.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (printer.Items.Contains(name)) printer.SelectedItems.Add(name);
         width.SelectedValue = s.PaperWidthMm.ToString();
         width.SelectedItem = width.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string?)x.Tag == s.PaperWidthMm.ToString());
         copies.SelectedItem = copies.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string?)x.Content == s.Copies.ToString());
