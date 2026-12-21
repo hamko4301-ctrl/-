@@ -27,8 +27,29 @@ public sealed record ClientReceiptLayout(
 /// <summary>Настройки и журнал печати. Ошибка печати никогда не отменяет заказ или платёж.</summary>
 public static class ReceiptPrintingRepository
 {
+    private static void EnsureThermalReceiptDefaults()
+    {
+        var settings = SettingsRepository.GetAll();
+        if (settings.TryGetValue("ReceiptLayoutProfile", out var profile) && profile == "sam4s-80mm-v1") return;
+        SettingsRepository.Save(new Dictionary<string, string>
+        {
+            ["ReceiptLayoutProfile"] = "sam4s-80mm-v1",
+            ["KitchenDishNameFontSize"] = "26", ["KitchenQuantityFontSize"] = "34",
+            ["KitchenDetailsFontSize"] = "11", ["KitchenFrameEnabled"] = "0", ["KitchenCardSpacing"] = "3",
+            ["ClientVenueName"] = "ФЕНИКС-БАГАН", ["ClientThankYou"] = "Спасибо за заказ!",
+            ["ClientElementOrder"] = "Logo,VenueName,Title,Guest,Pickup,Items,Total,Prepayment,Balance,Qr,Thanks",
+            ["ClientTitleFontSize"] = "22", ["ClientItemFontSize"] = "12",
+            ["ClientLineSpacing"] = "2", ["ClientPagePadding"] = "4",
+            ["ClientShowLogo"] = "1", ["ClientShowVenueName"] = "1", ["ClientShowTitle"] = "1",
+            ["ClientShowGuest"] = "1", ["ClientShowPickup"] = "1", ["ClientShowItems"] = "1",
+            ["ClientShowTotal"] = "1", ["ClientShowPrepayment"] = "1", ["ClientShowBalance"] = "1",
+            ["ClientShowQr"] = "1", ["ClientShowAddress"] = "0", ["ClientShowThanks"] = "1"
+        });
+    }
+
     public static KitchenReceiptLayout GetKitchenLayout()
     {
+        EnsureThermalReceiptDefaults();
         var settings = SettingsRepository.GetAll();
         static double ReadDouble(Dictionary<string, string> values, string key, double fallback) =>
             values.TryGetValue(key, out var raw) && double.TryParse(raw, CultureInfo.InvariantCulture, out var value) ? value : fallback;
@@ -42,6 +63,7 @@ public static class ReceiptPrintingRepository
 
     public static ClientReceiptLayout GetClientLayout()
     {
+        EnsureThermalReceiptDefaults();
         var s = SettingsRepository.GetAll();
         string Read(string key, string fallback) => s.TryGetValue(key, out var value) ? value : fallback;
         bool Flag(string key, bool fallback = true) => s.TryGetValue(key, out var value) ? value == "1" : fallback;
