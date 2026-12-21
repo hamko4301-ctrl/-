@@ -368,7 +368,7 @@ public partial class SettingsWindow : Window
             "Menu" => new[] { ("Категории", "MenuCategories"), ("Блюда", "MenuDishes"), ("Модификаторы", "MenuModifiers"), ("Импорт Excel", "MenuImport") },
             "Guests" => new[] { ("Гости", "Guests"), ("Система лояльности", "Loyalty") },
             "Delivery" => new[] { ("Тарифы доставки", "DeliveryTariffs") },
-            "Printing" => new[] { ("Принтеры", "Printers"), ("Оборудование", "Equipment") },
+            "Printing" => new[] { ("Кухонный чек", "KitchenReceipt"), ("Гостевой чек", "ClientReceipt") },
             "Fiscal" => new[] { ("Фискализация и АТОЛ", "Fiscal"), ("Диагностика кассы", "CashDiagnostics") },
             _ => Array.Empty<(string, string)>()
         };
@@ -417,7 +417,8 @@ public partial class SettingsWindow : Window
         SectionDiagnostics.Visibility = section == "Diagnostics" ? Visibility.Visible : Visibility.Collapsed;
         SectionGuests.Visibility = section == "Guests" ? Visibility.Visible : Visibility.Collapsed;
         SectionLoyalty.Visibility = section == "Loyalty" ? Visibility.Visible : Visibility.Collapsed;
-        SectionPrinting.Visibility = section is "Printers" or "Equipment" ? Visibility.Visible : Visibility.Collapsed;
+        SectionPrinting.Visibility = section is "KitchenReceipt" or "ClientReceipt" ? Visibility.Visible : Visibility.Collapsed;
+        if (section is "KitchenReceipt" or "ClientReceipt") PrinterSettings.ShowReceiptSection(section);
         SectionFiscal.Visibility = section is "Fiscal" or "CashDiagnostics" ? Visibility.Visible : Visibility.Collapsed;
         SectionStaff.Visibility = section == "Staff" ? Visibility.Visible : Visibility.Collapsed;
 
