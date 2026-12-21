@@ -39,6 +39,7 @@
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
        <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding PaymentStatus}" Value="Paid"><Setter Property="Tag" Value="Paid"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
        <Button Style="{StaticResource ActionButton}" Content="▤" ToolTip="Подробности заказа" Tag="{Binding Id}" Click="Details_Click"/>
+       <Button Style="{StaticResource ActionButton}" Content="🖨" ToolTip="Печать чека: клиентский или кухонный" Tag="{Binding Id}" Click="Print_Click" Padding="12,8"/>
        <Button x:Name="EditAction" Style="{StaticResource ActionButton}" Content="⚙" ToolTip="Открыть заказ" Tag="{Binding Id}" Click="Edit_Click"/>
        <Button x:Name="DeleteAction" Content="✕" Background="#FF9E1426" ToolTip="Отменить заказ" Tag="{Binding Id}" Click="Delete_Click"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource ActionButton}"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding CanCancel}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
        <Button x:Name="PayAction" Style="{StaticResource ActionButton}" Content="◉" ToolTip="Внести предоплату" Tag="{Binding Id}" Click="Pay_Click"/>
