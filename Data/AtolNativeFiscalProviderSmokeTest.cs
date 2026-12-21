@@ -30,7 +30,7 @@ public static class AtolNativeFiscalProviderSmokeTest
                         items = new[]
                         {
                             new { type = "position", name = "Тестовое блюдо 1", price = 100m, quantity = 1, amount = 100m, additionalAttribute = "ORIGINAL-ATTRIBUTE", additionalAttributePrint = true },
-                            new { type = "position", name = "Тестовое блюдо 2", price = 50m, quantity = 2, amount = 100m }
+                            new { type = "position", name = "Тестовое блюдо 2", price = 50m, quantity = 2, amount = 100m, additionalAttribute = (string?)null, additionalAttributePrint = false }
                         },
                         payments = new[] { new { type = "cash", sum = 200m } },
                         total = 200m
