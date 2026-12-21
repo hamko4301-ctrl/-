@@ -227,7 +227,7 @@ Copies=excluded.Copies,IsEnabled=excluded.IsEnabled,FontSize=excluded.FontSize,T
     public static ReceiptPrintResult PrintOrder(AppUser actor, long orderId, string receiptType)
     {
         if (receiptType == "Kitchen") RoleAccess.Require(actor, "Administrator", "Cashier", "Cook");
-        if (receiptType == "Client") RequireCashier(actor);
+        if (receiptType == "Client") RoleAccess.Require(actor, "Administrator", "Cashier", "Cook");
         if (receiptType is not ("Kitchen" or "Client")) throw new ArgumentException("Неизвестный тип чека.");
         try
         {
