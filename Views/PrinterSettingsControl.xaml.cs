@@ -44,7 +44,7 @@ public partial class PrinterSettingsControl : UserControl
             foreach (var s in ReceiptPrintingRepository.GetSettings())
             {
                 if (s.ReceiptType == "Kitchen") Set(KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo, s with { PaperWidthMm = 80, FontSize = s.FontSize >= 15 ? 16 : s.FontSize >= 13 ? 14 : 12, TextAlignment = "Left", LogoPath = null });
-                else Set(ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo, s);
+                else Set(ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo, s with { PaperWidthMm = 80 });
             }
             var layout = ReceiptPrintingRepository.GetKitchenLayout();
             SelectText(KitchenDishFont, layout.DishNameFontSize);
@@ -125,6 +125,18 @@ public partial class PrinterSettingsControl : UserControl
             ClientShowGuest.IsChecked == true, ClientShowPickup.IsChecked == true, ClientShowItems.IsChecked == true,
             ClientShowTotal.IsChecked == true, ClientShowPrepayment.IsChecked == true, ClientShowBalance.IsChecked == true,
             ClientShowQr.IsChecked == true, ClientShowAddress.IsChecked == true, ClientShowThanks.IsChecked == true);
+    }
+
+    private static string NormalizeClientElementOrder(string order)
+    {
+        var items = order.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (items.Contains("Finance", StringComparer.Ordinal)) return string.Join(",", items.Distinct(StringComparer.Ordinal));
+        var financeParts = new[] { "Total", "Prepayment", "Balance" };
+        var firstFinanceIndex = items.FindIndex(x => financeParts.Contains(x, StringComparer.Ordinal));
+        if (firstFinanceIndex < 0) return order;
+        items.RemoveAll(x => financeParts.Contains(x, StringComparer.Ordinal));
+        items.Insert(Math.Min(firstFinanceIndex, items.Count), "Finance");
+        return string.Join(",", items);
     }
 
     private void LoadClientLayout(ClientReceiptLayout layout)
