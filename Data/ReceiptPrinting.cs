@@ -31,10 +31,10 @@ public static class ReceiptPrintingRepository
     private static void EnsureThermalReceiptDefaults()
     {
         var settings = SettingsRepository.GetAll();
-        if (settings.TryGetValue("ReceiptLayoutProfile", out var profile) && profile == "sam4s-80mm-v1") return;
+        if (settings.TryGetValue("ReceiptLayoutProfile", out var profile) && profile == "sam4s-80mm-v2") return;
         SettingsRepository.Save(new Dictionary<string, string>
         {
-            ["ReceiptLayoutProfile"] = "sam4s-80mm-v1",
+            ["ReceiptLayoutProfile"] = "sam4s-80mm-v2",
             ["KitchenDishNameFontSize"] = "26", ["KitchenQuantityFontSize"] = "34",
             ["KitchenDetailsFontSize"] = "11", ["KitchenFrameEnabled"] = "0", ["KitchenCardSpacing"] = "3",
             ["ClientVenueName"] = "ФЕНИКС-БАГАН", ["ClientThankYou"] = "Спасибо за заказ!",
@@ -809,17 +809,27 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
 
         var ticket = queue.DefaultPrintTicket;
         var pageWidth = setting.PaperWidthMm * 96d / 25.4d;
+        // Receipt printers are roll-fed portrait devices. Some SAM4S Windows
+        // drivers retain a landscape orientation in their default ticket,
+        // which rotates the FlowDocument and clips almost all of its content.
+        ticket.PageOrientation = PageOrientation.Portrait;
         const double probeHeight = 300d;
         var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
         paginator.PageSize = new Size(pageWidth, probeHeight);
         paginator.ComputePageCount();
         var pageCount = Math.Max(1, paginator.PageCount);
         var adaptiveHeight = probeHeight * pageCount;
+        document.PageWidth = pageWidth;
         document.PageHeight = adaptiveHeight;
         paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
         paginator.PageSize = new Size(pageWidth, adaptiveHeight);
         paginator.ComputePageCount();
-        try { ticket.PageMediaSize = new PageMediaSize(pageWidth, adaptiveHeight); } catch { /* Драйвер может не поддерживать пользовательский формат. */ }
+        try
+        {
+            ticket.PageOrientation = PageOrientation.Portrait;
+            ticket.PageMediaSize = new PageMediaSize(pageWidth, adaptiveHeight);
+        }
+        catch { /* Драйвер может не поддерживать пользовательский формат. */ }
         var dialog = new PrintDialog { PrintQueue = queue, PrintTicket = ticket };
         for (var i = 0; i < setting.Copies; i++) dialog.PrintDocument(paginator, "Феникс-Баган — чек");
     }
