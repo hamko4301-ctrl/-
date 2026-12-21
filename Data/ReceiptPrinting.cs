@@ -450,7 +450,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             if (!string.IsNullOrWhiteSpace(configuredPath) && File.Exists(configuredPath))
             {
                 var bitmap = new BitmapImage();
-                bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.DecodePixelWidth = 600;
                 bitmap.UriSource = new Uri(Path.GetFullPath(configuredPath)); bitmap.EndInit(); bitmap.Freeze();
                 source = bitmap;
             }
@@ -461,7 +461,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
                 using (resource.Stream)
                 {
                     var bitmap = new BitmapImage();
-                    bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                    bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.DecodePixelWidth = 600;
                     bitmap.StreamSource = resource.Stream; bitmap.EndInit(); bitmap.Freeze();
                     source = bitmap;
                 }
