@@ -350,16 +350,18 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         var doc = NewDocument(setting);
         if (setting.ReceiptType == "Kitchen")
         {
-            AddLine(doc, "ФЕНИКС-БАГАН · КУХНЯ", true, setting, 13);
-            AddLine(doc, "ЗАКАЗ № ТЕСТ-001", true, setting, 19);
-            AddLine(doc, "САМОВЫВОЗ", true, setting, 14);
-            AddLine(doc, "ВЫДАЧА: 20.12.2026 · 20:45", true, setting, 17);
-            AddLine(doc, "Создан: 20.12.2026 20:10", false, setting);
-            AddLine(doc, "Гость: Тестовый гость", false, setting);
-            AddLine(doc, "Телефон: +7 900 000-00-00", false, setting);
-            AddKitchenItemCard(doc, "ТЕСТОВОЕ БЛЮДО", 2, "без лука", setting, GetKitchenLayout());
-            AddLine(doc, "Комментарий: соус отдельно", false, setting, 10);
-            AddLine(doc, "КОНЕЦ ЗАКАЗА", true, setting, 12);
+            var logo = GetSettings().FirstOrDefault(x => x.ReceiptType == "Client")?.LogoPath;
+            AddReceiptImage(doc, logo, setting, 48);
+            AddLine(doc, "КУХОННЫЙ ЧЕК", true, setting, 16);
+            AddLine(doc, "ЗАКАЗ № ТЕСТ-001", true, setting, 23);
+            AddLine(doc, "К ВЫДАЧЕ:", true, setting, 16);
+            AddLine(doc, "20:45", true, setting, 38);
+            AddLine(doc, "Клиент:", true, setting, 14);
+            AddLine(doc, "Тестовый гость", true, setting, 20);
+            AddLine(doc, "БЛЮДА:", true, setting, 17);
+            AddKitchenItemCard(doc, "ТЕСТОВОЕ БЛЮДО", 2, "", setting, GetKitchenLayout());
+            AddLine(doc, "КОММЕНТАРИЙ К ЗАКАЗУ:", true, setting, 14);
+            AddLine(doc, "Соус отдельно", true, setting, 15);
             return doc;
         }
         AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
@@ -481,8 +483,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         {
             if (isKitchen)
             {
-                var details = string.Join(" · ", new[] { item.Weight, item.ModifierText }.Where(x => !string.IsNullOrWhiteSpace(x)));
-                AddKitchenItemCard(doc, item.Name, item.Quantity, details, setting, kitchenLayout!);
+                AddKitchenItemCard(doc, item.Name, item.Quantity, "", setting, kitchenLayout!);
             }
             else
             {
@@ -578,8 +579,13 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     }
     private static TextAlignment Align(string a) => a switch { "Center" => TextAlignment.Center, "Right" => TextAlignment.Right, _ => TextAlignment.Left };
 
-    private static string[] SelectedPrinters(ReceiptPrinterSetting setting) => setting.PrinterName
-        .Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    private static string[] SelectedPrinters(ReceiptPrinterSetting setting)
+    {
+        var selected = setting.PrinterName.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (selected.Length > 0) return selected;
+        return GetInstalledPrinters().Where(x => x.Contains("SAM4S GIANT-100", StringComparison.OrdinalIgnoreCase)).Take(1).ToArray();
+    }
 
     private static void SendToPrinter(ReceiptPrinterSetting setting, FlowDocument document)
     {
