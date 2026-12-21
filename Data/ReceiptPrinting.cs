@@ -461,8 +461,14 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         // Full-width name line prevents the price column from consuming the
         // printable width needed by long dish names on 80 mm thermal paper.
         AddClientLine(doc, item.Name + " × " + item.Quantity, true, setting, layout, layout.ItemFontSize);
-        AddClientLine(doc, item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽",
-            true, setting, layout, layout.ItemFontSize);
+        doc.Blocks.Add(new Paragraph(new Run(item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽"))
+        {
+            FontSize = layout.ItemFontSize,
+            FontWeight = FontWeights.Bold,
+            TextAlignment = TextAlignment.Right,
+            Margin = new Thickness(0, layout.LineSpacing / 2d, 0, layout.LineSpacing),
+            KeepTogether = false
+        });
         var details = string.Join(" · ", new[] { item.Weight, item.ModifierText }
             .Where(x => !string.IsNullOrWhiteSpace(x)));
         if (!string.IsNullOrWhiteSpace(details))
