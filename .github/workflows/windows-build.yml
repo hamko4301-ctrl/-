@@ -1,7 +1,7 @@
 name: Windows build and smoke tests
 concurrency:
   group: windows-build-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 on:
   push:
@@ -164,45 +164,107 @@ jobs:
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_SHIFT_RECONCILIATION_SMOKE_TEST = "1"
-          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
-          if ($LASTEXITCODE -ne 0) { throw "Fiscal shift reconciliation smoke test failed: $LASTEXITCODE" }
+          $smokeExe = (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
+          $stdout = Join-Path $env:TEMP "fiscal-shift-reconciliation-smoke-test-stdout.txt"
+          $stderr = Join-Path $env:TEMP "fiscal-shift-reconciliation-smoke-test-stderr.txt"
+          $report = (Join-Path $env:TEMP "feniksbagan-fiscal-shift-reconciliation-smoke-result.txt")
+          Remove-Item $stdout,$stderr,$report -Force -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $smokeExe -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          Write-Host "Fiscal shift reconciliation smoke test process exit code: $($process.ExitCode)"
+          if (Test-Path $stdout) { Get-Content $stdout }
+          if (Test-Path $stderr) { Get-Content $stderr }
+          if (!(Test-Path $report)) { throw "Fiscal shift reconciliation smoke test report was not created: $report (exit code: $($process.ExitCode))" }
+          $reportText = Get-Content $report -Raw
+          Write-Host $reportText
+          if ($reportText -notmatch "(?m)^PASS(?:$|\s)") { throw "Fiscal shift reconciliation smoke test reported FAIL (exit code: $($process.ExitCode))" }
+          if ($process.ExitCode -ne 0) { throw "Fiscal shift reconciliation smoke test process failed: $($process.ExitCode)" }
       - name: Fiscal shift smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_SHIFT_SMOKE_TEST = "1"
-          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
-          if ($LASTEXITCODE -ne 0) { throw "Fiscal shift smoke test failed: $LASTEXITCODE" }
+          $smokeExe = (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
+          $stdout = Join-Path $env:TEMP "fiscal-shift-smoke-test-stdout.txt"
+          $stderr = Join-Path $env:TEMP "fiscal-shift-smoke-test-stderr.txt"
+          $report = (Join-Path (Join-Path $env:TEMP "FeniksBaganFiscalShiftSmokeTest") "fiscal-shift-smoke-result.txt")
+          Remove-Item $stdout,$stderr,$report -Force -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $smokeExe -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          Write-Host "Fiscal shift smoke test process exit code: $($process.ExitCode)"
+          if (Test-Path $stdout) { Get-Content $stdout }
+          if (Test-Path $stderr) { Get-Content $stderr }
+          if (!(Test-Path $report)) { throw "Fiscal shift smoke test report was not created: $report (exit code: $($process.ExitCode))" }
+          $reportText = Get-Content $report -Raw
+          Write-Host $reportText
+          if ($reportText -notmatch "(?m)^PASS(?:$|\s)") { throw "Fiscal shift smoke test reported FAIL (exit code: $($process.ExitCode))" }
+          if ($process.ExitCode -ne 0) { throw "Fiscal shift smoke test process failed: $($process.ExitCode)" }
       - name: Shift cash smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_SHIFT_CASH_SMOKE_TEST = "1"
-          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
-          $runExitCode = $LASTEXITCODE
-          $report = Join-Path $env:TEMP "feniksbagan-shift-cash-smoke-result.txt"
-          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Shift cash smoke test reported FAIL (process exit: $runExitCode)" } }
-          else { throw "Shift cash smoke report was not created: $report (process exit: $runExitCode)" }
-          if ($runExitCode -ne 0) { throw "Shift cash smoke process failed: $runExitCode" }
+          $smokeExe = (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
+          $stdout = Join-Path $env:TEMP "shift-cash-smoke-test-stdout.txt"
+          $stderr = Join-Path $env:TEMP "shift-cash-smoke-test-stderr.txt"
+          $report = (Join-Path $env:TEMP "feniksbagan-shift-cash-smoke-result.txt")
+          Remove-Item $stdout,$stderr,$report -Force -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $smokeExe -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          Write-Host "Shift cash smoke test process exit code: $($process.ExitCode)"
+          if (Test-Path $stdout) { Get-Content $stdout }
+          if (Test-Path $stderr) { Get-Content $stderr }
+          if (!(Test-Path $report)) { throw "Shift cash smoke test report was not created: $report (exit code: $($process.ExitCode))" }
+          $reportText = Get-Content $report -Raw
+          Write-Host $reportText
+          if ($reportText -notmatch "(?m)^PASS(?:$|\s)") { throw "Shift cash smoke test reported FAIL (exit code: $($process.ExitCode))" }
+          if ($process.ExitCode -ne 0) { throw "Shift cash smoke test process failed: $($process.ExitCode)" }
       - name: Payment atomicity smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_PAYMENT_SMOKE_TEST = "1"
-          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
-          if ($LASTEXITCODE -ne 0) { throw "Payment atomicity smoke test failed: $LASTEXITCODE" }
+          $smokeExe = (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
+          $stdout = Join-Path $env:TEMP "payment-atomicity-smoke-test-stdout.txt"
+          $stderr = Join-Path $env:TEMP "payment-atomicity-smoke-test-stderr.txt"
+          $report = (Join-Path (Join-Path $env:TEMP "FeniksBaganPaymentSmokeTest") "payment-smoke-result.txt")
+          Remove-Item $stdout,$stderr,$report -Force -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $smokeExe -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          Write-Host "Payment atomicity smoke test process exit code: $($process.ExitCode)"
+          if (Test-Path $stdout) { Get-Content $stdout }
+          if (Test-Path $stderr) { Get-Content $stderr }
+          if (!(Test-Path $report)) { throw "Payment atomicity smoke test report was not created: $report (exit code: $($process.ExitCode))" }
+          $reportText = Get-Content $report -Raw
+          Write-Host $reportText
+          if ($reportText -notmatch "(?m)^PASS(?:$|\s)") { throw "Payment atomicity smoke test reported FAIL (exit code: $($process.ExitCode))" }
+          if ($process.ExitCode -ne 0) { throw "Payment atomicity smoke test process failed: $($process.ExitCode)" }
       - name: Refund atomicity smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_REFUND_SMOKE_TEST = "1"
-          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
-          if ($LASTEXITCODE -ne 0) { throw "Refund atomicity smoke test failed: $LASTEXITCODE" }
+          $smokeExe = (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
+          $stdout = Join-Path $env:TEMP "refund-atomicity-smoke-test-stdout.txt"
+          $stderr = Join-Path $env:TEMP "refund-atomicity-smoke-test-stderr.txt"
+          $report = (Join-Path (Join-Path $env:TEMP "FeniksBaganRefundSmokeTest") "refund-smoke-result.txt")
+          Remove-Item $stdout,$stderr,$report -Force -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $smokeExe -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          Write-Host "Refund atomicity smoke test process exit code: $($process.ExitCode)"
+          if (Test-Path $stdout) { Get-Content $stdout }
+          if (Test-Path $stderr) { Get-Content $stderr }
+          if (!(Test-Path $report)) { throw "Refund atomicity smoke test report was not created: $report (exit code: $($process.ExitCode))" }
+          $reportText = Get-Content $report -Raw
+          Write-Host $reportText
+          if ($reportText -notmatch "(?m)^PASS(?:$|\s)") { throw "Refund atomicity smoke test reported FAIL (exit code: $($process.ExitCode))" }
+          if ($process.ExitCode -ne 0) { throw "Refund atomicity smoke test process failed: $($process.ExitCode)" }
       - name: Reporting smoke test
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_REPORTING_SMOKE_TEST = "1"
-          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
-          $runExitCode = $LASTEXITCODE
-          $report = Join-Path (Join-Path $env:TEMP "FeniksBaganReportingSmokeTest") "reporting-smoke-result.txt"
-          if (Test-Path $report) {
-            Get-Content $report
-            if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Reporting smoke test reported FAIL" }
-          } else { throw "Reporting smoke report was not created: $report" }
-          if ($runExitCode -ne 0) { throw "Reporting smoke test failed: $runExitCode" }
+          $smokeExe = (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
+          $stdout = Join-Path $env:TEMP "reporting-smoke-test-stdout.txt"
+          $stderr = Join-Path $env:TEMP "reporting-smoke-test-stderr.txt"
+          $report = (Join-Path (Join-Path $env:TEMP "FeniksBaganReportingSmokeTest") "reporting-smoke-result.txt")
+          Remove-Item $stdout,$stderr,$report -Force -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $smokeExe -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          Write-Host "Reporting smoke test process exit code: $($process.ExitCode)"
+          if (Test-Path $stdout) { Get-Content $stdout }
+          if (Test-Path $stderr) { Get-Content $stderr }
+          if (!(Test-Path $report)) { throw "Reporting smoke test report was not created: $report (exit code: $($process.ExitCode))" }
+          $reportText = Get-Content $report -Raw
+          Write-Host $reportText
+          if ($reportText -notmatch "(?m)^PASS(?:$|\s)") { throw "Reporting smoke test reported FAIL (exit code: $($process.ExitCode))" }
+          if ($process.ExitCode -ne 0) { throw "Reporting smoke test process failed: $($process.ExitCode)" }
