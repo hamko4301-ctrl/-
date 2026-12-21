@@ -184,11 +184,14 @@ public partial class PrinterSettingsControl : UserControl
         try
         {
             var user = _user ?? throw new InvalidOperationException("Пользователь не инициализирован.");
+            // Test the current selection from the screen, even before Save is pressed.
+            // "Автоматическая печать" controls automatic jobs, not an explicit test print.
+            var setting = type == "Client"
+                ? Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo)
+                : Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo);
             var result = type == "Client"
-                ? ReceiptPrintingRepository.PrintTest(user, type,
-                    Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo),
-                    ReadClientLayout())
-                : ReceiptPrintingRepository.PrintTest(user, type);
+                ? ReceiptPrintingRepository.PrintTest(user, type, setting, ReadClientLayout())
+                : ReceiptPrintingRepository.PrintTest(user, type, setting);
             StatusText.Text = result.Message;
             MessageBox.Show(result.Message, "Тестовая печать", MessageBoxButton.OK,
                 result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
