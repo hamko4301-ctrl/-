@@ -31,10 +31,10 @@ public static class ReceiptPrintingRepository
     private static void EnsureThermalReceiptDefaults()
     {
         var settings = SettingsRepository.GetAll();
-        if (settings.TryGetValue("ReceiptLayoutProfile", out var profile) && profile == "sam4s-80mm-v2") return;
+        if (settings.TryGetValue("ReceiptLayoutProfile", out var profile) && profile == "sam4s-80mm-v3") return;
         SettingsRepository.Save(new Dictionary<string, string>
         {
-            ["ReceiptLayoutProfile"] = "sam4s-80mm-v2",
+            ["ReceiptLayoutProfile"] = "sam4s-80mm-v3",
             ["KitchenDishNameFontSize"] = "26", ["KitchenQuantityFontSize"] = "34",
             ["KitchenDetailsFontSize"] = "11", ["KitchenFrameEnabled"] = "0", ["KitchenCardSpacing"] = "3",
             ["ClientVenueName"] = "ФЕНИКС-БАГАН", ["ClientThankYou"] = "Спасибо за заказ!",
