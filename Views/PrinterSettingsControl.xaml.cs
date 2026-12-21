@@ -236,10 +236,9 @@ public partial class PrinterSettingsControl : UserControl
         RefreshClientPreview();
     }
 
-    private void ClientQrBrowse_Click(object sender, RoutedEventArgs e)
+    private void ClientQrReset_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Выберите QR-код группы предприятия", Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp" };
-        if (dialog.ShowDialog() == true) ClientQrPathBox.Text = dialog.FileName;
+        ClientQrPathBox.Text = ReceiptPrintingRepository.DefaultClientQrUrl;
     }
 
     private void KitchenTest_Click(object sender, RoutedEventArgs e) => ShowTest("Kitchen");
