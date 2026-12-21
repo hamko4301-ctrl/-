@@ -28,10 +28,10 @@ jobs:
         run: dotnet restore FeniksBagan.csproj
       - name: Build Release
         run: dotnet build FeniksBagan.csproj --configuration Release --no-restore
-      - name: Restore Windows x64 runtime
-        run: dotnet restore FeniksBagan.csproj --runtime win-x64
-      - name: Publish Windows x64
-        run: dotnet publish FeniksBagan.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=false -o artifacts/FeniksBagan-win-x64
+      - name: Restore Windows x86 runtime
+        run: dotnet restore FeniksBagan.csproj --runtime win-x86
+      - name: Publish Windows x86
+        run: dotnet publish FeniksBagan.csproj --configuration Release --runtime win-x86 --self-contained true --no-restore -p:PublishSingleFile=false -o artifacts/FeniksBagan-win-x86
       - name: Restore KKT utility
         run: dotnet restore KktAtolSettings/KktAtolSettings.csproj
       - name: Build KKT utility
@@ -45,9 +45,9 @@ jobs:
       - name: Build database reset utility
         run: dotnet build FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --no-restore
       - name: Restore database reset utility Windows x64 runtime
-        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj --runtime win-x64
+        run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj --runtime win-x86
       - name: Publish database reset utility
-        run: dotnet publish FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -o artifacts/FeniksBagan-Data-Reset-win-x64
+        run: dotnet publish FeniksBaganDataReset/FeniksBaganDataReset.csproj --configuration Release --runtime win-x86 --self-contained true --no-restore -p:PublishSingleFile=true -o artifacts/FeniksBagan-Data-Reset-win-x64
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --no-progress -y
@@ -67,17 +67,26 @@ jobs:
           $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
           if ($machine -ne 0x014c) { throw "KKT utility is not x86 (PE machine: $machine)" }
           Write-Host "PASS: KKT ATOL SETTINGS executable is x86."
+      - name: Verify FeniksBagan main application is x86
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "artifacts/FeniksBagan-win-x86/FeniksBagan.exe"
+          $bytes = [System.IO.File]::ReadAllBytes($exe)
+          $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+          if ($machine -ne 0x014c) { throw "FeniksBagan is not x86 (PE machine: $machine)" }
+          Write-Host "PASS: FeniksBagan main executable is x86."
       - name: Upload KKT utility
         uses: actions/upload-artifact@v4
         with:
           name: KKT-ATOL-SETTINGS-win-x86
           path: artifacts/KKT-ATOL-SETTINGS-win-x86/
           if-no-files-found: error
-      - name: Upload Windows x64 package
+      - name: Upload Windows x86 package
         uses: actions/upload-artifact@v4
         with:
-          name: FeniksBagan-win-x64
-          path: artifacts/FeniksBagan-win-x64/
+          name: FeniksBagan-win-x86
+          path: artifacts/FeniksBagan-win-x86/
           if-no-files-found: error
       - name: Upload database reset utility
         uses: actions/upload-artifact@v4
@@ -88,8 +97,8 @@ jobs:
       - name: Upload Setup.exe
         uses: actions/upload-artifact@v4
         with:
-          name: FeniksBagan-Setup-win-x64
-          path: artifacts/installer/FeniksBagan-Setup-win-x64.exe
+          name: FeniksBagan-Setup-win-x86
+          path: artifacts/installer/FeniksBagan-Setup-win-x86.exe
           if-no-files-found: error
       - name: Build Debug
         run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
