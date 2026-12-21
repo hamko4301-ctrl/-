@@ -148,10 +148,18 @@ jobs:
         shell: pwsh
         run: |
           $env:FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST = "1"
-          & (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
+          $smokeExe = (Resolve-Path "artifacts/FeniksBagan-smoke-win-x86/FeniksBagan.exe").Path
+          $stdout = Join-Path $env:TEMP "feniksbagan-fiscal-core-smoke-stdout.txt"
+          $stderr = Join-Path $env:TEMP "feniksbagan-fiscal-core-smoke-stderr.txt"
           $report = Join-Path $env:TEMP "feniksbagan-fiscal-core-smoke-result.txt"
-          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Fiscal core smoke test reported FAIL" } }
-          else { throw "Fiscal core smoke report was not created: $report" }
+          Remove-Item $stdout,$stderr,$report -Force -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $smokeExe -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          Write-Host "Fiscal core smoke-test process exit code: $($process.ExitCode)"
+          if (Test-Path $stdout) { Get-Content $stdout }
+          if (Test-Path $stderr) { Get-Content $stderr }
+          if (Test-Path $report) { Get-Content $report; if ((Get-Content $report -Raw) -notmatch "^PASS") { throw "Fiscal core smoke test reported FAIL (exit code: $($process.ExitCode))" } }
+          else { throw "Fiscal core smoke report was not created: $report (process exit code: $($process.ExitCode))" }
+          if ($process.ExitCode -ne 0) { throw "Fiscal core smoke process failed: $($process.ExitCode)" }
       - name: Fiscal shift reconciliation smoke test
         shell: pwsh
         run: |
