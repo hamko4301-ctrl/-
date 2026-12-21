@@ -141,6 +141,7 @@ public partial class PrinterSettingsControl : UserControl
 
     private void LoadClientLayout(ClientReceiptLayout layout)
     {
+        layout = layout with { ElementOrder = NormalizeClientElementOrder(layout.ElementOrder) };
         ClientVenueNameBox.Text = layout.VenueName; ClientVenueAddressBox.Text = layout.VenueAddress;
         ClientQrPathBox.Text = layout.QrPath; ClientThankYouBox.Text = layout.ThankYou;
         SelectText(ClientTitleFontBox, layout.TitleFontSize);
