@@ -623,7 +623,6 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     private static FlowDocument BuildOrderDocument(OrderDetails o, ReceiptPrinterSetting setting, string type, PaymentEntry? payment, KitchenReceiptLayout? kitchenLayoutOverride = null)
     {
         var isKitchen = type == "Kitchen";
-        var clientPrinter = isKitchen ? GetSettings().FirstOrDefault(x => x.ReceiptType == "Client") : null;
         if (isKitchen) setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
         var doc = NewDocument(setting);
         if (isKitchen)
