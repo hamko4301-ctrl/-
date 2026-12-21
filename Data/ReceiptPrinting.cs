@@ -31,12 +31,12 @@ public static class ReceiptPrintingRepository
     private static void EnsureThermalReceiptDefaults()
     {
         var settings = SettingsRepository.GetAll();
-        if (settings.TryGetValue("ReceiptLayoutProfile", out var profile) && profile == "sam4s-80mm-v4") return;
-        // One-time migration to the only supported order-receipt layouts:
-        // the approved guest receipt and kitchen receipt. This replaces any
-        // earlier layout values without touching orders, payments or print history.
-        SettingsRepository.Save(new Dictionary<string, string>
+        if (!settings.TryGetValue("ReceiptLayoutProfile", out var profile) || profile != "sam4s-80mm-v4")
         {
+            // One-time migration to the only supported order-receipt layouts.
+            // This replaces earlier layout values without touching transactions or print history.
+            SettingsRepository.Save(new Dictionary<string, string>
+            {
             ["ReceiptLayoutProfile"] = "sam4s-80mm-v4",
             ["KitchenDishNameFontSize"] = "26", ["KitchenQuantityFontSize"] = "34",
             ["KitchenDetailsFontSize"] = "11", ["KitchenFrameEnabled"] = "0", ["KitchenCardSpacing"] = "3",
@@ -48,9 +48,11 @@ public static class ReceiptPrintingRepository
             ["ClientShowGuest"] = "1", ["ClientShowPickup"] = "1", ["ClientShowItems"] = "1",
             ["ClientShowTotal"] = "1", ["ClientShowPrepayment"] = "1", ["ClientShowBalance"] = "1",
             ["ClientShowQr"] = "1", ["ClientShowAddress"] = "0", ["ClientShowThanks"] = "1"
-        });
+            });
+        }
 
-        // Normalize the persisted printer settings to the single approved
+        // Normalize the persisted printer settings on every startup, including
+        // installations that already have the current layout profile. to the single approved
         // 80 mm, left-aligned roll format. Keep each receipt's enabled/copy
         // settings and preserve the print-job history.
         var preferredPrinter = GetInstalledPrinters().FirstOrDefault(name =>
@@ -448,7 +450,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         var paid = paymentSummary?.Paid ?? 0m;
         var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
 
-        if (layout.ShowLogo) AddReceiptImage(doc, setting.LogoPath, setting, 58);
+        if (layout.ShowLogo) AddReceiptImage(doc, setting.LogoPath, setting, 78);
         if (layout.ShowVenueName) AddClientLine(doc, layout.VenueName.ToUpperInvariant(), true, setting, layout, 19);
         if (layout.ShowTitle) AddClientLine(doc, "ВАШ ЗАКАЗ", true, setting, layout, 23);
         AddClientLine(doc, "ЗАКАЗ № " + o.Number, true, setting, layout, 19);
@@ -515,7 +517,8 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         {
             FontSize = fontSize ?? setting.FontSize,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
-            Margin = new Thickness(0, layout.LineSpacing / 2d, 0, layout.LineSpacing),
+            Margin = new Thickness(0, layout.LineSpacing / 2d,
+                setting.TextAlignment == "Right" ? 7d : 0d, layout.LineSpacing),
             TextAlignment = Align(setting.TextAlignment), KeepTogether = true
         });
     }
@@ -609,7 +612,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             paragraph.Inlines.Add(new InlineUIContainer(new Image
             {
                 Source = monochrome, MaxHeight = maxHeight,
-                MaxWidth = 190, Stretch = Stretch.Uniform,
+                MaxWidth = 230, Stretch = Stretch.Uniform,
                 SnapsToDevicePixels = true
             }));
             doc.Blocks.Add(paragraph);
@@ -625,7 +628,6 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         var doc = NewDocument(setting);
         if (isKitchen)
         {
-            AddReceiptImage(doc, clientPrinter?.LogoPath, setting, 48);
             AddLine(doc, "КУХОННЫЙ ЧЕК", true, setting, 16);
             AddLine(doc, $"ЗАКАЗ № {o.Number}", true, setting, 23);
             AddLine(doc, "К ВЫДАЧЕ:", true, setting, 16);
@@ -714,7 +716,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             FontSize = layout.QuantityFontSize,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(0, 0, 0, 1),
-            TextAlignment = TextAlignment.Right,
+            TextAlignment = TextAlignment.Left,
             KeepTogether = false
         });
         if (!string.IsNullOrWhiteSpace(details))
