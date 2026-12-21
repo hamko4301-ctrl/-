@@ -368,7 +368,11 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
 
     private static string? TryReadLastDocumentDiagnostic(NativeApiSession session)
     {
-        try { return session.ReadLastDocument().Raw; }
+        try
+        {
+            var documents = session.ReadRecentDocuments(1);
+            return documents.Count > 0 ? documents[0].Raw : "Последний документ ФН не найден.";
+        }
         catch (Exception ex) { return "Не удалось прочитать последний документ ФН: " + ex.Message; }
     }
 
@@ -608,18 +612,18 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             }
         }
 
-        private object? Constant(string name)
+        private object Constant(string name)
         {
             var field = _constants.GetField(name, BindingFlags.Public | BindingFlags.Static);
-            if (field is not null) return field.GetRawConstantValue() ?? field.GetValue(null);
+            if (field is not null) return field.GetRawConstantValue() ?? field.GetValue(null) ?? throw new InvalidOperationException("Константа АТОЛ пуста: " + name);
             var property = _constants.GetProperty(name, BindingFlags.Public | BindingFlags.Static);
-            if (property is not null) return property.GetValue(null);
+            if (property is not null) return property.GetValue(null) ?? throw new InvalidOperationException("Константа АТОЛ пуста: " + name);
             throw new MissingMemberException(_constants.FullName, name);
         }
 
         private int ConstantInt(string name) => Convert.ToInt32(Constant(name), CultureInfo.InvariantCulture);
 
-        private void SetParam(object? key, object? value) => Check("setParam", key!, value!);
+        private void SetParam(object key, object value) => Check("setParam", key, value);
 
         private void Check(string name, params object[] args)
         {
