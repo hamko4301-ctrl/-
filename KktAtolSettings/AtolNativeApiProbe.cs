@@ -116,7 +116,7 @@ internal static class AtolNativeApiProbe
             var shiftStateType = GetConstant(constantsType, "LIBFPTR_DT_SHIFT_STATE");
             var shiftStateParam = GetConstant(constantsType, "LIBFPTR_PARAM_SHIFT_STATE");
             var shiftNumberParam = GetConstant(constantsType, "LIBFPTR_PARAM_SHIFT_NUMBER");
-            Invoke(fptr, "setParam", dataType, shiftStateType);
+            EnsureDriverCallSucceeded(fptr, Invoke(fptr, "setParam", dataType, shiftStateType), "подготовить запрос состояния смены");
             EnsureDriverCallSucceeded(fptr, Invoke(fptr, "queryData"), "получить состояние смены");
 
             var state = Convert.ToInt32(Invoke(fptr, "getParamInt", shiftStateParam), CultureInfo.InvariantCulture);
