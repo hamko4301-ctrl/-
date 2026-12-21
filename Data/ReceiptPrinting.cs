@@ -172,6 +172,10 @@ public static class ReceiptPrintingRepository
         using var r = q.ExecuteReader();
         while (r.Read()) result.Add(new(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3), r.GetInt32(4) == 1,
             r.GetDouble(5), r.GetString(6), r.IsDBNull(7) ? null : r.GetString(7)));
+        var preferredPrinter = GetInstalledPrinters().FirstOrDefault(name =>
+            name.Contains("SAM4S GIANT-100", StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(preferredPrinter))
+            result = result.Select(setting => setting with { PrinterName = preferredPrinter, PaperWidthMm = 80, TextAlignment = "Left" }).ToList();
         return result;
     }
 
