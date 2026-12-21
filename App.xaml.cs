@@ -51,10 +51,19 @@ public partial class App : Application
 
         if (string.Equals(Environment.GetEnvironmentVariable("FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST"), "1", StringComparison.Ordinal))
         {
-            var result = FiscalCoreSmokeTest.Run();
             var resultPath = Path.Combine(Path.GetTempPath(), "feniksbagan-fiscal-core-smoke-result.txt");
-            File.WriteAllText(resultPath, (result.Success ? "PASS" : "FAIL") + Environment.NewLine + result.Report);
-            Shutdown(result.Success ? 0 : -1);
+            try
+            {
+                var result = FiscalCoreSmokeTest.Run();
+                File.WriteAllText(resultPath, (result.Success ? "PASS" : "FAIL") + Environment.NewLine + result.Report);
+                Shutdown(result.Success ? 0 : -1);
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(resultPath, "FAIL: FiscalCoreSmokeTest.Run threw an exception." +
+                    Environment.NewLine + ex);
+                Shutdown(-1);
+            }
             return;
         }
 
