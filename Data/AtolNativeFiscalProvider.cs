@@ -712,6 +712,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         {
             if (!_opened) return;
             try { Call("close"); } catch { }
+            try { Call("destroy"); } catch { }
             _opened = false;
         }
     }

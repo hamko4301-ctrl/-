@@ -130,7 +130,7 @@ internal static class AtolNativeApiProbe
         catch (Exception ex)
         {
             var message = ex is TargetInvocationException { InnerException: not null } tie
-                ? tie.InnerException.Message : ex.Message;
+                ? tie.InnerException?.Message ?? ex.Message : ex.Message;
             if (fptr is not null)
             {
                 try
@@ -147,6 +147,7 @@ internal static class AtolNativeApiProbe
             if (fptr is not null)
             {
                 try { Invoke(fptr, "close"); } catch { }
+                try { Invoke(fptr, "destroy"); } catch { }
             }
         }
     }

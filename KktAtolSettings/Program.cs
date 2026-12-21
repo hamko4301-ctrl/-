@@ -145,7 +145,7 @@ internal sealed class MainWindow : Window
         var root = new DockPanel { Margin = new Thickness(20) };
         var header = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
         header.Children.Add(new TextBlock { Text = "KKT ATOL SETTINGS  ·  By Hamko", FontSize = 30, FontWeight = FontWeights.Bold, Foreground = Brush("#FF5968") });
-        header.Children.Add(new TextBlock { Text = "Автоматический поиск · диагностика · единая конфигурация FeniksBagan", Foreground = Brush("#B9AEB0"), FontSize = 14 });
+        header.Children.Add(new TextBlock { Text = "Прямое USB-подключение · Native API · единая конфигурация FeniksBagan", Foreground = Brush("#B9AEB0"), FontSize = 14 });
         DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
 
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -170,11 +170,6 @@ internal sealed class MainWindow : Window
             ("Адрес места расчёта", _address), ("Место расчёта / торговый объект", _place),
             ("E-mail для электронных чеков", _email), ("Телефон для электронных чеков", _phone))));
         stack.Children.Add(Panel("РЕЖИМ ФИСКАЛИЗАЦИИ", _enableFiscal));
-        stack.Children.Add(Panel("АВТОМАТИЧЕСКИ СЧИТАННЫЕ ДАННЫЕ ККТ / ФН / ОФД", MakeGrid(
-            ("Заводской номер ККТ", _kktSerial), ("Версия ФФД ККТ / ФН", _ffdVersion),
-            ("Серийный номер ФН", _fnSerial), ("Срок действия ФН", _fnExpiry),
-            ("Состояние фискальной смены", _shiftState), ("Состояние обмена с ОФД", _ofdState),
-            ("Предупреждения ФН", _fnWarnings))));
         stack.Children.Add(new TextBlock { Text = "ДИАГНОСТИКА", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brush("#FF8994"), Margin = new Thickness(4, 12, 4, 6) });
         stack.Children.Add(_status); stack.Children.Add(_details);
         stack.Children.Add(new TextBlock { Text = "Фискализация по умолчанию выключена. Перед включением требуется полная проверка АТОЛ 77Ф, ФН, ФФД, налоговых реквизитов и всех видов чеков. Старые параметры WebRequests будут отключены при сохранении.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0"), Margin = new Thickness(4, 12, 4, 16) });
