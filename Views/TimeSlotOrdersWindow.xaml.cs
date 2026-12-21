@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using FeniksBagan.Data;
 
 namespace FeniksBagan.Views;
@@ -83,6 +85,54 @@ public partial class TimeSlotOrdersWindow : Window
         }
         LoadOrders();
     }
+    private void Print_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button) return;
+        var id = Id(sender);
+        if (id <= 0) return;
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = PlacementMode.Bottom,
+            StaysOpen = false
+        };
+
+        var clientItem = new MenuItem { Header = "Клиентский чек" };
+        clientItem.Click += (_, _) => PrintOrder(id, "Client");
+        var kitchenItem = new MenuItem { Header = "Чек на кухню" };
+        kitchenItem.Click += (_, _) => PrintOrder(id, "Kitchen");
+
+        menu.Items.Add(clientItem);
+        menu.Items.Add(kitchenItem);
+        menu.IsOpen = true;
+    }
+
+    private void PrintOrder(long orderId, string receiptType)
+    {
+        try
+        {
+            // Повар может печатать кухонный чек по своей роли.
+            // Для клиентского чека, как и для других кассовых действий,
+            // требуется временное подтверждение администратора.
+            var actor = receiptType == "Client" && _user.Role == "Cook"
+                ? RequestAdministrator()
+                : _user;
+            if (actor is null) return;
+
+            var result = ReceiptPrintingRepository.PrintOrder(actor, orderId, receiptType);
+            MessageBox.Show(result.Message,
+                result.Success ? "Печать чека" : "Ошибка печати",
+                MessageBoxButton.OK,
+                result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось отправить чек на печать. Заказ не изменён.\\n" + ex.Message,
+                "Ошибка печати", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void Edit_Click(object sender,RoutedEventArgs e)
     {
         var id=Id(sender);
