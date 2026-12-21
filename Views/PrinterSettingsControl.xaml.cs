@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using FeniksBagan.Data;
 
 namespace FeniksBagan.Views;
@@ -8,6 +9,27 @@ public partial class PrinterSettingsControl : UserControl
 {
     private AppUser? _user;
     public PrinterSettingsControl() => InitializeComponent();
+
+    private void PrinterSettingsControl_Loaded(object sender, RoutedEventArgs e)
+    {
+        // Defer document creation until WPF has measured the selected tab and
+        // FlowDocumentScrollViewer. This prevents a blank preview on first open.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            RefreshKitchenPreview();
+            RefreshClientPreview();
+        }));
+    }
+
+    public void ShowReceiptSection(string section)
+    {
+        SettingsTabs.SelectedIndex = section switch
+        {
+            "KitchenReceipt" => 0,
+            "ClientReceipt" => 1,
+            _ => SettingsTabs.SelectedIndex
+        };
+    }
 
     public void InitializeForUser(AppUser user)
     {
@@ -24,7 +46,13 @@ public partial class PrinterSettingsControl : UserControl
             foreach (var box in new[] { KitchenPrinter, ClientPrinter })
             {
                 var selected = box.SelectedItems.Cast<string>().ToArray(); box.ItemsSource = printers;
-                foreach (var name in selected) if (printers.Contains(name)) box.SelectedItems.Add(name);
+                foreach (var name in selected)
+                {
+                    var actualName = printers.FirstOrDefault(candidate =>
+                        string.Equals(candidate.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (actualName is not null && !box.SelectedItems.Cast<string>().Contains(actualName, StringComparer.OrdinalIgnoreCase))
+                        box.SelectedItems.Add(actualName);
+                }
             }
             StatusText.Text = printers.Count == 0 ? "Windows не обнаружила принтеры." : $"Найдено принтеров: {printers.Count}";
         }
@@ -38,7 +66,7 @@ public partial class PrinterSettingsControl : UserControl
             foreach (var s in ReceiptPrintingRepository.GetSettings())
             {
                 if (s.ReceiptType == "Kitchen") Set(KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo, s with { PaperWidthMm = 80, FontSize = s.FontSize >= 15 ? 16 : s.FontSize >= 13 ? 14 : 12, TextAlignment = "Left", LogoPath = null });
-                else Set(ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo, s);
+                else Set(ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo, s with { PaperWidthMm = 80 });
             }
             var layout = ReceiptPrintingRepository.GetKitchenLayout();
             SelectText(KitchenDishFont, layout.DishNameFontSize);
@@ -48,13 +76,19 @@ public partial class PrinterSettingsControl : UserControl
             KitchenFrameEnabled.IsChecked = layout.FrameEnabled;
             LoadClientLayout(ReceiptPrintingRepository.GetClientLayout());
             RefreshClientPreview();
+            RefreshKitchenPreview();
         }
         catch (Exception ex) { StatusText.Text = ex.Message; }
     }
     private static void Set(ListBox printer, ComboBox width, ComboBox copies, ComboBox font, ComboBox align, CheckBox enabled, TextBox logo, ReceiptPrinterSetting s)
     {
-        foreach (var name in s.PrinterName.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            if (printer.Items.Contains(name)) printer.SelectedItems.Add(name);
+        foreach (var name in s.PrinterName.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var actualName = printer.Items.Cast<string>().FirstOrDefault(candidate =>
+                string.Equals(candidate.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (actualName is not null && !printer.SelectedItems.Cast<string>().Contains(actualName, StringComparer.OrdinalIgnoreCase))
+                printer.SelectedItems.Add(actualName);
+        }
         width.SelectedValue = s.PaperWidthMm.ToString();
         width.SelectedItem = width.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string?)x.Tag == s.PaperWidthMm.ToString());
         copies.SelectedItem = copies.Items.Cast<ComboBoxItem>().FirstOrDefault(x => (string?)x.Content == s.Copies.ToString());
@@ -81,16 +115,12 @@ public partial class PrinterSettingsControl : UserControl
         try
         {
             var user = _user ?? throw new InvalidOperationException("Пользователь не инициализирован.");
-            ReceiptPrintingRepository.SaveKitchenLayout(user, new KitchenReceiptLayout(
-                double.Parse((KitchenDishFont.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "21", System.Globalization.CultureInfo.InvariantCulture),
-                double.Parse((KitchenQuantityFont.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "28", System.Globalization.CultureInfo.InvariantCulture),
-                double.Parse((KitchenDetailsFont.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "10", System.Globalization.CultureInfo.InvariantCulture),
-                KitchenFrameEnabled.IsChecked == true,
-                double.Parse((KitchenCardSpacing.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "5", System.Globalization.CultureInfo.InvariantCulture)));
+            ReceiptPrintingRepository.SaveKitchenLayout(user, ReadKitchenLayout());
             ReceiptPrintingRepository.SaveSettings(user, Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo));
             ReceiptPrintingRepository.SaveSettings(user, Read("Client", ClientPrinter, ClientWidth, ClientCopies, ClientFont, ClientAlign, ClientEnabled, ClientLogo));
             ReceiptPrintingRepository.SaveClientLayout(user, ReadClientLayout());
             RefreshClientPreview();
+            RefreshKitchenPreview();
             StatusText.Text = "Настройки сохранены.";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Настройки печати", MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -116,8 +146,21 @@ public partial class PrinterSettingsControl : UserControl
             ClientShowQr.IsChecked == true, ClientShowAddress.IsChecked == true, ClientShowThanks.IsChecked == true);
     }
 
+    private static string NormalizeClientElementOrder(string order)
+    {
+        var items = order.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (items.Contains("Finance", StringComparer.Ordinal)) return string.Join(",", items.Distinct(StringComparer.Ordinal));
+        var financeParts = new[] { "Total", "Prepayment", "Balance" };
+        var firstFinanceIndex = items.FindIndex(x => financeParts.Contains(x, StringComparer.Ordinal));
+        if (firstFinanceIndex < 0) return order;
+        items.RemoveAll(x => financeParts.Contains(x, StringComparer.Ordinal));
+        items.Insert(Math.Min(firstFinanceIndex, items.Count), "Finance");
+        return string.Join(",", items);
+    }
+
     private void LoadClientLayout(ClientReceiptLayout layout)
     {
+        layout = layout with { ElementOrder = NormalizeClientElementOrder(layout.ElementOrder) };
         ClientVenueNameBox.Text = layout.VenueName; ClientVenueAddressBox.Text = layout.VenueAddress;
         ClientQrPathBox.Text = layout.QrPath; ClientThankYouBox.Text = layout.ThankYou;
         SelectText(ClientTitleFontBox, layout.TitleFontSize);
@@ -141,6 +184,28 @@ public partial class PrinterSettingsControl : UserControl
         return double.TryParse((box.SelectedItem as ComboBoxItem)?.Content?.ToString(),
             System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : fallback;
     }
+
+    private KitchenReceiptLayout ReadKitchenLayout() => new(
+        ReadSelectedDouble(KitchenDishFont, 21),
+        ReadSelectedDouble(KitchenQuantityFont, 28),
+        ReadSelectedDouble(KitchenDetailsFont, 10),
+        KitchenFrameEnabled.IsChecked == true,
+        ReadSelectedDouble(KitchenCardSpacing, 5));
+
+    private void RefreshKitchenPreview()
+    {
+        try
+        {
+            if (KitchenPreview is null || KitchenWidth.SelectedItem is null || KitchenCopies.SelectedItem is null ||
+                KitchenFont.SelectedItem is null || KitchenAlign.SelectedItem is null) return;
+            var setting = Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo);
+            KitchenPreview.Document = ReceiptPrintingRepository.BuildKitchenPreview(setting, ReadKitchenLayout());
+        }
+        catch (Exception ex) { StatusText.Text = "Предпросмотр кухонного чека: " + ex.Message; }
+    }
+
+    private void KitchenPreview_Changed(object sender, RoutedEventArgs e) => RefreshKitchenPreview();
+    private void KitchenPreview_Changed(object sender, SelectionChangedEventArgs e) => RefreshKitchenPreview();
 
     private void RefreshClientPreview()
     {
@@ -171,10 +236,9 @@ public partial class PrinterSettingsControl : UserControl
         RefreshClientPreview();
     }
 
-    private void ClientQrBrowse_Click(object sender, RoutedEventArgs e)
+    private void ClientQrReset_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Выберите QR-код группы предприятия", Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp" };
-        if (dialog.ShowDialog() == true) ClientQrPathBox.Text = dialog.FileName;
+        ClientQrPathBox.Text = ReceiptPrintingRepository.DefaultClientQrUrl;
     }
 
     private void KitchenTest_Click(object sender, RoutedEventArgs e) => ShowTest("Kitchen");

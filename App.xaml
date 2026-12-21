@@ -37,6 +37,10 @@
    <Setter Property="Foreground" Value="#FFF5F0F1"/>
    <Setter Property="FontFamily" Value="Segoe UI"/>
    <Setter Property="FontSize" Value="15"/>
+   <Setter Property="UseLayoutRounding" Value="True"/>
+   <Setter Property="SnapsToDevicePixels" Value="True"/>
+   <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+   <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
   </Style>
   <Style TargetType="Button">
    <Setter Property="Foreground" Value="#FFFFF7F7"/><Setter Property="Background" Value="{StaticResource NeonRedBrush}"/>
@@ -52,12 +56,11 @@
       </Grid>
      </Border>
      <ControlTemplate.Triggers>
-      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="BorderBrush" Value="#FFFFB8BE"/>
-       <Setter TargetName="bd" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF263B" BlurRadius="20" ShadowDepth="0" Opacity="0.72"/></Setter.Value></Setter>
-       <Setter TargetName="bd" Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX="1.025" ScaleY="1.025"/></Setter.Value></Setter>
+      <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="bd" Property="BorderBrush" Value="#FFFFB8BE"/>
       </Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="bd" Property="BorderBrush" Value="#FFFFD5D9"/>
-       <Setter TargetName="bd" Property="Effect"><Setter.Value><DropShadowEffect Color="#FFFF263B" BlurRadius="13" ShadowDepth="0" Opacity="0.55"/></Setter.Value></Setter>
+       <Setter TargetName="bd" Property="BorderThickness" Value="1.5"/>
       </Trigger>
       <Trigger Property="IsPressed" Value="True"><Setter TargetName="bd" Property="Opacity" Value="0.82"/></Trigger>
       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="bd" Property="Opacity" Value="0.4"/></Trigger>
@@ -99,7 +102,7 @@
      </ToggleButton>
      <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Fade">
       <Border x:Name="dropDownBorder" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" Background="#FF171114" BorderBrush="#FF87313C" BorderThickness="1" CornerRadius="6" Padding="2">
-       <Border.Effect><DropShadowEffect Color="#FF000000" BlurRadius="12" ShadowDepth="3" Opacity="0.65"/></Border.Effect>
+       <Border.Effect><DropShadowEffect Color="#FF000000" BlurRadius="4" ShadowDepth="1" Opacity="0.35"/></Border.Effect>
        <ScrollViewer><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
       </Border>
      </Popup>

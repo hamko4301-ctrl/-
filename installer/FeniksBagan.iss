@@ -13,7 +13,7 @@ DefaultDirName={autopf}\FeniksBagan
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 OutputDir=..\artifacts\installer
-OutputBaseFilename=FeniksBagan-Setup-win-x64
+OutputBaseFilename=FeniksBagan-Setup-win-x86
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -31,7 +31,7 @@ Name: "kktdesktopicon"; Description: "Создать ярлык KKT ATOL SETTING
 Name: "uninstalldesktopicon"; Description: "Создать ярлык удаления Феникс-Баган на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
 
 [Files]
-Source: "..\artifacts\FeniksBagan-win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\artifacts\FeniksBagan-win-x86\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\artifacts\KKT-ATOL-SETTINGS-win-x86\*"; DestDir: "{app}\KKT ATOL SETTINGS"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\artifacts\FeniksBagan-Data-Reset-win-x64\*"; DestDir: "{app}\FeniksBagan DATA RESET"; Flags: ignoreversion recursesubdirs createallsubdirs
 
