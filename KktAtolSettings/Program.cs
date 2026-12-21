@@ -130,6 +130,7 @@ internal sealed class MainWindow : Window
     private readonly PasswordBox _password = new() { Height = 38, FontSize = 16, Margin = new Thickness(0, 4, 0, 10), Background = Brush("#171014"), Foreground = Brushes.White, BorderBrush = Brush("#75404A") };
     private readonly TextBlock _status = new() { Text = "Готов к поиску оборудования.", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#FFE1A6"), Margin = new Thickness(0, 10, 0, 10) };
     private readonly TextBox _details = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 170, Background = Brush("#090708"), Foreground = Brush("#D8CDD0"), BorderBrush = Brush("#493039"), FontFamily = new FontFamily("Consolas") };
+    private readonly Button _nativeProbe = ActionButton("ПРОВЕРИТЬ NATIVE API");
     private readonly Button _scan = ActionButton("АВТОПОИСК И НАСТРОЙКА");
     private readonly Button _check = ActionButton("ПРОВЕРИТЬ ПОДКЛЮЧЕНИЕ");
     private readonly Button _recoverCloseShift = ActionButton("ЗАКРЫТЬ СМЕНУ АТОЛ (ВОССТАНОВЛЕНИЕ)");
@@ -153,6 +154,7 @@ internal sealed class MainWindow : Window
         Background = Brush("#0B080A"); Foreground = Brushes.White;
         Content = BuildUi();
         Loaded += (_, _) => LoadSharedSettings();
+        _nativeProbe.Click += (_, _) => ProbeNativeApi();
         _scan.Click += async (_, _) => await ScanAsync();
         _check.Click += async (_, _) => await CheckDeviceAsync();
         _recoverCloseShift.Click += async (_, _) => await CloseOrphanedAtolShiftAsync();
@@ -168,12 +170,18 @@ internal sealed class MainWindow : Window
         DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
 
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        footer.Children.Add(_scan); footer.Children.Add(_check); footer.Children.Add(_recoverCloseShift); footer.Children.Add(_save);
+        footer.Children.Add(_nativeProbe); footer.Children.Add(_scan); footer.Children.Add(_check); footer.Children.Add(_recoverCloseShift); footer.Children.Add(_save);
         DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
 
         var body = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var stack = new StackPanel();
-        stack.Children.Add(Panel("ПОИСК И ПОДКЛЮЧЕНИЕ", MakeGrid(
+        stack.Children.Add(Panel("ПРЯМОЕ ПОДКЛЮЧЕНИЕ АТОЛ · NATIVE API",
+            new TextBlock
+            {
+                Text = "Проверка установленных библиотек Native API и их разрядности. Диагностика не открывает смену, не печатает и не создаёт фискальные документы. Целевой способ связи — прямое USB-подключение без WebRequests.",
+                TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0")
+            }));
+        stack.Children.Add(Panel("СТАРАЯ ИНТЕГРАЦИЯ WEBREQUESTS · ВРЕМЕННО ДО ЗАВЕРШЕНИЯ ПЕРЕХОДА", MakeGrid(
             ("Компьютер / IP службы WebRequests", _host), ("Порт службы", _port),
             ("Идентификатор устройства (Device ID)", _deviceId), ("Модель ККТ", _model),
             ("Локальные USB/COM-порты Windows", new TextBox { Text = ReadComPorts(), IsReadOnly = true, MinHeight = 54, TextWrapping = TextWrapping.Wrap }))));
@@ -274,6 +282,27 @@ internal sealed class MainWindow : Window
             _status.Text = "Общая конфигурация загружена из базы FeniksBagan.";
         }
         catch (Exception ex) { _status.Text = "Ошибка чтения общей конфигурации: " + ex.Message; }
+    }
+
+    private void ProbeNativeApi()
+    {
+        try
+        {
+            _nativeProbe.IsEnabled = false;
+            _status.Text = "Проверяю установленные библиотеки АТОЛ Native API…";
+            var report = AtolNativeApiProbe.Run();
+            _details.Text = report;
+            _status.Text = report.Contains("НЕСОВМЕСТИМА", StringComparison.OrdinalIgnoreCase)
+                ? "Библиотеки найдены, но разрядность требует отдельного решения."
+                : report.Contains("Native API найден", StringComparison.OrdinalIgnoreCase)
+                    ? "Проверка файлов Native API завершена. Физическое подключение ещё не проверялось."
+                    : "Полный комплект Native API не обнаружен.";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "Проверка Native API не выполнена: " + ex.Message;
+        }
+        finally { _nativeProbe.IsEnabled = true; }
     }
 
     private async Task ScanAsync()
