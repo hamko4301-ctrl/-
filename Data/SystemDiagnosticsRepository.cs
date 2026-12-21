@@ -76,6 +76,11 @@ public static class SystemDiagnosticsRepository
         }
         catch (Exception ex) { result.Add(new("Последняя резервная копия", false, ex.Message)); }
 
+        var atolInitialization = AtolNativeFiscalProvider.InitializationDiagnostic;
+        var atolConnection = AtolNativeFiscalProvider.ConnectionDiagnostic;
+        var atolConnected = atolConnection.StartsWith("USB: СВЯЗЬ УСТАНОВЛЕНА", StringComparison.Ordinal);
+        result.Add(new("АТОЛ Native API", atolConnected, atolInitialization + " " + atolConnection));
+
         var printerWarnings = ReceiptPrintingRepository.GetStartupWarnings();
         result.Add(new("Принтеры", printerWarnings.Count == 0, printerWarnings.Count == 0 ? "Ошибок конфигурации не обнаружено" : string.Join("; ", printerWarnings)));
         result.Add(new("Журнал событий", true, LogPath));
