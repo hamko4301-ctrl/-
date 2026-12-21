@@ -4,6 +4,7 @@
     <UseWPF>true</UseWPF><ApplicationIcon>Resources\phoenix.ico</ApplicationIcon><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Resources\phoenix.png" />
     <Compile Remove="KktAtolSettings/**/*.cs" />
     <Compile Remove="FeniksBaganDataReset/**/*.cs" />
     <PackageReference Include="ClosedXML" Version="0.105.0" />
