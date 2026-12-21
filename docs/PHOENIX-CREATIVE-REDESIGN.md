@@ -11,4 +11,10 @@ The experimental interface uses a quieter graphite-and-steel foundation with a r
 - Keep the same dark theme across login, orders, payment, reporting, settings and operational dialogs.
 
 ## Scope
-This branch contains visual XAML and resource updates only. Order, payment, database, fiscalization, printer and device logic are intentionally unchanged.
+This branch contains visual XAML and resource updates plus the hardware-specific receipt requirements in `docs/SAM4S-GIANT-100-PRINT-STANDARD.md`.
+The print standard is a binding implementation specification, not a claim that the current print pipeline has already been refactored or physically validated.
+
+## Receipt hardware boundary
+- SAM4S GIANT-100 is the only target for kitchen and guest non-fiscal receipts.
+- ATOL 77F remains the separate fiscal printer.
+- Follow `docs/SAM4S-GIANT-100-PRINT-STANDARD.md` for the paper profile, printable width, driver/protocol constraints, receipt content and physical acceptance tests.
