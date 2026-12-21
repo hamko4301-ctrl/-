@@ -4,9 +4,9 @@
  Width="430" Height="150" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
  AllowsTransparency="True" Background="Transparent" Topmost="True">
  <Border Background="#F0161113" BorderBrush="#FFFF3448" BorderThickness="1.5" CornerRadius="14" Padding="14">
-  <Border.Effect><DropShadowEffect Color="#FFE20B1C" BlurRadius="28" ShadowDepth="0" Opacity="0.58"/></Border.Effect>
+  <Border.Effect><DropShadowEffect Color="#FFD9364C" BlurRadius="28" ShadowDepth="0" Opacity="0.58"/></Border.Effect>
   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="74"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-   <Border Width="62" Height="62" CornerRadius="31" BorderBrush="#FFFF9B32" BorderThickness="1.3" Background="#FF170A08" ClipToBounds="True" VerticalAlignment="Center"><Image Source="/Resources/phoenix.png" Stretch="Uniform"/></Border>
+   <Border Width="62" Height="62" CornerRadius="31" BorderBrush="#FFD8A45E" BorderThickness="1.3" Background="#FF170A08" ClipToBounds="True" VerticalAlignment="Center"><Image Source="/Resources/phoenix.png" Stretch="Uniform"/></Border>
    <StackPanel Grid.Column="1" Margin="10,3,8,0" VerticalAlignment="Center">
     <TextBlock x:Name="TitleText" Text="УВЕДОМЛЕНИЕ" Foreground="#FFFF5968" FontSize="16" FontWeight="Bold"/>
     <TextBlock x:Name="BodyText" Foreground="White" FontSize="15" TextWrapping="Wrap" Margin="0,7,0,0"/>

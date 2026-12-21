@@ -1,6 +1,6 @@
 <Window x:Class="FeniksBagan.Views.TimeSlotOrdersWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Заказы временного интервала" WindowState="Maximized" WindowStyle="None" Background="#FF080708" Foreground="White">
+ Title="Заказы временного интервала" WindowState="Maximized" WindowStyle="None" Background="#FF0B0F14" Foreground="White">
  <Window.Resources>
   <Style x:Key="ActionButton" TargetType="Button"><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#FF211116"/><Setter Property="BorderBrush" Value="#FF9B2639"/><Setter Property="BorderThickness" Value="1"/><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Padding" Value="14,8"/><Setter Property="Margin" Value="4,0,0,0"/></Style>
  </Window.Resources>
@@ -9,14 +9,14 @@
    <StackPanel><TextBlock x:Name="HeaderText" FontSize="30" FontWeight="Bold" Foreground="#FFFFE9EC"/><TextBlock x:Name="SubtitleText" Text="Активные заказы выбранного времени" Foreground="#FFFF9AA5" Margin="0,5,0,0"/></StackPanel></DockPanel>
   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><ItemsControl x:Name="OrdersList">
    <ItemsControl.ItemTemplate><DataTemplate>
-    <Border Background="#FF171014" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="13" Padding="16" Margin="0,0,0,10">
+    <Border Background="#FF171014" BorderBrush="#FF465665" BorderThickness="1" CornerRadius="13" Padding="16" Margin="0,0,0,10">
      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel VerticalAlignment="Center">
        <TextBlock Text="{Binding Number, StringFormat=ЗАКАЗ № {0}}" FontSize="21" FontWeight="Bold" Foreground="#FFFFDDE2"/>
        <TextBlock Text="{Binding Guest}" FontSize="19" Margin="0,4,0,0"/>
-       <TextBlock Text="{Binding Info}" Foreground="#FFBFAFB3" Margin="0,5,0,0"/>
+       <TextBlock Text="{Binding Info}" Foreground="#FFAAB5C0" Margin="0,5,0,0"/>
        <TextBlock Text="{Binding Status}" Foreground="#FFFFA1AA" Margin="0,5,0,0"/>
-       <Border Background="#FF100B0E" BorderBrush="#FF71303B" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,10,0,0">
+       <Border Background="#FF111820" BorderBrush="#FF465665" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,10,0,0">
         <Border.Style>
          <Style TargetType="Border">
           <Setter Property="Visibility" Value="Collapsed"/>
@@ -28,7 +28,7 @@
          <TextBlock Text="{Binding Guest}" Foreground="White" FontSize="17" Margin="0,3,0,7"/>
          <TextBlock Text="{Binding DetailType}" Foreground="#FFFFC4CA" FontWeight="Bold" FontSize="16"/>
          <TextBlock Text="{Binding DetailAddress}" Foreground="#FFE8DADD" Margin="0,3,0,0" TextWrapping="Wrap"/>
-         <TextBlock Text="БЛЮДА ЗАКАЗА" Foreground="#FFFF8994" FontWeight="Bold" Margin="0,8,0,3"/>
+         <TextBlock Text="БЛЮДА ЗАКАЗА" Foreground="#FFF08A98" FontWeight="Bold" Margin="0,8,0,3"/>
          <TextBlock Text="{Binding DetailItems}" Foreground="White" TextWrapping="Wrap"/>
          <TextBlock Text="{Binding DetailTotal}" Foreground="#FFFFD18B" FontWeight="Bold" Margin="0,8,0,0"/>
          <TextBlock Text="{Binding DetailStatus}" Foreground="#FFFFA1AA" Margin="0,3,0,0"/>
