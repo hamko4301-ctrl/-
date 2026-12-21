@@ -166,10 +166,15 @@ public partial class SettingsWindow : Window
     {
         if (!SaveAtolSettings()) return;
         AtolConnectionStatusText.Text = "Проверка прямого USB-подключения через ATOL Native API…";
-        AtolNativeFiscalProvider? provider = null;
+        AtolNativeFiscalProvider? provider = (Application.Current as App)?.AtolFiscalProvider;
+        var ownsProvider = provider is null;
         try
         {
-            provider = await Task.Run(() => AtolNativeFiscalProvider.TryCreateFromSettings());
+            // Reuse the production provider created at application startup.
+            // A second Fptr instance in this process can make the USB KKT look
+            // busy because the startup provider already owns the device.
+            if (provider is null)
+                provider = await Task.Run(() => AtolNativeFiscalProvider.TryCreateFromSettings());
             if (provider is null)
             {
                 AtolConnectionStatusText.Text = "Native API не инициализирован: " + AtolNativeFiscalProvider.InitializationDiagnostic;
@@ -189,7 +194,7 @@ public partial class SettingsWindow : Window
         }
         finally
         {
-            provider?.Dispose();
+            if (ownsProvider) provider?.Dispose();
         }
     }
 

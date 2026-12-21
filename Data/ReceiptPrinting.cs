@@ -458,26 +458,11 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     private static void AddClientItem(FlowDocument doc, OrderLineDetail item,
         ReceiptPrinterSetting setting, ClientReceiptLayout layout)
     {
-        var table = new Table { CellSpacing = 0, Margin = new Thickness(0, layout.LineSpacing / 2d, 0, layout.LineSpacing) };
-        table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
-        table.Columns.Add(new TableColumn { Width = GridLength.Auto });
-        var group = new TableRowGroup();
-        var row = new TableRow();
-        var name = new TableCell(new Paragraph(new Run(item.Name + " × " + item.Quantity))
-        {
-            FontSize = layout.ItemFontSize, FontWeight = FontWeights.Bold, Margin = new Thickness(0), KeepTogether = true
-        }) { Padding = new Thickness(0), BorderThickness = new Thickness(0) };
-        var amount = new TableCell(new Paragraph(new Run(item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽"))
-        {
-            FontSize = layout.ItemFontSize, FontWeight = FontWeights.Bold,
-            TextAlignment = TextAlignment.Right, Margin = new Thickness(0), KeepTogether = true
-        }) { Padding = new Thickness(0), BorderThickness = new Thickness(0), TextAlignment = TextAlignment.Right };
-        row.Cells.Add(name);
-        row.Cells.Add(amount);
-        group.Rows.Add(row);
-        table.RowGroups.Add(group);
-        doc.Blocks.Add(table);
-
+        // Full-width name line prevents the price column from consuming the
+        // printable width needed by long dish names on 80 mm thermal paper.
+        AddClientLine(doc, item.Name + " × " + item.Quantity, true, setting, layout, layout.ItemFontSize);
+        AddClientLine(doc, item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽",
+            true, setting, layout, layout.ItemFontSize);
         var details = string.Join(" · ", new[] { item.Weight, item.ModifierText }
             .Where(x => !string.IsNullOrWhiteSpace(x)));
         if (!string.IsNullOrWhiteSpace(details))
@@ -711,41 +696,32 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
 
     private static void AddKitchenItemCard(FlowDocument document, string name, int quantity, string details, ReceiptPrinterSetting setting, KitchenReceiptLayout layout)
     {
-        var titleSize = layout.DishNameFontSize;
-        var quantitySize = layout.QuantityFontSize;
-        var detailSize = layout.DetailsFontSize;
-        var table = new Table
+        // Use the full printable width for the dish name. A two-column table can
+        // squeeze the star-sized name cell on some receipt-printer paginators.
+        document.Blocks.Add(new Paragraph(new Run(name))
         {
-            CellSpacing = 0,
-            BorderBrush = Brushes.Black,
-            BorderThickness = new Thickness(0),
-            TextAlignment = TextAlignment.Left
-        };
-        table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
-        table.Columns.Add(new TableColumn { Width = GridLength.Auto });
-        var group = new TableRowGroup();
-        var row = new TableRow();
-        var content = new TableCell { BorderThickness = new Thickness(0), Padding = new Thickness(2, 1, 4, 1) };
-        content.Blocks.Add(new Paragraph(new Run(name))
+            FontSize = layout.DishNameFontSize,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 1, 0, 1),
+            TextAlignment = TextAlignment.Left,
+            KeepTogether = false
+        });
+        document.Blocks.Add(new Paragraph(new Run("× " + quantity.ToString(CultureInfo.InvariantCulture)))
         {
-            FontSize = titleSize, FontWeight = FontWeights.Bold,
-            Margin = new Thickness(0, 0, 0, 1), KeepTogether = true
+            FontSize = layout.QuantityFontSize,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 0, 0, 1),
+            TextAlignment = TextAlignment.Right,
+            KeepTogether = false
         });
         if (!string.IsNullOrWhiteSpace(details))
-            content.Blocks.Add(new Paragraph(new Run(details))
+            document.Blocks.Add(new Paragraph(new Run(details))
             {
-                FontSize = detailSize, Margin = new Thickness(0), KeepTogether = true
+                FontSize = layout.DetailsFontSize,
+                Margin = new Thickness(0),
+                TextAlignment = TextAlignment.Left,
+                KeepTogether = false
             });
-        var count = new TableCell(new Paragraph(new Run("× " + quantity.ToString(CultureInfo.InvariantCulture)))
-        {
-            FontSize = quantitySize, FontWeight = FontWeights.Bold,
-            TextAlignment = TextAlignment.Right, Margin = new Thickness(0), KeepTogether = true
-        }) { BorderThickness = new Thickness(0), Padding = new Thickness(2), TextAlignment = TextAlignment.Right };
-        row.Cells.Add(content);
-        row.Cells.Add(count);
-        group.Rows.Add(row);
-        table.RowGroups.Add(group);
-        document.Blocks.Add(table);
         document.Blocks.Add(new Paragraph { Margin = new Thickness(0, 0, 0, layout.CardSpacing) });
     }
 
@@ -800,10 +776,19 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         // USB receipt drivers can leave these status bits stale while accepting jobs.
 
         var ticket = queue.DefaultPrintTicket;
-        try { ticket.PageMediaSize = new PageMediaSize(setting.PaperWidthMm * 96d / 25.4d, 1800); } catch { /* Драйвер может не поддерживать пользовательский формат. */ }
-        var dialog = new PrintDialog { PrintQueue = queue, PrintTicket = ticket };
+        var pageWidth = setting.PaperWidthMm * 96d / 25.4d;
+        const double probeHeight = 300d;
         var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
-        paginator.PageSize = new Size(setting.PaperWidthMm * 96d / 25.4d, 1800);
+        paginator.PageSize = new Size(pageWidth, probeHeight);
+        paginator.ComputePageCount();
+        var pageCount = Math.Max(1, paginator.PageCount);
+        var adaptiveHeight = probeHeight * pageCount;
+        document.PageHeight = adaptiveHeight;
+        paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+        paginator.PageSize = new Size(pageWidth, adaptiveHeight);
+        paginator.ComputePageCount();
+        try { ticket.PageMediaSize = new PageMediaSize(pageWidth, adaptiveHeight); } catch { /* Драйвер может не поддерживать пользовательский формат. */ }
+        var dialog = new PrintDialog { PrintQueue = queue, PrintTicket = ticket };
         for (var i = 0; i < setting.Copies; i++) dialog.PrintDocument(paginator, "Феникс-Баган — чек");
     }
 

@@ -8,6 +8,7 @@ public partial class App : Application
 {
     private AutomaticBackupService? _backupService;
     private AtolNativeFiscalProvider? _atolFiscalProvider;
+    internal AtolNativeFiscalProvider? AtolFiscalProvider => _atolFiscalProvider;
     private SplashWindow? _startupSplash;
 
     private async void Application_Startup(object sender, StartupEventArgs e)
