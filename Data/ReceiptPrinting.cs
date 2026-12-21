@@ -46,7 +46,7 @@ public static class ReceiptPrintingRepository
         string Read(string key, string fallback) => s.TryGetValue(key, out var value) ? value : fallback;
         bool Flag(string key, bool fallback = true) => s.TryGetValue(key, out var value) ? value == "1" : fallback;
         return new ClientReceiptLayout(
-            Read("ClientVenueName", Read("VenueName", "ФЕНИКС-БАГАН")),
+            Read("ClientVenueName", Read("VenueName", "Феникс-Баган")),
             Read("ClientVenueAddress", ""),
             Read("ClientQrPath", ""),
             Read("ClientThankYou", "Спасибо за ваш заказ!"),
@@ -484,7 +484,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     {
         var rows = new List<(string Label, decimal Amount, bool Emphasize)>();
         if (layout.ShowTotal) rows.Add(("СУММА ЗАКАЗА", total, true));
-        if (layout.ShowPrepayment && paid > 0m) rows.Add(("ПРЕДОПЛАТА", paid, false));
+        if (layout.ShowPrepayment) rows.Add(("ПРЕДОПЛАТА", paid, false));
         if (layout.ShowBalance) rows.Add(("ОСТАТОК", remaining, true));
         if (rows.Count == 0) return;
 
