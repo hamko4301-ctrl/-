@@ -50,7 +50,7 @@ public static class ReceiptPrintingRepository
             Read("ClientVenueAddress", ""),
             Read("ClientQrPath", ""),
             Read("ClientThankYou", "Спасибо за ваш заказ!"),
-            Read("ClientElementOrder", "Logo,VenueName,Title,Guest,Pickup,Items,Finance,Qr,Address,Thanks").Replace("Total,Prepayment,Balance", "Finance", StringComparison.Ordinal),
+            NormalizeClientElementOrder(Read("ClientElementOrder", "Logo,VenueName,Title,Guest,Pickup,Items,Finance,Qr,Address,Thanks")),
             double.TryParse(Read("ClientTitleFontSize", "14"), CultureInfo.InvariantCulture, out var titleFont) ? Math.Clamp(titleFont, 8, 24) : 14,
             double.TryParse(Read("ClientItemFontSize", "10"), CultureInfo.InvariantCulture, out var itemFont) ? Math.Clamp(itemFont, 7, 18) : 10,
             double.TryParse(Read("ClientLineSpacing", "2"), CultureInfo.InvariantCulture, out var lineSpacing) ? Math.Clamp(lineSpacing, 0, 10) : 2,
@@ -58,6 +58,19 @@ public static class ReceiptPrintingRepository
             Flag("ClientShowLogo"), Flag("ClientShowVenueName"), Flag("ClientShowTitle"), Flag("ClientShowGuest"),
             Flag("ClientShowPickup"), Flag("ClientShowItems"), Flag("ClientShowTotal"), Flag("ClientShowPrepayment"),
             Flag("ClientShowBalance"), Flag("ClientShowQr"), Flag("ClientShowAddress"), Flag("ClientShowThanks"));
+    }
+
+    private static string NormalizeClientElementOrder(string order)
+    {
+        var items = order.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (items.Contains("Finance", StringComparer.Ordinal))
+            return string.Join(",", items.Distinct(StringComparer.Ordinal));
+        var financeParts = new[] { "Total", "Prepayment", "Balance" };
+        var firstFinanceIndex = items.FindIndex(x => financeParts.Contains(x, StringComparer.Ordinal));
+        if (firstFinanceIndex < 0) return order;
+        items.RemoveAll(x => financeParts.Contains(x, StringComparer.Ordinal));
+        items.Insert(Math.Min(firstFinanceIndex, items.Count), "Finance");
+        return string.Join(",", items);
     }
 
     public static void SaveClientLayout(AppUser actor, ClientReceiptLayout layout)
@@ -310,6 +323,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         var settingType = type == "Kitchen" ? "Kitchen" : "Client";
         var setting = GetSettings().First(s => s.ReceiptType == settingType);
         if (type == "Kitchen") setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
+        else setting = setting with { PaperWidthMm = 80 };
         var printers = SelectedPrinters(setting);
         if (!setting.IsEnabled)
         {
