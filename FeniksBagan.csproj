@@ -7,6 +7,7 @@
     <Compile Remove="KktAtolSettings/**/*.cs" />
     <Compile Remove="FeniksBaganDataReset/**/*.cs" />
     <PackageReference Include="ClosedXML" Version="0.105.0" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <!-- Override the transitive SQLite native bundle to a patched SQLite build. -->
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
