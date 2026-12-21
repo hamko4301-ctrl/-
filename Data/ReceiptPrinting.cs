@@ -281,7 +281,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             var setting = currentSetting ?? GetSettings().First(s => s.ReceiptType == receiptType);
             if (receiptType == "Kitchen") setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
             var printers = SelectedPrinters(setting);
-            if (!setting.IsEnabled || printers.Length == 0) return new(false, "Принтер не настроен или отключён.");
+            if (printers.Length == 0) return new(false, "Выберите принтер Windows в списке. Переключатель автоматической печати не влияет на ручную тестовую печать.");
             var errors = new List<string>();
             foreach (var printer in printers)
             {
