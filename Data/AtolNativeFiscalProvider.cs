@@ -202,25 +202,21 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             try
             {
                 var session = GetSession();
-                var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
-                    JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
+                var readinessError = session.GetDeviceReadinessError();
                 if (readinessError is not null)
                     return new FiscalShiftCommandResult(false, GetShiftStatus(), Error: readinessError);
 
-                var task = JsonSerializer.Serialize(new
-                {
-                    type = "openShift",
-                    @operator = new { name = _operatorName, vatin = _operatorInn }
-                });
-                var result = session.ExecuteJsonTask(task);
-                var document = ParseFiscalDocument(result);
-                var printWarning = TryContinuePrintIfNeeded(session, result);
+                var documentState = session.OpenShiftNative(_operatorName, _operatorInn);
+                var document = session.ReadRecentDocuments(1).FirstOrDefault();
                 var after = GetShiftStatus();
-                var confirmed = after.IsAvailable && after.IsOpen == true && after.Error is null &&
-                    !string.IsNullOrWhiteSpace(document.FiscalDocumentNumber) &&
+                var confirmed = documentState.Closed && after.IsAvailable &&
+                    after.IsOpen == true && after.Error is null &&
+                    !string.IsNullOrWhiteSpace(document.Number) &&
                     !string.IsNullOrWhiteSpace(document.FiscalSign);
-                return new FiscalShiftCommandResult(confirmed, after, document.FiscalDocumentNumber,
-                    document.FiscalSign, confirmed ? printWarning : "АТОЛ не подтвердил открытие смены и реквизиты фискального отчёта.");
+                var printWarning = documentState.Printed ? null :
+                    "Отчёт об открытии смены закрыт в ФН, но не подтверждена его печать. Повторно открывать смену нельзя; проверьте печать ККТ.";
+                return new FiscalShiftCommandResult(confirmed, after, document.Number,
+                    document.FiscalSign, confirmed ? printWarning : "АТОЛ не подтвердил закрытие документа открытия смены и состояние смены.");
             }
             catch (Exception ex)
             {
@@ -245,25 +241,21 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             try
             {
                 var session = GetSession();
-                var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
-                    JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
+                var readinessError = session.GetDeviceReadinessError();
                 if (readinessError is not null)
                     return new FiscalShiftCommandResult(false, before, Error: readinessError);
 
-                var task = JsonSerializer.Serialize(new
-                {
-                    type = "closeShift",
-                    @operator = new { name = _operatorName, vatin = _operatorInn }
-                });
-                var result = session.ExecuteJsonTask(task);
-                var document = ParseFiscalDocument(result);
-                var printWarning = TryContinuePrintIfNeeded(session, result);
+                var documentState = session.CloseShiftNative(_operatorName, _operatorInn);
+                var document = session.ReadRecentDocuments(1).FirstOrDefault();
                 var after = GetShiftStatus();
-                var confirmed = after.IsAvailable && after.IsOpen == false &&
-                    !string.IsNullOrWhiteSpace(document.FiscalDocumentNumber) &&
+                var confirmed = documentState.Closed && after.IsAvailable &&
+                    after.IsOpen == false &&
+                    !string.IsNullOrWhiteSpace(document.Number) &&
                     !string.IsNullOrWhiteSpace(document.FiscalSign);
-                return new FiscalShiftCommandResult(confirmed, after, document.FiscalDocumentNumber,
-                    document.FiscalSign, confirmed ? printWarning : "АТОЛ не подтвердил закрытие смены и реквизиты фискального отчёта.");
+                var printWarning = documentState.Printed ? null :
+                    "Отчёт о закрытии смены закрыт в ФН, но не подтверждена его печать. Смена уже закрыта; не повторяйте закрытие.";
+                return new FiscalShiftCommandResult(confirmed, after, document.Number,
+                    document.FiscalSign, confirmed ? printWarning : "АТОЛ не подтвердил закрытие документа и состояние смены.");
             }
             catch (Exception ex)
             {
@@ -654,6 +646,77 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             catch { }
             return (state, number, ConstantInt("LIBFPTR_SS_CLOSED"),
                 ConstantInt("LIBFPTR_SS_OPENED"), ConstantInt("LIBFPTR_SS_EXPIRED"), dateTime);
+        }
+
+        public string? GetDeviceReadinessError()
+        {
+            SetParam(Constant("LIBFPTR_PARAM_DATA_TYPE"), Constant("LIBFPTR_DT_STATUS"));
+            Check("queryData");
+            if (ReadBool("LIBFPTR_PARAM_BLOCKED") != false)
+                return "ККТ заблокирована либо не удалось проверить признак блокировки.";
+            if (ReadBool("LIBFPTR_PARAM_FISCAL") != true ||
+                ReadBool("LIBFPTR_PARAM_FN_FISCAL") != true ||
+                ReadBool("LIBFPTR_PARAM_FN_PRESENT") != true)
+                return "ККТ не фискализирована, ФН не фискализирован или фискальный накопитель не обнаружен.";
+            if (ReadBool("LIBFPTR_PARAM_RECEIPT_PAPER_PRESENT") != true)
+                return "В ККТ отсутствует чековая лента или драйвер не подтвердил её наличие.";
+            return null;
+        }
+
+        public (bool Closed, bool Printed) OpenShiftNative(string operatorName, string operatorInn)
+        {
+            LoginOperator(operatorName, operatorInn);
+            Check("openShift");
+            return CompletePendingDocument();
+        }
+
+        public (bool Closed, bool Printed) CloseShiftNative(string operatorName, string operatorInn)
+        {
+            LoginOperator(operatorName, operatorInn);
+            SetParam(Constant("LIBFPTR_PARAM_REPORT_TYPE"), Constant("LIBFPTR_RT_CLOSE_SHIFT"));
+            Check("report");
+            return CompletePendingDocument();
+        }
+
+        private void LoginOperator(string operatorName, string operatorInn)
+        {
+            // ATOL Native API documents cashier name as parameter 1021 and INN as 1203.
+            SetParam(1021, operatorName);
+            if (!string.IsNullOrWhiteSpace(operatorInn))
+                SetParam(1203, operatorInn);
+            Check("operatorLogin");
+        }
+
+        private (bool Closed, bool Printed) CompletePendingDocument()
+        {
+            Check("checkDocumentClosed");
+            var closed = ReadBool("LIBFPTR_PARAM_DOCUMENT_CLOSED") == true;
+            var printed = ReadBool("LIBFPTR_PARAM_DOCUMENT_PRINTED") == true;
+            if (!closed)
+                throw new InvalidOperationException("АТОЛ не подтвердил закрытие фискального отчёта. Повтор операции запрещён до проверки состояния ККТ и ФН.");
+
+            if (!printed)
+            {
+                try
+                {
+                    Check("continuePrint");
+                    Check("checkDocumentClosed");
+                    printed = ReadBool("LIBFPTR_PARAM_DOCUMENT_PRINTED") == true;
+                }
+                catch
+                {
+                    // The fiscal document may already be closed in FN. Never repeat the fiscal command.
+                    printed = false;
+                }
+            }
+            return (closed, printed);
+        }
+
+        private bool? ReadBool(string parameterName)
+        {
+            var value = Call("getParamBool", Constant(parameterName));
+            return value is bool result ? result : value is null ? null :
+                Convert.ToBoolean(value, CultureInfo.InvariantCulture);
         }
 
         public IReadOnlyList<(string? Number, string? FiscalSign, string? Marker, DateTime? DateTime, string Raw)> ReadRecentDocuments(int maximum, string? expectedMarker = null)
