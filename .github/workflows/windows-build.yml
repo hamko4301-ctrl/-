@@ -76,30 +76,6 @@ jobs:
           $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
           if ($machine -ne 0x014c) { throw "FeniksBagan is not x86 (PE machine: $machine)" }
           Write-Host "PASS: FeniksBagan main executable is x86."
-      - name: Upload KKT utility
-        uses: actions/upload-artifact@v4
-        with:
-          name: KKT-ATOL-SETTINGS-win-x86
-          path: artifacts/KKT-ATOL-SETTINGS-win-x86/
-          if-no-files-found: error
-      - name: Upload Windows x86 package
-        uses: actions/upload-artifact@v4
-        with:
-          name: FeniksBagan-win-x86
-          path: artifacts/FeniksBagan-win-x86/
-          if-no-files-found: error
-      - name: Upload database reset utility
-        uses: actions/upload-artifact@v4
-        with:
-          name: FeniksBagan-Data-Reset-win-x64
-          path: artifacts/FeniksBagan-Data-Reset-win-x64/
-          if-no-files-found: error
-      - name: Upload Setup.exe
-        uses: actions/upload-artifact@v4
-        with:
-          name: FeniksBagan-Setup-win-x86
-          path: artifacts/installer/FeniksBagan-Setup-win-x86.exe
-          if-no-files-found: error
       - name: Build Debug
         run: dotnet build FeniksBagan.csproj --configuration Debug --no-restore
       - name: Publish self-contained x86 smoke-test host
@@ -268,3 +244,28 @@ jobs:
           Write-Host $reportText
           if ($reportText -notmatch "(?m)^PASS(?:$|\s)") { throw "Reporting smoke test reported FAIL (exit code: $($process.ExitCode))" }
           if ($process.ExitCode -ne 0) { throw "Reporting smoke test process failed: $($process.ExitCode)" }
+
+      - name: Upload KKT utility
+        uses: actions/upload-artifact@v4
+        with:
+          name: KKT-ATOL-SETTINGS-win-x86
+          path: artifacts/KKT-ATOL-SETTINGS-win-x86/
+          if-no-files-found: error
+      - name: Upload Windows x86 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeniksBagan-win-x86
+          path: artifacts/FeniksBagan-win-x86/
+          if-no-files-found: error
+      - name: Upload database reset utility
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeniksBagan-Data-Reset-win-x64
+          path: artifacts/FeniksBagan-Data-Reset-win-x64/
+          if-no-files-found: error
+      - name: Upload Setup.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: FeniksBagan-Setup-win-x86
+          path: artifacts/installer/FeniksBagan-Setup-win-x86.exe
+          if-no-files-found: error
