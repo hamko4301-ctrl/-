@@ -33,11 +33,11 @@ public static class ReceiptPrintingRepository
         static double ReadDouble(Dictionary<string, string> values, string key, double fallback) =>
             values.TryGetValue(key, out var raw) && double.TryParse(raw, CultureInfo.InvariantCulture, out var value) ? value : fallback;
         return new KitchenReceiptLayout(
-            Math.Clamp(ReadDouble(settings, "KitchenDishNameFontSize", 21), 17, 30),
-            Math.Clamp(ReadDouble(settings, "KitchenQuantityFontSize", 28), 22, 38),
-            Math.Clamp(ReadDouble(settings, "KitchenDetailsFontSize", 10), 8, 16),
-            !settings.TryGetValue("KitchenFrameEnabled", out var frame) || frame != "0",
-            Math.Clamp(ReadDouble(settings, "KitchenCardSpacing", 5), 0, 12));
+            Math.Clamp(ReadDouble(settings, "KitchenDishNameFontSize", 26), 17, 30),
+            Math.Clamp(ReadDouble(settings, "KitchenQuantityFontSize", 34), 22, 38),
+            Math.Clamp(ReadDouble(settings, "KitchenDetailsFontSize", 11), 8, 16),
+            settings.TryGetValue("KitchenFrameEnabled", out var frame) && frame == "1",
+            Math.Clamp(ReadDouble(settings, "KitchenCardSpacing", 3), 0, 12));
     }
 
     public static ClientReceiptLayout GetClientLayout()
@@ -50,11 +50,11 @@ public static class ReceiptPrintingRepository
             Read("ClientVenueAddress", ""),
             Read("ClientQrPath", ""),
             Read("ClientThankYou", "Спасибо за ваш заказ!"),
-            Read("ClientElementOrder", "Logo,VenueName,Title,Guest,Pickup,Items,Total,Prepayment,Balance,Qr,Address,Thanks"),
-            double.TryParse(Read("ClientTitleFontSize", "14"), CultureInfo.InvariantCulture, out var titleFont) ? Math.Clamp(titleFont, 8, 24) : 14,
-            double.TryParse(Read("ClientItemFontSize", "10"), CultureInfo.InvariantCulture, out var itemFont) ? Math.Clamp(itemFont, 7, 18) : 10,
+            Read("ClientElementOrder", "Logo,VenueName,Title,Guest,Pickup,Items,Total,Prepayment,Balance,Qr,Thanks"),
+            double.TryParse(Read("ClientTitleFontSize", "22"), CultureInfo.InvariantCulture, out var titleFont) ? Math.Clamp(titleFont, 8, 24) : 22,
+            double.TryParse(Read("ClientItemFontSize", "12"), CultureInfo.InvariantCulture, out var itemFont) ? Math.Clamp(itemFont, 7, 18) : 12,
             double.TryParse(Read("ClientLineSpacing", "2"), CultureInfo.InvariantCulture, out var lineSpacing) ? Math.Clamp(lineSpacing, 0, 10) : 2,
-            double.TryParse(Read("ClientPagePadding", "7"), CultureInfo.InvariantCulture, out var pagePadding) ? Math.Clamp(pagePadding, 0, 20) : 7,
+            double.TryParse(Read("ClientPagePadding", "4"), CultureInfo.InvariantCulture, out var pagePadding) ? Math.Clamp(pagePadding, 0, 20) : 4,
             Flag("ClientShowLogo"), Flag("ClientShowVenueName"), Flag("ClientShowTitle"), Flag("ClientShowGuest"),
             Flag("ClientShowPickup"), Flag("ClientShowItems"), Flag("ClientShowTotal"), Flag("ClientShowPrepayment"),
             Flag("ClientShowBalance"), Flag("ClientShowQr"), Flag("ClientShowAddress"), Flag("ClientShowThanks"));
@@ -373,66 +373,32 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     private static FlowDocument BuildClientReceiptDocument(OrderDetails o, ReceiptPrinterSetting setting,
         ClientReceiptLayout layout, OrderPaymentSummary? paymentSummary)
     {
+        // Fixed reference layout: 80 mm roll, 72 mm printable area, 4 mm margins.
+        setting = setting with { PaperWidthMm = 80, TextAlignment = "Left", FontSize = 12 };
         var doc = NewDocument(setting);
-        doc.PagePadding = new Thickness(layout.PagePadding);
         var paid = paymentSummary?.Paid ?? 0m;
         var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
-        foreach (var element in layout.ElementOrder.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        AddReceiptImage(doc, setting.LogoPath, setting, 58);
+        AddClientLine(doc, layout.VenueName, true, setting, layout, 19);
+        AddClientLine(doc, "ВАШ ЗАКАЗ", true, setting, layout, 23);
+        AddClientLine(doc, "ЗАКАЗ № " + o.Number, true, setting, layout, 19);
+        AddClientLine(doc, "Клиент: " + o.Guest, true, setting, layout, 13);
+        AddClientLine(doc, "Оформлен: " + FormatReceiptDate(o.CreatedAt), false, setting, layout, 12);
+        AddClientLine(doc, "Получение: " + FormatPickupDate(o.PickupDate) + " " + o.PickupTime, false, setting, layout, 12);
+        AddClientLine(doc, "━━━━━━━━━━━━━━━━━━━━", true, setting, layout, 11);
+        AddClientLine(doc, "СОСТАВ ЗАКАЗА", true, setting, layout, 17);
+        foreach (var item in o.Items)
         {
-            switch (element)
-            {
-                case "Logo":
-                    if (layout.ShowLogo) AddReceiptImage(doc, setting.LogoPath, setting, 62);
-                    break;
-                case "VenueName":
-                    if (layout.ShowVenueName) AddClientLine(doc, layout.VenueName, true, setting, layout, setting.FontSize + 2);
-                    break;
-                case "Title":
-                    if (layout.ShowTitle) AddClientLine(doc, "Ваш заказ", true, setting, layout, layout.TitleFontSize);
-                    break;
-                case "Guest":
-                    if (layout.ShowGuest) AddClientLine(doc, o.Guest, true, setting, layout);
-                    break;
-                case "Pickup":
-                    if (layout.ShowPickup)
-                    {
-                        AddClientLine(doc, "Дата и время выдачи", false, setting, layout);
-                        AddClientLine(doc, FormatPickupDate(o.PickupDate) + " · " + o.PickupTime, true, setting, layout);
-                    }
-                    break;
-                case "Items":
-                    if (layout.ShowItems)
-                    {
-                        AddClientLine(doc, "СОСТАВ ЗАКАЗА", true, setting, layout);
-                        foreach (var item in o.Items)
-                        {
-                            AddClientLine(doc, item.Name + " × " + item.Quantity, true, setting, layout, layout.ItemFontSize);
-                            AddClientLine(doc, item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting, layout, layout.ItemFontSize);
-                        }
-                    }
-                    break;
-                case "Total":
-                    if (layout.ShowTotal) AddClientLine(doc, "Сумма заказа: " + o.Total.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout);
-                    break;
-                case "Prepayment":
-                    if (layout.ShowPrepayment && paid > 0m && remaining > 0m) AddClientLine(doc, "Предоплата: " + paid.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting, layout);
-                    break;
-                case "Balance":
-                    if (layout.ShowBalance) AddClientLine(doc, "Остаток: " + remaining.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout);
-                    break;
-                case "Qr":
-                    if (layout.ShowQr) AddReceiptImage(doc, layout.QrPath, setting, 110);
-                    break;
-                case "Address":
-                    if (layout.ShowAddress && !string.IsNullOrWhiteSpace(layout.VenueAddress))
-                        AddClientLine(doc, layout.VenueAddress, false, setting, layout);
-                    break;
-                case "Thanks":
-                    if (layout.ShowThanks && !string.IsNullOrWhiteSpace(layout.ThankYou))
-                        AddClientLine(doc, layout.ThankYou, true, setting, layout);
-                    break;
-            }
+            AddClientLine(doc, item.Name + " × " + item.Quantity, true, setting, layout, 13);
+            AddClientLine(doc, item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout, 13);
         }
+        AddClientLine(doc, "━━━━━━━━━━━━━━━━━━━━", true, setting, layout, 11);
+        AddClientLine(doc, "ИТОГО: " + o.Total.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout, 20);
+        if (paid > 0m && remaining > 0m)
+            AddClientLine(doc, "Предоплата: " + paid.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", false, setting, layout, 13);
+        AddClientLine(doc, "ОСТАТОК: " + remaining.ToString("0.00", CultureInfo.InvariantCulture) + " ₽", true, setting, layout, 16);
+        AddReceiptImage(doc, layout.QrPath, setting, 100);
+        AddClientLine(doc, layout.ThankYou, true, setting, layout, 15);
         return doc;
     }
 
@@ -453,9 +419,10 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
         try
         {
-            var image = new BitmapImage();
-            image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad;
-            image.UriSource = new Uri(Path.GetFullPath(path)); image.EndInit(); image.Freeze();
+            var source = new BitmapImage();
+            source.BeginInit(); source.CacheOption = BitmapCacheOption.OnLoad;
+            source.UriSource = new Uri(Path.GetFullPath(path)); source.EndInit(); source.Freeze();
+            var image = new FormatConvertedBitmap(source, PixelFormats.Gray8, null, 0); image.Freeze();
             var paragraph = new Paragraph { TextAlignment = Align(setting.TextAlignment), Margin = new Thickness(0, 2, 0, 5) };
             paragraph.Inlines.Add(new InlineUIContainer(new Image
             {
@@ -485,14 +452,15 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         }
         if (isKitchen)
         {
-            AddLine(doc, "ФЕНИКС-БАГАН · КУХНЯ", true, setting, 13);
-            AddLine(doc, $"ЗАКАЗ № {o.Number}", true, setting, 19);
-            AddLine(doc, o.PickupDisplay.ToUpperInvariant(), true, setting, 14);
-            AddLine(doc, $"ВЫДАЧА: {FormatPickupDate(o.PickupDate)} · {o.PickupTime}", true, setting, 17);
-            AddLine(doc, $"Создан: {FormatReceiptDate(o.CreatedAt)}", false, setting, 10);
-            AddLine(doc, $"Гость: {o.Guest}", false, setting, 10);
-            if (!string.IsNullOrWhiteSpace(o.Phone)) AddLine(doc, $"Телефон: {o.Phone}", false, setting, 10);
-            if (!string.IsNullOrWhiteSpace(o.DeliveryAddress)) AddLine(doc, "Адрес: " + o.DeliveryAddress, false, setting, 10);
+            var clientPrinter = GetSettings().FirstOrDefault(x => x.ReceiptType == "Client");
+            if (clientPrinter is not null && !string.IsNullOrWhiteSpace(clientPrinter.LogoPath))
+                AddReceiptImage(doc, clientPrinter.LogoPath, setting, 48);
+            AddLine(doc, "КУХОННЫЙ ЧЕК", true, setting, 16);
+            AddLine(doc, $"ЗАКАЗ № {o.Number}", true, setting, 23);
+            AddLine(doc, "К ВЫДАЧЕ:", true, setting, 16);
+            AddLine(doc, o.PickupTime, true, setting, 38);
+            AddLine(doc, "Клиент:", true, setting, 14);
+            AddLine(doc, o.Guest, true, setting, 20);
         }
         else
         {
@@ -538,8 +506,8 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
                 AddLine(doc, "Дата: " + payment.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"), false, setting);
             }
         }
-        if (!string.IsNullOrWhiteSpace(o.Comment)) { AddLine(doc, "Комментарий:", true, setting); AddLine(doc, o.Comment, false, setting); }
-        AddLine(doc, "Спасибо за заказ!", true, setting);
+        if (!string.IsNullOrWhiteSpace(o.Comment)) { AddLine(doc, "КОММЕНТАРИЙ К ЗАКАЗУ:", true, setting, 14); AddLine(doc, o.Comment, true, setting, 15); }
+        if (!isKitchen) AddLine(doc, "Спасибо за заказ!", true, setting);
         return doc;
     }
 
@@ -598,8 +566,9 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     private static FlowDocument NewDocument(ReceiptPrinterSetting s)
     {
         var width = s.PaperWidthMm * 96d / 25.4d;
-        return new FlowDocument { PageWidth = width, PageHeight = 1800, ColumnWidth = width - 18,
-            PagePadding = new Thickness(7), FontFamily = new FontFamily("Consolas"), FontSize = s.FontSize,
+        var margin = 4d * 96d / 25.4d;
+        return new FlowDocument { PageWidth = width, PageHeight = 1800, ColumnWidth = width - (margin * 2),
+            PagePadding = new Thickness(margin), FontFamily = new FontFamily("Arial"), FontSize = s.FontSize,
             Foreground = Brushes.Black };
     }
     private static void AddLine(FlowDocument d, string text, bool bold, ReceiptPrinterSetting s, double? fontSize = null)
