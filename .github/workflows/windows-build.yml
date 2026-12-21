@@ -36,10 +36,10 @@ jobs:
         run: dotnet restore KktAtolSettings/KktAtolSettings.csproj
       - name: Build KKT utility
         run: dotnet build KktAtolSettings/KktAtolSettings.csproj --configuration Release --no-restore
-      - name: Restore KKT utility Windows x64 runtime
-        run: dotnet restore KktAtolSettings/KktAtolSettings.csproj --runtime win-x64
-      - name: Publish KKT utility
-        run: dotnet publish KktAtolSettings/KktAtolSettings.csproj --configuration Release --runtime win-x64 --self-contained true --no-restore -o artifacts/KKT-ATOL-SETTINGS-win-x64
+      - name: Restore KKT utility Windows x86 runtime
+        run: dotnet restore KktAtolSettings/KktAtolSettings.csproj --runtime win-x86
+      - name: Publish KKT utility Windows x86
+        run: dotnet publish KktAtolSettings/KktAtolSettings.csproj --configuration Release --runtime win-x86 --self-contained true --no-restore -p:PublishSingleFile=true -o artifacts/KKT-ATOL-SETTINGS-win-x86
       - name: Restore database reset utility
         run: dotnet restore FeniksBaganDataReset/FeniksBaganDataReset.csproj
       - name: Build database reset utility
@@ -58,11 +58,20 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
           & $iscc installer/FeniksBagan.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
+      - name: Verify KKT utility is x86
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "artifacts/KKT-ATOL-SETTINGS-win-x86/KKT ATOL SETTINGS.exe"
+          $bytes = [System.IO.File]::ReadAllBytes($exe)
+          $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+          if ($machine -ne 0x014c) { throw "KKT utility is not x86 (PE machine: $machine)" }
+          Write-Host "PASS: KKT ATOL SETTINGS executable is x86."
       - name: Upload KKT utility
         uses: actions/upload-artifact@v4
         with:
-          name: KKT-ATOL-SETTINGS-win-x64
-          path: artifacts/KKT-ATOL-SETTINGS-win-x64/
+          name: KKT-ATOL-SETTINGS-win-x86
+          path: artifacts/KKT-ATOL-SETTINGS-win-x86/
           if-no-files-found: error
       - name: Upload Windows x64 package
         uses: actions/upload-artifact@v4
