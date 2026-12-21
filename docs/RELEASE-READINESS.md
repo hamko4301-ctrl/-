@@ -6,7 +6,7 @@ GitHub Actions запускает Windows-сборку под .NET 10:
 - Release build;
 - self-contained publish для Windows x64;
 - Debug build;
-- ATOL WebRequests mapping smoke test;
+- ATOL Native API task mapping smoke test (local JSON task, tag 1191 marker);
 - FiscalCoreSmokeTest;
 - FiscalShiftReconciliationSmokeTest;
 - FiscalShiftSmokeTest;
@@ -22,10 +22,11 @@ GitHub Actions запускает Windows-сборку под .NET 10:
 - первый запуск и создание администратора;
 - сохранение базы, резервное копирование и восстановление;
 - реальная печать кухонного и клиентского чеков на SAM4S Giant-100;
-- реальная связь с АТОЛ 77Ф и фискализация после подтверждения версии драйвера и налоговых реквизитов;
+- прямая USB-связь с АТОЛ 77Ф через Native API (без WebRequests), проверка разрядности `fptr10.dll`, состояния ККТ/ФН и фискальных операций;
 - сценарии самовывоза и доставки;
 - корректность импорта меню на копии базы;
-- работа сенсорного интерфейса и русских шрифтов на целевом экране.
+- работа сенсорного интерфейса и русских шрифтов на целевом экране 1366×768;
+- проверка всех диалоговых окон и карточки гостей на 1366×768.
 
 ## Ограничения
 
