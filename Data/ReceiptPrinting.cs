@@ -813,13 +813,28 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         // drivers retain a landscape orientation in their default ticket,
         // which rotates the FlowDocument and clips almost all of its content.
         ticket.PageOrientation = PageOrientation.Portrait;
-        const double probeHeight = 300d;
-        var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
-        paginator.PageSize = new Size(pageWidth, probeHeight);
-        paginator.ComputePageCount();
-        var pageCount = Math.Max(1, paginator.PageCount);
-        var adaptiveHeight = probeHeight * pageCount;
+        // Lay out the complete receipt on one tall virtual page, then measure
+        // the actual rendered content. A fixed page height (or rounding to
+        // 300-DIP chunks) leaves a large blank tail on short thermal receipts.
+        const double measurementHeight = 10000d;
         document.PageWidth = pageWidth;
+        document.PageHeight = measurementHeight;
+        var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+        paginator.PageSize = new Size(pageWidth, measurementHeight);
+        paginator.ComputePageCount();
+
+        var adaptiveHeight = 120d;
+        if (paginator.PageCount > 0)
+        {
+            var measuredPage = paginator.GetPage(0);
+            var contentBounds = VisualTreeHelper.GetDescendantBounds(measuredPage.Visual);
+            if (!contentBounds.IsEmpty && double.IsFinite(contentBounds.Bottom))
+            {
+                // Add a small cutter/feed allowance after the last rendered element.
+                adaptiveHeight = Math.Clamp(Math.Ceiling(contentBounds.Bottom + 18d), 120d, 10000d);
+            }
+        }
+
         document.PageHeight = adaptiveHeight;
         paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
         paginator.PageSize = new Size(pageWidth, adaptiveHeight);
