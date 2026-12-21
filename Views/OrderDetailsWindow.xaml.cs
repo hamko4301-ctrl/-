@@ -60,7 +60,7 @@ public partial class OrderDetailsWindow : Window
                 RemainingText.Text=$"Остаток: {(balance?.Remaining ?? o.Total):0.00} ₽";
             }
             KitchenPrintButton.Visibility=(_user.Role is "Administrator" or "Cashier" or "Cook")?Visibility.Visible:Visibility.Collapsed;
-            ClientPrintButton.Visibility=(_user.Role is "Administrator" or "Cashier")?Visibility.Visible:Visibility.Collapsed;
+            ClientPrintButton.Visibility=(_user.Role is "Administrator" or "Cashier" or "Cook")?Visibility.Visible:Visibility.Collapsed;
             ReadyButton.Visibility=(_user.Role is "Administrator" or "Cook") && !o.IsCancelled && o.HandoverStatus!="Issued" && o.CookingStatus!="Ready"?Visibility.Visible:Visibility.Collapsed;
             IssueButton.Visibility=(_user.Role is "Administrator" or "Cashier") && !o.IsCancelled && o.HandoverStatus!="Issued"?Visibility.Visible:Visibility.Collapsed;
             RefundButton.Visibility=canSeePayments && !o.IsCancelled ? Visibility.Visible : Visibility.Collapsed;
@@ -104,7 +104,19 @@ public partial class OrderDetailsWindow : Window
         try{OrderManagementRepository.RestoreFromArchive(_user,_orderId);LoadDetails();}catch(Exception ex){MessageBox.Show(ex.Message,"Ошибка");}
     }
     private void PrintKitchen_Click(object sender,RoutedEventArgs e){ShowPrint(ReceiptPrintingRepository.PrintOrder(_user,_orderId,"Kitchen")); RefreshPrintHistory();}
-    private void PrintClient_Click(object sender,RoutedEventArgs e){ShowPrint(ReceiptPrintingRepository.PrintOrder(_user,_orderId,"Client")); RefreshPrintHistory();}
+    private void PrintClient_Click(object sender,RoutedEventArgs e)
+    {
+        // A cook may print a guest copy at any order status after authenticating an administrator.
+        var actor = _user;
+        if (_user.Role == "Cook")
+        {
+            var prompt = new AdminPasswordWindow { Owner = this };
+            if (prompt.ShowDialog() != true || prompt.Administrator is null) return;
+            actor = prompt.Administrator;
+        }
+        ShowPrint(ReceiptPrintingRepository.PrintOrder(actor,_orderId,"Client"));
+        if (actor.Role is "Administrator" or "Cashier") PrintHistoryList.ItemsSource=ReceiptPrintingRepository.GetHistory(actor,_orderId);
+    }
     private void PrintPayment_Click(object sender,RoutedEventArgs e)
     {
         if(sender is Button { Tag: long paymentId }) { ShowPrint(ReceiptPrintingRepository.PrintPayment(_user,_orderId,paymentId)); RefreshPrintHistory(); }
