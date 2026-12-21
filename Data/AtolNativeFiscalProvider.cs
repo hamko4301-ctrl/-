@@ -390,7 +390,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
     {
         try
         {
-            foreach (var candidate in session.ReadRecentDocuments(50))
+            foreach (var candidate in session.ReadRecentDocuments(50, marker))
             {
                 if (!string.Equals(candidate.Marker, marker, StringComparison.Ordinal) ||
                     string.IsNullOrWhiteSpace(candidate.Number) || string.IsNullOrWhiteSpace(candidate.FiscalSign)) continue;
@@ -628,7 +628,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                 ConstantInt("LIBFPTR_SS_OPENED"), ConstantInt("LIBFPTR_SS_EXPIRED"), dateTime);
         }
 
-        public IReadOnlyList<(string? Number, string? FiscalSign, string? Marker, DateTime? DateTime, string Raw)> ReadRecentDocuments(int maximum)
+        public IReadOnlyList<(string? Number, string? FiscalSign, string? Marker, DateTime? DateTime, string Raw)> ReadRecentDocuments(int maximum, string? expectedMarker = null)
         {
             var documents = new List<(string? Number, string? FiscalSign, string? Marker, DateTime? DateTime, string Raw)>();
             SetParam(Constant("LIBFPTR_PARAM_FN_DATA_TYPE"), Constant("LIBFPTR_FNDT_LAST_DOCUMENT"));
@@ -650,7 +650,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                     var sign = Convert.ToString(Call("getParamString", Constant("LIBFPTR_PARAM_FISCAL_SIGN")), CultureInfo.InvariantCulture);
                     var dateValue = Call("getParamDateTime", Constant("LIBFPTR_PARAM_DATE_TIME"));
                     var date = dateValue is DateTime dateTime ? dateTime : (DateTime?)null;
-                    var marker = ReadDocumentMarker(number);
+                    var marker = ReadDocumentMarker(number, expectedMarker);
                     var raw = JsonSerializer.Serialize(new { documentNumber = actualNumber, fiscalSign = sign, marker, dateTime = date });
                     documents.Add((actualNumber, sign, marker, date, raw));
                 }
@@ -662,7 +662,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             return documents;
         }
 
-        private string? ReadDocumentMarker(int documentNumber)
+        private string? ReadDocumentMarker(int documentNumber, string? expectedMarker)
         {
             SetParam(Constant("LIBFPTR_PARAM_RECORDS_TYPE"), Constant("LIBFPTR_RT_FN_DOCUMENT_TLVS"));
             SetParam(Constant("LIBFPTR_PARAM_DOCUMENT_NUMBER"), documentNumber);
@@ -681,7 +681,9 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                     var tagNumber = Convert.ToInt32(Call("getParamInt", Constant("LIBFPTR_PARAM_TAG_NUMBER")), CultureInfo.InvariantCulture);
                     if (tagNumber != 1191) continue;
                     var value = Convert.ToString(Call("getParamString", Constant("LIBFPTR_PARAM_TAG_VALUE")), CultureInfo.InvariantCulture);
-                    if (!string.IsNullOrWhiteSpace(value)) return value;
+                    if (string.IsNullOrWhiteSpace(value)) continue;
+                    if (expectedMarker is null || string.Equals(value, expectedMarker, StringComparison.Ordinal))
+                        return value;
                 }
                 return null;
             }

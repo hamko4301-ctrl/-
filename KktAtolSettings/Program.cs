@@ -157,7 +157,7 @@ internal sealed class MainWindow : Window
         stack.Children.Add(Panel("ПРЯМОЕ ПОДКЛЮЧЕНИЕ АТОЛ · NATIVE API / USB",
             new TextBlock
             {
-                Text = "Работа без WebRequests, HTTP, локального веб-сервера и Basic Auth. Кнопка проверки определяет комплект библиотек, разрядность и выполняет только чтение состояния ККТ через USB. Проверка не открывает/закрывает смену и не создаёт фискальные документы.",
+                Text = "Работа без WebRequests, HTTP, локального веб-сервера и Basic Auth. Кнопка проверки определяет комплект библиотек, разрядность и выполняет только чтение состояния ККТ через USB. Проверка не открывает/закрывает смену и не создаёт фискальные документы. Перед проверкой закройте основную FeniksBagan, если она уже подключена к ККТ.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Brush("#D8CDD0")
             }));
         stack.Children.Add(Panel("УСТРОЙСТВО", MakeGrid(
