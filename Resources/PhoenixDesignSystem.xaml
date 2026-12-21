@@ -107,10 +107,17 @@
     <sys:Double x:Key="PhoenixFontTitle">28</sys:Double>
     <sys:Double x:Key="PhoenixFontHero">32</sys:Double>
 
-    <DropShadowEffect x:Key="PhoenixGlowRedSmall" Color="#FFFF263B" BlurRadius="10" ShadowDepth="0" Opacity="0.22"/>
-    <DropShadowEffect x:Key="PhoenixGlowRedMedium" Color="#FFFF263B" BlurRadius="20" ShadowDepth="0" Opacity="0.62"/>
-    <DropShadowEffect x:Key="PhoenixGlowRedLarge" Color="#FFE20B1C" BlurRadius="34" ShadowDepth="0" Opacity="0.50"/>
-    <DropShadowEffect x:Key="PhoenixShadowDepth" Color="#FF000000" BlurRadius="12" ShadowDepth="3" Opacity="0.55"/>
+    <DropShadowEffect x:Key="PhoenixGlowRedSmall" Color="#FFFF263B" BlurRadius="2" ShadowDepth="0" Opacity="0.10"/>
+    <DropShadowEffect x:Key="PhoenixGlowRedMedium" Color="#FFFF263B" BlurRadius="3" ShadowDepth="0" Opacity="0.14"/>
+    <DropShadowEffect x:Key="PhoenixGlowRedLarge" Color="#FFE20B1C" BlurRadius="4" ShadowDepth="0" Opacity="0.16"/>
+    <DropShadowEffect x:Key="PhoenixShadowDepth" Color="#FF000000" BlurRadius="5" ShadowDepth="1" Opacity="0.32"/>
+
+    <!-- Crisp rendering defaults for text and pixel-aligned controls. -->
+    <Style TargetType="{x:Type TextBlock}">
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
 
     <Style x:Key="PhoenixTextTitle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource PhoenixFontFamily}"/>
@@ -183,12 +190,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="BorderBrush" Value="#FFFFC0C5"/>
-                            <Setter TargetName="bd" Property="Effect" Value="{StaticResource PhoenixGlowRedMedium}"/>
-                            <Setter TargetName="bd" Property="RenderTransform">
-                                <Setter.Value>
-                                    <ScaleTransform ScaleX="1.018" ScaleY="1.018"/>
-                                </Setter.Value>
-                            </Setter>
+                            <Setter TargetName="bd" Property="BorderThickness" Value="1.6"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="bd" Property="BorderBrush" Value="#FFFFD5D9"/>
