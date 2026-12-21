@@ -255,7 +255,7 @@ public partial class PrinterSettingsControl : UserControl
                 : Read("Kitchen", KitchenPrinter, KitchenWidth, KitchenCopies, KitchenFont, KitchenAlign, KitchenEnabled, KitchenLogo);
             var result = type == "Client"
                 ? ReceiptPrintingRepository.PrintTest(user, type, setting, ReadClientLayout())
-                : ReceiptPrintingRepository.PrintTest(user, type, setting);
+                : ReceiptPrintingRepository.PrintTest(user, type, setting, null, ReadKitchenLayout());
             StatusText.Text = result.Message;
             MessageBox.Show(result.Message, "Тестовая печать", MessageBoxButton.OK,
                 result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);

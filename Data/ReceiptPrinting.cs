@@ -193,8 +193,10 @@ public static class ReceiptPrintingRepository
     {
         RequireAdmin(actor);
         if (setting.ReceiptType is not ("Kitchen" or "Client")) throw new ArgumentException("Неизвестный тип чека.");
-        if (setting.PaperWidthMm is not (58 or 80) || setting.Copies is < 1 or > 5 || setting.FontSize is < 7 or > 18)
-            throw new ArgumentException("Проверьте ширину бумаги, количество копий и размер шрифта.");
+        if (setting.PaperWidthMm != 80 || setting.Copies is < 1 or > 5 || setting.FontSize is < 7 or > 18)
+            throw new ArgumentException("Для SAM4S GIANT-100 используется рулон 80 мм. Проверьте количество копий и размер шрифта.");
+        if (SelectedPrinters(setting).Length > 1)
+            throw new ArgumentException("Для каждого типа чека назначьте только одну очередь Windows SAM4S GIANT-100.");
         if (setting.TextAlignment is not ("Left" or "Center" or "Right")) throw new ArgumentException("Некорректное выравнивание.");
         using var c = new Microsoft.Data.Sqlite.SqliteConnection(Database.ConnectionString); c.Open();
         using var q = c.CreateCommand();
@@ -295,7 +297,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         q.Parameters.AddWithValue("$printed", status == "Printed" ? DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture) : DBNull.Value); q.ExecuteNonQuery();
     }
 
-    public static ReceiptPrintResult PrintTest(AppUser actor, string receiptType, ReceiptPrinterSetting? currentSetting = null, ClientReceiptLayout? currentClientLayout = null)
+    public static ReceiptPrintResult PrintTest(AppUser actor, string receiptType, ReceiptPrinterSetting? currentSetting = null, ClientReceiptLayout? currentClientLayout = null, KitchenReceiptLayout? currentKitchenLayout = null)
     {
         RequireAdmin(actor);
         if (receiptType is not ("Kitchen" or "Client")) throw new ArgumentException("Неизвестный тип чека.");
@@ -303,12 +305,20 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         {
             var setting = currentSetting ?? GetSettings().First(s => s.ReceiptType == receiptType);
             if (receiptType == "Kitchen") setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
+            else setting = setting with { PaperWidthMm = 80 };
             var printers = SelectedPrinters(setting);
             if (printers.Length == 0) return new(false, "Выберите принтер Windows в списке. Переключатель автоматической печати не влияет на ручную тестовую печать.");
             var errors = new List<string>();
             foreach (var printer in printers)
             {
-                try { SendToPrinter(setting with { PrinterName = printer }, receiptType == "Client" ? BuildClientPreview(setting, currentClientLayout ?? GetClientLayout()) : BuildTestDocument(setting)); TryLog(null, null, "Test", "Printed", printer, null); }
+                try
+                {
+                    var document = receiptType == "Client"
+                        ? BuildClientPreview(setting, currentClientLayout ?? GetClientLayout())
+                        : BuildKitchenPreview(setting, currentKitchenLayout ?? GetKitchenLayout());
+                    SendToPrinter(setting with { PrinterName = printer }, document);
+                    TryLog(null, null, "Test", "Printed", printer, null);
+                }
                 catch (Exception ex) { errors.Add(printer + ": " + ex.Message); TryLog(null, null, "Test", "Failed", printer, ex.Message); }
             }
             return errors.Count == 0 ? new(true, "Тестовые чеки отправлены на все выбранные принтеры.") : new(false, "Ошибки печати: " + string.Join("; ", errors));
@@ -366,7 +376,14 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     public static FlowDocument BuildKitchenPreview(ReceiptPrinterSetting setting, KitchenReceiptLayout? layout = null)
     {
         if (setting.ReceiptType != "Kitchen") throw new ArgumentException("Для предпросмотра требуется настройка кухонного чека.", nameof(setting));
-        return BuildTestDocument(setting, layout);
+        setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
+        var sample = new OrderDetails(0, "ТЕСТ-001", "Тестовый гость", "+7 900 000-00-00", "Pickup",
+            DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "18:30",
+            DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture), null, "Ready", "NotIssued",
+            "PartiallyPaid", "Тестовый комментарий: соус отдельно", false, null, null,
+            1250m, 0m, 0m, 1250m, null,
+            new[] { new OrderLineDetail("ТЕСТОВОЕ БЛЮДО С ДЛИННЫМ НАЗВАНИЕМ", "1 порция", null, 2, 625m, 0m, 1250m, "без лука") });
+        return BuildOrderDocument(sample, setting, "Kitchen", null, layout ?? GetKitchenLayout());
     }
 
     private static FlowDocument BuildTestDocument(ReceiptPrinterSetting setting, KitchenReceiptLayout? kitchenLayout = null)
@@ -400,8 +417,10 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         // SAM4S GIANT-100: 80 mm roll, 72 mm effective printable area.
         setting = setting with { PaperWidthMm = 80 };
         var doc = NewDocument(setting);
-        doc.PagePadding = new Thickness(layout.PagePadding);
-        doc.ColumnWidth = 72d * 96d / 25.4d - layout.PagePadding * 2;
+        const double edgeSafety = (80d - 72d) * 96d / 25.4d / 2d;
+        var innerPadding = Math.Clamp(layout.PagePadding, 0d, 20d);
+        doc.PagePadding = new Thickness(edgeSafety + innerPadding, 7, edgeSafety + innerPadding, 7);
+        doc.ColumnWidth = 72d * 96d / 25.4d - innerPadding * 2;
         var paid = paymentSummary?.Paid ?? 0m;
         var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
 
@@ -484,35 +503,13 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         if (layout.ShowBalance) rows.Add(("ОСТАТОК", remaining, true));
         if (rows.Count == 0) return;
 
-        var table = new Table
-        {
-            CellSpacing = 0,
-            BorderBrush = Brushes.Black,
-            BorderThickness = new Thickness(0),
-            Margin = new Thickness(0, layout.LineSpacing + 2, 0, layout.LineSpacing + 2)
-        };
-        table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
-        table.Columns.Add(new TableColumn { Width = GridLength.Auto });
-        var group = new TableRowGroup();
         foreach (var item in rows)
         {
-            var row = new TableRow();
             var size = item.Emphasize ? setting.FontSize + 1 : setting.FontSize;
-            var label = new TableCell(new Paragraph(new Run(item.Label))
-            {
-                FontSize = size, FontWeight = FontWeights.Bold, Margin = new Thickness(0), KeepTogether = true
-            }) { Padding = new Thickness(0), BorderThickness = new Thickness(0) };
-            var amount = new TableCell(new Paragraph(new Run(item.Amount.ToString("0.00", CultureInfo.InvariantCulture) + " ₽"))
-            {
-                FontSize = size, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Right,
-                Margin = new Thickness(0), KeepTogether = true
-            }) { Padding = new Thickness(0), BorderThickness = new Thickness(0), TextAlignment = TextAlignment.Right };
-            row.Cells.Add(label);
-            row.Cells.Add(amount);
-            group.Rows.Add(row);
+            AddClientLine(doc, item.Label, true, setting, layout, size);
+            AddClientLine(doc, item.Amount.ToString("0.00", CultureInfo.InvariantCulture) + " ₽",
+                item.Emphasize, setting with { TextAlignment = "Right" }, layout, size);
         }
-        table.RowGroups.Add(group);
-        doc.Blocks.Add(table);
     }
 
     private static void AddClientLine(FlowDocument doc, string text, bool bold, ReceiptPrinterSetting setting,
@@ -624,7 +621,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         catch { /* Повреждённое изображение не должно блокировать печать текста. */ }
     }
 
-    private static FlowDocument BuildOrderDocument(OrderDetails o, ReceiptPrinterSetting setting, string type, PaymentEntry? payment)
+    private static FlowDocument BuildOrderDocument(OrderDetails o, ReceiptPrinterSetting setting, string type, PaymentEntry? payment, KitchenReceiptLayout? kitchenLayoutOverride = null)
     {
         var isKitchen = type == "Kitchen";
         if (isKitchen) setting = setting with { PaperWidthMm = 80, FontSize = Math.Max(setting.FontSize, 12), TextAlignment = "Left", LogoPath = null };
@@ -665,7 +662,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             AddLine(doc, "--------------------------------", false, setting);
         }
         if (!isKitchen) AddLine(doc, "--------------------------------", false, setting);
-        var kitchenLayout = isKitchen ? ReceiptPrintingRepository.GetKitchenLayout() : null;
+        var kitchenLayout = isKitchen ? kitchenLayoutOverride ?? ReceiptPrintingRepository.GetKitchenLayout() : null;
         foreach (var item in o.Items)
         {
             if (isKitchen)
@@ -745,10 +742,23 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
 
     private static FlowDocument NewDocument(ReceiptPrinterSetting s)
     {
-        var width = s.PaperWidthMm * 96d / 25.4d;
-        return new FlowDocument { PageWidth = width, PageHeight = 1800, ColumnWidth = s.ReceiptType == "Client" ? 72d * 96d / 25.4d - 14 : width - 18,
-            PagePadding = new Thickness(7), FontFamily = new FontFamily("Consolas"), FontSize = s.FontSize,
-            Foreground = Brushes.Black };
+        // GIANT-100 uses an 80 mm roll with up to 72 mm printable width.
+        // Keep both receipt types inside that physical limit.
+        const double rollWidthMm = 80d;
+        const double printableWidthMm = 72d;
+        var width = rollWidthMm * 96d / 25.4d;
+        var printableWidth = printableWidthMm * 96d / 25.4d;
+        var edgeSafety = (width - printableWidth) / 2d;
+        return new FlowDocument
+        {
+            PageWidth = width,
+            PageHeight = 1800,
+            ColumnWidth = printableWidth,
+            PagePadding = new Thickness(edgeSafety, 7, edgeSafety, 7),
+            FontFamily = new FontFamily("Arial"),
+            FontSize = s.FontSize,
+            Foreground = Brushes.Black
+        };
     }
     private static void AddLine(FlowDocument d, string text, bool bold, ReceiptPrinterSetting s, double? fontSize = null)
     {
@@ -757,8 +767,15 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     }
     private static TextAlignment Align(string a) => a switch { "Center" => TextAlignment.Center, "Right" => TextAlignment.Right, _ => TextAlignment.Left };
 
-    private static string[] SelectedPrinters(ReceiptPrinterSetting setting) => setting.PrinterName
-        .Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    private static string[] SelectedPrinters(ReceiptPrinterSetting setting)
+    {
+        var printers = setting.PrinterName
+            .Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (printers.Length > 1)
+            throw new InvalidOperationException("Для SAM4S GIANT-100 разрешена только одна очередь Windows на каждый тип чека.");
+        return printers;
+    }
 
     private static void SendToPrinter(ReceiptPrinterSetting setting, FlowDocument document)
     {
