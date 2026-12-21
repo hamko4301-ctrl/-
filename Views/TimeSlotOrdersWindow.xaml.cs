@@ -108,15 +108,20 @@ public partial class TimeSlotOrdersWindow : Window
         menu.IsOpen = true;
     }
 
+    private AppUser? RequestAuthenticatedAdministrator()
+    {
+        var prompt = new AdminPasswordWindow { Owner = this };
+        return prompt.ShowDialog() == true ? prompt.Administrator : null;
+    }
+
     private void PrintOrder(long orderId, string receiptType)
     {
         try
         {
-            // Повар может печатать кухонный чек по своей роли.
-            // Для клиентского чека, как и для других кассовых действий,
-            // требуется временное подтверждение администратора.
+            // Клиентский чек для повара требует подтверждения реальной учётной записи администратора.
+            // Не подменяем роль текущего сотрудника: RoleAccess сверяет роль с базой данных.
             var actor = receiptType == "Client" && _user.Role == "Cook"
-                ? RequestAdministrator()
+                ? RequestAuthenticatedAdministrator()
                 : _user;
             if (actor is null) return;
 
