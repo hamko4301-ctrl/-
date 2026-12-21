@@ -53,6 +53,12 @@ public partial class PrinterSettingsControl : UserControl
                     if (actualName is not null && !box.SelectedItems.Cast<string>().Contains(actualName, StringComparer.OrdinalIgnoreCase))
                         box.SelectedItems.Add(actualName);
                 }
+                if (box.SelectedItems.Count == 0)
+                {
+                    var preferred = printers.FirstOrDefault(name =>
+                        name.Contains("SAM4S GIANT-100", StringComparison.OrdinalIgnoreCase));
+                    if (preferred is not null) box.SelectedItems.Add(preferred);
+                }
             }
             StatusText.Text = printers.Count == 0 ? "Windows не обнаружила принтеры." : $"Найдено принтеров: {printers.Count}";
         }
