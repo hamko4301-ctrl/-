@@ -418,33 +418,6 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         return BuildOrderDocument(sample, setting, "Kitchen", null, layout ?? GetKitchenLayout());
     }
 
-    private static FlowDocument BuildTestDocument(ReceiptPrinterSetting setting, KitchenReceiptLayout? kitchenLayout = null)
-    {
-        var doc = NewDocument(setting);
-        if (setting.ReceiptType == "Kitchen")
-        {
-            setting = setting with { PaperWidthMm = 80, TextAlignment = "Left", FontSize = Math.Max(setting.FontSize, 12) };
-            AddReceiptImage(doc, setting.LogoPath, setting, 48);
-            AddLine(doc, "КУХОННЫЙ ЧЕК", true, setting, 16);
-            AddLine(doc, "ЗАКАЗ № ТЕСТ-001", true, setting, 23);
-            AddLine(doc, "К ВЫДАЧЕ:", true, setting, 16);
-            AddLine(doc, "20:45", true, setting, 38);
-            AddLine(doc, "Клиент:", true, setting, 14);
-            AddLine(doc, "Тестовый гость", true, setting, 20);
-            AddLine(doc, "БЛЮДА:", true, setting, 17);
-            AddKitchenItemCard(doc, "ТЕСТОВОЕ БЛЮДО", 2, "", setting, kitchenLayout ?? GetKitchenLayout());
-            AddLine(doc, "КОММЕНТАРИЙ К ЗАКАЗУ:", true, setting, 14);
-            AddLine(doc, "Соус отдельно", true, setting, 15);
-            return doc;
-        }
-        AddLine(doc, "ФЕНИКС-БАГАН", true, setting);
-        AddLine(doc, "ТЕСТ ПРИНТЕРА", true, setting);
-        AddLine(doc, DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss"), false, setting);
-        AddLine(doc, "Печать работает", false, setting);
-        AddLine(doc, "------------------------------", false, setting);
-        return doc;
-    }
-
     private static FlowDocument BuildClientReceiptDocument(OrderDetails o, ReceiptPrinterSetting setting,
         ClientReceiptLayout layout, OrderPaymentSummary? paymentSummary)
     {
@@ -618,7 +591,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             paragraph.Inlines.Add(new InlineUIContainer(new Image
             {
                 Source = monochrome, MaxHeight = maxHeight,
-                MaxWidth = setting.PaperWidthMm == 58 ? 130 : 190, Stretch = Stretch.Uniform,
+                MaxWidth = 190, Stretch = Stretch.Uniform,
                 SnapsToDevicePixels = true
             }));
             doc.Blocks.Add(paragraph);
