@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using FeniksBagan.Data;
 
 namespace FeniksBagan.Views;
@@ -8,6 +9,17 @@ public partial class PrinterSettingsControl : UserControl
 {
     private AppUser? _user;
     public PrinterSettingsControl() => InitializeComponent();
+
+    private void PrinterSettingsControl_Loaded(object sender, RoutedEventArgs e)
+    {
+        // Defer document creation until WPF has measured the selected tab and
+        // FlowDocumentScrollViewer. This prevents a blank preview on first open.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            RefreshKitchenPreview();
+            RefreshClientPreview();
+        }));
+    }
 
     public void InitializeForUser(AppUser user)
     {

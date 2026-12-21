@@ -148,9 +148,11 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         {
             try
             {
+                // Connection diagnostics must not execute a JSON task. validateJson()
+                // depends on the vendor json_{type}.js script set and can fail with
+                // validateTask() missing even when USB and queryData work correctly.
+                // ReadShiftState uses the native queryData API and is read-only.
                 var session = GetSession();
-                var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
-                    JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
                 var shift = session.ReadShiftState();
                 var isOpen = shift.State switch
                 {
@@ -158,14 +160,15 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                     var value when value == shift.Opened || value == shift.Expired => true,
                     _ => (bool?)null
                 };
-                var error = shift.State == shift.Expired ? "expired" : readinessError;
-                ConnectionDiagnostic = "USB: СВЯЗЬ УСТАНОВЛЕНА. ККТ отвечает; смена " +
+                var expired = shift.State == shift.Expired;
+                ConnectionDiagnostic = "USB: СВЯЗЬ УСТАНОВЛЕНА. ККТ отвечает через Native API; " +
+                    "состояние смены получено read-only queryData: " +
                     (isOpen == true ? "открыта" : isOpen == false ? "закрыта" : "не определена") +
                     ", номер " + shift.Number.ToString(CultureInfo.InvariantCulture) +
-                    (string.IsNullOrWhiteSpace(readinessError) ? ". " : ". Состояние готовности: " + readinessError);
+                    (expired ? ". ВНИМАНИЕ: смена истекла." : ". Готовность ФН и JSON-скриптов отдельно не проверялась.");
                 return new AtolShiftStatus(true, isOpen, ProviderName, _deviceIdentity,
                     shift.Number.ToString(CultureInfo.InvariantCulture), OpenedAt: shift.DateTime,
-                    Error: error);
+                    Error: expired ? "expired" : null);
             }
             catch (Exception ex)
             {
