@@ -47,7 +47,7 @@ public partial class LoyaltySettingsControl : UserControl
         LoyaltyStepPercentBox.Text = Format(s.LoyaltyStepPercent);
         BirthdayEnabledBox.IsChecked = s.BirthdayEnabled;
         BirthdayPercentBox.Text = Format(s.BirthdayPercent);
-        BirthdayWindowDaysBox.Text = s.BirthdayWindowDays.ToString(CultureInfo.InvariantCulture);
+        BirthdayWindowDaysBox.Text = LoyaltyRepository.FixedBirthdayWindowDays.ToString(CultureInfo.InvariantCulture);
         RollingDaysBox.Text = s.RollingDays.ToString(CultureInfo.InvariantCulture);
         MaximumPercentBox.Text = Format(s.MaximumPercent);
         _loading = false;
