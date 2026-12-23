@@ -90,7 +90,7 @@
    <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel>
-     <TextBlock x:Name="PaymentTitle" Text="ПРЕДОПЛАТА ЗАКАЗА" Style="{StaticResource SectionTitle}" FontSize="23"/>
+     <TextBlock x:Name="PaymentTitle" Text="БРОНЬ / ОПЛАТА ЗАКАЗА" Style="{StaticResource SectionTitle}" FontSize="23"/>
      <TextBlock x:Name="OrderTitle" FontSize="22" FontWeight="Bold" Margin="0,8,0,3"/>
      <TextBlock x:Name="OrderInfo" Foreground="#FFAAB5C0" FontSize="15"/>
     </StackPanel>
@@ -127,9 +127,9 @@
   <Border Grid.Column="1" Background="#FF151014" BorderBrush="#FF536272" BorderThickness="1.4" CornerRadius="16" Padding="16">
    <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <TextBlock x:Name="PaymentModeTitle" Text="ПРИЁМ ПРЕДОПЛАТЫ" Style="{StaticResource SectionTitle}" FontSize="22" Margin="0,0,0,8"/>
+    <TextBlock x:Name="PaymentModeTitle" Text="БРОНЬ / ОПЛАТА" Style="{StaticResource SectionTitle}" FontSize="22" Margin="0,0,0,8"/>
     <UniformGrid x:Name="PayModePanel" Grid.Row="1" Columns="2" Margin="0,0,0,10">
-     <RadioButton x:Name="PartialMode" Content="ОБЕЩАННАЯ СУММА" Style="{StaticResource PayTile}" IsChecked="True" GroupName="PayMode" Checked="Mode_Changed"/>
+     <RadioButton x:Name="PartialMode" Content="БРОНЬ" Style="{StaticResource PayTile}" IsChecked="True" GroupName="PayMode" Checked="Mode_Changed"/>
      <RadioButton x:Name="FullMode" Content="ПОЛНАЯ ОПЛАТА" Style="{StaticResource PayTile}" GroupName="PayMode" Checked="Mode_Changed"/>
     </UniformGrid>
     <StackPanel x:Name="MethodSelectionPanel" Grid.Row="2">
@@ -161,7 +161,7 @@
       <TextBlock x:Name="FeedbackText" Foreground="#FF9BE39B" TextWrapping="Wrap" Margin="0,8,0,4"/>
       <TextBlock Text="ИСТОРИЯ ФАКТИЧЕСКИХ ПЛАТЕЖЕЙ" Foreground="#FFF3A0AA" FontWeight="Bold" Margin="0,8,0,4"/>
       <ItemsControl x:Name="PaymentsList"/>
-      <TextBlock Text="ИСТОРИЯ ОБЕЩАННЫХ СУММ (НЕ ОПЛАЧЕНО)" Foreground="#FFFFD18A" FontWeight="Bold" Margin="0,8,0,4"/>
+      <TextBlock Text="ИСТОРИЯ БРОНИ (НЕ ОПЛАЧЕНО)" Foreground="#FFFFD18A" FontWeight="Bold" Margin="0,8,0,4"/>
       <ItemsControl x:Name="CommitmentsList"/>
      </StackPanel>
     </ScrollViewer>
@@ -170,7 +170,7 @@
      <Border Background="#FF1C242D" BorderBrush="#FF8F3447" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock Text="К ОПЛАТЕ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="NeedText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
      <Border Background="#FF1C242D" BorderBrush="#FF8F3447" BorderThickness="1.5" CornerRadius="9" Padding="10" Margin="3"><StackPanel VerticalAlignment="Center"><TextBlock x:Name="BalanceLabel" Text="ОСТАЛОСЬ" Foreground="#FFFF9AA5" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="BalanceText" FontSize="20" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,5,0,0"/></StackPanel></Border>
     </UniformGrid>
-    <Button x:Name="RegisterButton" Grid.Row="5" Content="ПРИНЯТЬ ПРЕДОПЛАТУ" Click="Register_Click" Height="54" FontSize="20" FontWeight="Bold" Background="#FFB52C42" Foreground="White" BorderBrush="#FFF05268"/>
+    <Button x:Name="RegisterButton" Grid.Row="5" Content="ОФОРМИТЬ БРОНЬ" Click="Register_Click" Height="54" FontSize="20" FontWeight="Bold" Background="#FFB52C42" Foreground="White" BorderBrush="#FFF05268"/>
    </Grid>
   </Border>
  </Grid>
