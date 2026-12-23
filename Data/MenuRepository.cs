@@ -27,30 +27,26 @@ public static class MenuRepository
         if (firstId == secondId) return;
         using var c = new SqliteConnection(Database.ConnectionString); c.Open();
         using var tx = c.BeginTransaction();
-        int? firstOrder = null, secondOrder = null;
+        var orderedIds = new List<long>();
         using (var read = c.CreateCommand())
         {
             read.Transaction = tx;
-            read.CommandText = "SELECT Id,SortOrder FROM MenuCategories WHERE Id IN ($first,$second)";
-            read.Parameters.AddWithValue("$first", firstId);
-            read.Parameters.AddWithValue("$second", secondId);
+            read.CommandText = "SELECT Id FROM MenuCategories WHERE IsActive=1 ORDER BY SortOrder,Name";
             using var reader = read.ExecuteReader();
-            while (reader.Read())
-            {
-                if (reader.GetInt64(0) == firstId) firstOrder = reader.GetInt32(1);
-                else if (reader.GetInt64(0) == secondId) secondOrder = reader.GetInt32(1);
-            }
+            while (reader.Read()) orderedIds.Add(reader.GetInt64(0));
         }
-        if (!firstOrder.HasValue || !secondOrder.HasValue)
+        var firstIndex = orderedIds.IndexOf(firstId);
+        var secondIndex = orderedIds.IndexOf(secondId);
+        if (firstIndex < 0 || secondIndex < 0)
             throw new InvalidOperationException("Не удалось изменить порядок категорий: категория не найдена.");
-        using (var update = c.CreateCommand())
+        (orderedIds[firstIndex], orderedIds[secondIndex]) = (orderedIds[secondIndex], orderedIds[firstIndex]);
+        for (var index = 0; index < orderedIds.Count; index++)
         {
+            using var update = c.CreateCommand();
             update.Transaction = tx;
-            update.CommandText = "UPDATE MenuCategories SET SortOrder=CASE Id WHEN $first THEN $secondOrder WHEN $second THEN $firstOrder END WHERE Id IN ($first,$second)";
-            update.Parameters.AddWithValue("$first", firstId);
-            update.Parameters.AddWithValue("$second", secondId);
-            update.Parameters.AddWithValue("$firstOrder", firstOrder.Value);
-            update.Parameters.AddWithValue("$secondOrder", secondOrder.Value);
+            update.CommandText = "UPDATE MenuCategories SET SortOrder=$order WHERE Id=$id";
+            update.Parameters.AddWithValue("$order", index);
+            update.Parameters.AddWithValue("$id", orderedIds[index]);
             update.ExecuteNonQuery();
         }
         tx.Commit();
