@@ -21,6 +21,7 @@ public sealed record ExistingOrderUpdateResult(
 public static class ExistingOrderUpdateRepository
 {
     private sealed record CanonicalItem(
+        long ExistingId,
         long DishId,
         string Name,
         decimal Price,
@@ -65,6 +66,8 @@ public static class ExistingOrderUpdateRepository
             var subtotal = decimal.Round(items.Sum(x => x.LineTotal), 2, MidpointRounding.AwayFromZero);
             var discount = LoyaltyRepository.CalculateWithinTransaction(connection, transaction, values.GuestId, subtotal, DateTime.Now);
             var total = decimal.Round(Math.Max(0m, subtotal - discount.Amount) + delivery.Fee, 2, MidpointRounding.AwayFromZero);
+            if (total < current.TotalCommitments)
+                throw new InvalidOperationException($"Новая сумма заказа ({total:0.00} ₽) меньше суммы брони ({current.TotalCommitments:0.00} ₽). Уменьшить заказ нельзя, пока бронь не будет скорректирована отдельно.");
 
             UpdateOrder(connection, transaction, session.OrderId, values, guest, discount, subtotal, total, delivery);
             ReplaceItems(connection, transaction, session.OrderId, items);
@@ -103,8 +106,8 @@ public static class ExistingOrderUpdateRepository
 
         foreach (var item in requested)
         {
-            if (item.Id < 0 || (item.Id > 0 && !requestedIds.Add(item.Id)))
-                throw new InvalidOperationException("Состав заказа содержит повторяющуюся строку.");
+            if (item.Id == 0 || !requestedIds.Add(item.Id))
+                throw new InvalidOperationException("Состав заказа содержит повторяющуюся или некорректную строку.");
             if (item.Id > 0 && !currentIds.Contains(item.Id))
                 throw new InvalidOperationException("Строка заказа принадлежит другому заказу или уже удалена.");
             if (item.DishId <= 0 || item.Quantity <= 0 || item.Quantity > 10000)
@@ -131,7 +134,7 @@ public static class ExistingOrderUpdateRepository
             var modifiers = ValidateModifiers(connection, transaction, item.DishId, item.Modifiers);
             var modifiersTotal = decimal.Round(modifiers.Sum(x => x.Price), 2, MidpointRounding.AwayFromZero);
             var lineTotal = decimal.Round((price + modifiersTotal) * item.Quantity, 2, MidpointRounding.AwayFromZero);
-            result.Add(new CanonicalItem(item.DishId, name, price, weight, photo, item.Quantity, modifiers, modifiersTotal, lineTotal));
+            result.Add(new CanonicalItem(item.Id > 0 ? item.Id : 0, item.DishId, name, price, weight, photo, item.Quantity, modifiers, modifiersTotal, lineTotal));
         }
 
         return result;
@@ -215,20 +218,84 @@ WHERE Id=$id AND IsCancelled=0 AND HandoverStatus='NotIssued' AND PaymentStatus=
 
     private static void ReplaceItems(SqliteConnection connection, SqliteTransaction transaction, long orderId, IReadOnlyList<CanonicalItem> items)
     {
-        using (var deleteModifiers = connection.CreateCommand()) { deleteModifiers.Transaction = transaction; deleteModifiers.CommandText = "DELETE FROM OrderItemModifiers WHERE OrderItemId IN (SELECT Id FROM OrderItems WHERE OrderId=$id)"; deleteModifiers.Parameters.AddWithValue("$id", orderId); deleteModifiers.ExecuteNonQuery(); }
-        using (var deleteItems = connection.CreateCommand()) { deleteItems.Transaction = transaction; deleteItems.CommandText = "DELETE FROM OrderItems WHERE OrderId=$id"; deleteItems.Parameters.AddWithValue("$id", orderId); deleteItems.ExecuteNonQuery(); }
+        var retainedIds = items.Where(x => x.ExistingId > 0).Select(x => x.ExistingId).ToHashSet();
+        using (var read = connection.CreateCommand())
+        {
+            read.Transaction = transaction;
+            read.CommandText = "SELECT Id FROM OrderItems WHERE OrderId=$order";
+            read.Parameters.AddWithValue("$order", orderId);
+            using var reader = read.ExecuteReader();
+            var existingIds = new List<long>();
+            while (reader.Read()) existingIds.Add(reader.GetInt64(0));
+            reader.Close();
+            foreach (var removedId in existingIds.Where(id => !retainedIds.Contains(id)))
+            {
+                using var delete = connection.CreateCommand();
+                delete.Transaction = transaction;
+                delete.CommandText = "DELETE FROM OrderItems WHERE Id=$id AND OrderId=$order";
+                delete.Parameters.AddWithValue("$id", removedId);
+                delete.Parameters.AddWithValue("$order", orderId);
+                delete.ExecuteNonQuery();
+            }
+        }
+
         foreach (var item in items)
         {
-            using var insert = connection.CreateCommand(); insert.Transaction = transaction;
-            insert.CommandText = @"INSERT INTO OrderItems(OrderId,DishId,DishName,BasePrice,Weight,PhotoPath,Quantity,ModifiersTotal,LineTotal)
+            long itemId;
+            if (item.ExistingId > 0)
+            {
+                using var update = connection.CreateCommand();
+                update.Transaction = transaction;
+                update.CommandText = @"UPDATE OrderItems SET DishId=$dish,DishName=$name,BasePrice=$price,Weight=$weight,
+PhotoPath=$photo,Quantity=$qty,ModifiersTotal=$mods,LineTotal=$line
+WHERE Id=$id AND OrderId=$order";
+                update.Parameters.AddWithValue("$dish", item.DishId);
+                update.Parameters.AddWithValue("$name", item.Name);
+                update.Parameters.AddWithValue("$price", Money(item.Price));
+                update.Parameters.AddWithValue("$weight", item.Weight);
+                update.Parameters.AddWithValue("$photo", (object?)item.PhotoPath ?? DBNull.Value);
+                update.Parameters.AddWithValue("$qty", item.Quantity);
+                update.Parameters.AddWithValue("$mods", Money(item.ModifiersTotal));
+                update.Parameters.AddWithValue("$line", Money(item.LineTotal));
+                update.Parameters.AddWithValue("$id", item.ExistingId);
+                update.Parameters.AddWithValue("$order", orderId);
+                if (update.ExecuteNonQuery() != 1)
+                    throw new InvalidOperationException("Строка заказа изменилась во время сохранения.");
+                itemId = item.ExistingId;
+                using var deleteModifiers = connection.CreateCommand();
+                deleteModifiers.Transaction = transaction;
+                deleteModifiers.CommandText = "DELETE FROM OrderItemModifiers WHERE OrderItemId=$id";
+                deleteModifiers.Parameters.AddWithValue("$id", itemId);
+                deleteModifiers.ExecuteNonQuery();
+            }
+            else
+            {
+                using var insert = connection.CreateCommand();
+                insert.Transaction = transaction;
+                insert.CommandText = @"INSERT INTO OrderItems(OrderId,DishId,DishName,BasePrice,Weight,PhotoPath,Quantity,ModifiersTotal,LineTotal)
 VALUES($order,$dish,$name,$price,$weight,$photo,$qty,$mods,$line); SELECT last_insert_rowid();";
-            insert.Parameters.AddWithValue("$order", orderId); insert.Parameters.AddWithValue("$dish", item.DishId); insert.Parameters.AddWithValue("$name", item.Name); insert.Parameters.AddWithValue("$price", Money(item.Price)); insert.Parameters.AddWithValue("$weight", item.Weight); insert.Parameters.AddWithValue("$photo", (object?)item.PhotoPath ?? DBNull.Value); insert.Parameters.AddWithValue("$qty", item.Quantity); insert.Parameters.AddWithValue("$mods", Money(item.ModifiersTotal)); insert.Parameters.AddWithValue("$line", Money(item.LineTotal));
-            var itemId = Convert.ToInt64(insert.ExecuteScalar(), CultureInfo.InvariantCulture);
+                insert.Parameters.AddWithValue("$order", orderId);
+                insert.Parameters.AddWithValue("$dish", item.DishId);
+                insert.Parameters.AddWithValue("$name", item.Name);
+                insert.Parameters.AddWithValue("$price", Money(item.Price));
+                insert.Parameters.AddWithValue("$weight", item.Weight);
+                insert.Parameters.AddWithValue("$photo", (object?)item.PhotoPath ?? DBNull.Value);
+                insert.Parameters.AddWithValue("$qty", item.Quantity);
+                insert.Parameters.AddWithValue("$mods", Money(item.ModifiersTotal));
+                insert.Parameters.AddWithValue("$line", Money(item.LineTotal));
+                itemId = Convert.ToInt64(insert.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+
             foreach (var modifier in item.Modifiers)
             {
-                using var insertModifier = connection.CreateCommand(); insertModifier.Transaction = transaction;
+                using var insertModifier = connection.CreateCommand();
+                insertModifier.Transaction = transaction;
                 insertModifier.CommandText = "INSERT INTO OrderItemModifiers(OrderItemId,ModifierId,ModifierName,Price) VALUES($item,$modifier,$name,$price)";
-                insertModifier.Parameters.AddWithValue("$item", itemId); insertModifier.Parameters.AddWithValue("$modifier", modifier.ModifierId); insertModifier.Parameters.AddWithValue("$name", modifier.Name); insertModifier.Parameters.AddWithValue("$price", Money(modifier.Price)); insertModifier.ExecuteNonQuery();
+                insertModifier.Parameters.AddWithValue("$item", itemId);
+                insertModifier.Parameters.AddWithValue("$modifier", modifier.ModifierId);
+                insertModifier.Parameters.AddWithValue("$name", modifier.Name);
+                insertModifier.Parameters.AddWithValue("$price", Money(modifier.Price));
+                insertModifier.ExecuteNonQuery();
             }
         }
     }
