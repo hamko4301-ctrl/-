@@ -11,7 +11,7 @@
   <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
    <Setter Property="Background" Value="#FF100D0E"/><Setter Property="Foreground" Value="White"/>
    <Setter Property="BorderBrush" Value="#FF7D2631"/><Setter Property="BorderThickness" Value="1.2"/>
-   <Setter Property="Padding" Value="8,6"/><Setter Property="CaretBrush" Value="#FFFF7777"/>
+   <Setter Property="Padding" Value="8,6"/><Setter Property="CaretBrush" Value="#FFF08A98"/>
   </Style>
   <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
    <Setter Property="Background" Value="#FF171112"/><Setter Property="Foreground" Value="White"/>
@@ -45,7 +45,7 @@
    <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="1.4*"/></Grid.ColumnDefinitions>
    <Border Background="#FF130F10" BorderBrush="#FF70202A" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,10,0">
     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <TextBlock Text="СОТРУДНИКИ" FontSize="21" FontWeight="Bold" Foreground="#FFFF7777" Margin="0,0,0,12"/>
+     <TextBlock Text="СОТРУДНИКИ" FontSize="21" FontWeight="Bold" Foreground="#FFF08A98" Margin="0,0,0,12"/>
      <DataGrid x:Name="StaffGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single">
       <DataGrid.Columns><DataGridTextColumn Header="Имя" Binding="{Binding Name}" Width="*"/><DataGridTextColumn Header="Роль" Binding="{Binding Role}" Width="110"/><DataGridTextColumn Header="Статус" Binding="{Binding ActiveText}" Width="100"/></DataGrid.Columns>
      </DataGrid>
@@ -61,7 +61,7 @@
    </Border>
    <Border Grid.Column="1" Background="#FF130F10" BorderBrush="#FF70202A" BorderThickness="1" CornerRadius="14" Padding="16" Margin="10,0,0,0">
     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <TextBlock Text="УПРАВЛЕНИЕ СМЕНОЙ" FontSize="21" FontWeight="Bold" Foreground="#FFFF7777" Margin="0,0,0,12"/>
+     <TextBlock Text="УПРАВЛЕНИЕ СМЕНОЙ" FontSize="21" FontWeight="Bold" Foreground="#FFF08A98" Margin="0,0,0,12"/>
      <StackPanel Grid.Row="1">
       <TextBlock Text="Основной повар при открытии смены"/>
       <ComboBox x:Name="PrimaryCookBox" DisplayMemberPath="Name" SelectedValuePath="Id" Margin="0,5,0,10"/>

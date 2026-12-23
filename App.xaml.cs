@@ -8,6 +8,7 @@ public partial class App : Application
 {
     private AutomaticBackupService? _backupService;
     private AtolNativeFiscalProvider? _atolFiscalProvider;
+    internal AtolNativeFiscalProvider? AtolFiscalProvider => _atolFiscalProvider;
     private SplashWindow? _startupSplash;
 
     private async void Application_Startup(object sender, StartupEventArgs e)
@@ -51,10 +52,19 @@ public partial class App : Application
 
         if (string.Equals(Environment.GetEnvironmentVariable("FENIKSBAGAN_FISCAL_CORE_SMOKE_TEST"), "1", StringComparison.Ordinal))
         {
-            var result = FiscalCoreSmokeTest.Run();
             var resultPath = Path.Combine(Path.GetTempPath(), "feniksbagan-fiscal-core-smoke-result.txt");
-            File.WriteAllText(resultPath, (result.Success ? "PASS" : "FAIL") + Environment.NewLine + result.Report);
-            Shutdown(result.Success ? 0 : -1);
+            try
+            {
+                var result = FiscalCoreSmokeTest.Run();
+                File.WriteAllText(resultPath, (result.Success ? "PASS" : "FAIL") + Environment.NewLine + result.Report);
+                Shutdown(result.Success ? 0 : -1);
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(resultPath, "FAIL: FiscalCoreSmokeTest.Run threw an exception." +
+                    Environment.NewLine + ex);
+                Shutdown(-1);
+            }
             return;
         }
 
@@ -135,6 +145,17 @@ public partial class App : Application
             Database.Initialize();
             _atolFiscalProvider = AtolNativeFiscalProvider.TryCreateFromSettings();
             FiscalOperationCoordinator.ConfigureProductionProvider(_atolFiscalProvider);
+            if (_atolFiscalProvider is not null)
+            {
+                // Read-only startup probe: query device readiness and fiscal shift state.
+                // This does not open/close a shift or create a fiscal document.
+                var atolStatus = _atolFiscalProvider.GetShiftStatus();
+                SystemDiagnosticsRepository.WriteEvent(
+                    atolStatus.IsAvailable && string.IsNullOrWhiteSpace(atolStatus.Error) ? "INFO" : "WARN",
+                    "ATOL Native API",
+                    AtolNativeFiscalProvider.InitializationDiagnostic + " " +
+                    AtolNativeFiscalProvider.ConnectionDiagnostic);
+            }
             FiscalOperationCoordinator.RecoverAtStartup();
             SystemDiagnosticsRepository.WriteEvent("INFO", "Startup", "Приложение запускается; миграция БД выполнена.");
             _backupService = new AutomaticBackupService();

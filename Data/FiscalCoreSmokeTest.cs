@@ -65,7 +65,7 @@ VALUES($order,'Card','25.00',$at,0,'fc-no-provider-seed',$user,'0.00','0.00','0.
             var provider = new MockFiscalProvider();
             using var providerScope = FiscalOperationCoordinator.UseProviderForTesting(provider);
             FiscalOperationCoordinator.EnsureReadyForFinancialOperation();
-            Add(lines, "Миграция v22 и безопасное тестовое окружение", ReadLong(connection, "PRAGMA user_version") == 22);
+            Add(lines, "Миграция v23 и безопасное тестовое окружение", ReadLong(connection, "PRAGMA user_version") == 23);
 
             var ordinaryOrder = InsertOrder(connection, guestId, "FC-ORDINARY", 100m, 100m, 0m, 0m, "Pickup", now);
             var ordinaryPayment = PaymentRepository.RegisterPayment(cashier, ordinaryOrder, "Card", 100m, "fc-ordinary-payment");

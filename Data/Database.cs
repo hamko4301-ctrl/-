@@ -773,6 +773,29 @@ WHERE ShiftId IS NULL;";
             setVersion.ExecuteNonQuery();
             tx.Commit();
         }
+        if (version < 23)
+        {
+            using var tx = c.BeginTransaction();
+            using var schema = c.CreateCommand();
+            schema.Transaction = tx;
+            schema.CommandText = @"
+CREATE TABLE IF NOT EXISTS PaymentCommitments(
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    OrderId INTEGER NOT NULL REFERENCES Orders(Id) ON DELETE CASCADE,
+    Amount TEXT NOT NULL,
+    CreatedAt TEXT NOT NULL,
+    CreatedByUserId INTEGER NOT NULL REFERENCES Users(Id),
+    CommitmentKey TEXT NOT NULL UNIQUE);
+CREATE INDEX IF NOT EXISTS IX_PaymentCommitments_Order
+ON PaymentCommitments(OrderId,CreatedAt,Id);
+";
+            schema.ExecuteNonQuery();
+            using var setVersion = c.CreateCommand();
+            setVersion.Transaction = tx;
+            setVersion.CommandText = "PRAGMA user_version=23;";
+            setVersion.ExecuteNonQuery();
+            tx.Commit();
+        }
     }
 
 

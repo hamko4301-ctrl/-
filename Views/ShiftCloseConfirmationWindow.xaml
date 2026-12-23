@@ -12,7 +12,7 @@
         <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="Background" Value="#FF100D0E"/><Setter Property="Foreground" Value="White"/>
             <Setter Property="BorderBrush" Value="#FF7D2631"/><Setter Property="BorderThickness" Value="1.2"/>
-            <Setter Property="Padding" Value="8,6"/><Setter Property="CaretBrush" Value="#FFFF7777"/>
+            <Setter Property="Padding" Value="8,6"/><Setter Property="CaretBrush" Value="#FFF08A98"/>
         </Style>
         <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
             <Setter Property="Background" Value="#FF100D0E"/><Setter Property="Foreground" Value="#FFFFEEEE"/>

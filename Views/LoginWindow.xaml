@@ -2,11 +2,11 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="Вход" WindowState="Maximized" WindowStyle="None" ResizeMode="NoResize"
- Background="#FF070608" Foreground="White" KeyDown="Window_KeyDown">
+ Background="#FF090C10" Foreground="White" KeyDown="Window_KeyDown">
     <Window.Resources>
         <Style x:Key="CashierTile" TargetType="ListBoxItem">
             <Setter Property="Foreground" Value="#FFF7EFF1"/>
-            <Setter Property="Background" Value="#FF171114"/>
+            <Setter Property="Background" Value="#FF171E26"/>
             <Setter Property="Margin" Value="5"/>
             <Setter Property="Padding" Value="12"/>
             <Setter Property="FontSize" Value="16"/>
@@ -14,36 +14,36 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="tile" Background="{TemplateBinding Background}" BorderBrush="#FF78303A" BorderThickness="1.2" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="tile" Background="{TemplateBinding Background}" BorderBrush="#FF3A4857" BorderThickness="1.2" CornerRadius="12" Padding="{TemplateBinding Padding}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Width="50" Height="50" CornerRadius="25" Background="#FF2A171C" BorderBrush="#FF9A3441" BorderThickness="1">
-                                    <TextBlock Text="К" FontSize="22" FontWeight="Bold" Foreground="#FFFF8994" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border Width="50" Height="50" CornerRadius="25" Background="#FF2A171C" BorderBrush="#FF596A79" BorderThickness="1">
+                                    <TextBlock Text="К" FontSize="22" FontWeight="Bold" Foreground="#FFF08A98" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"/>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="tile" Property="BorderBrush" Value="#FFFF8994"/>
+                                <Setter TargetName="tile" Property="BorderBrush" Value="#FFF08A98"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="tile" Property="Background">
                                     <Setter.Value>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                             <GradientStop Color="#FF9A1B2A" Offset="0"/>
-                                            <GradientStop Color="#FF4A1118" Offset="0.58"/>
+                                            <GradientStop Color="#FF35151F" Offset="0.58"/>
                                             <GradientStop Color="#FF1A090C" Offset="1"/>
                                         </LinearGradientBrush>
                                     </Setter.Value>
                                 </Setter>
-                                <Setter TargetName="tile" Property="BorderBrush" Value="#FFFF5968"/>
+                                <Setter TargetName="tile" Property="BorderBrush" Value="#FFF05268"/>
                                 <Setter TargetName="tile" Property="Effect">
                                     <Setter.Value>
-                                        <DropShadowEffect Color="#FFFF263B" BlurRadius="18" ShadowDepth="0" Opacity="0.58"/>
+                                        <DropShadowEffect Color="#FFF05268" BlurRadius="8" ShadowDepth="0" Opacity="0.58"/>
                                     </Setter.Value>
                                 </Setter>
                             </Trigger>
@@ -54,8 +54,8 @@
         </Style>
         <Style x:Key="PinKey" TargetType="Button">
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Background" Value="#FF21171B"/>
-            <Setter Property="BorderBrush" Value="#FF78303A"/>
+            <Setter Property="Background" Value="#FF222B35"/>
+            <Setter Property="BorderBrush" Value="#FF3A4857"/>
             <Setter Property="BorderThickness" Value="1.2"/>
             <Setter Property="FontSize" Value="24"/>
             <Setter Property="FontWeight" Value="Bold"/>
@@ -74,10 +74,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="key" Property="BorderBrush" Value="#FFFF8994"/>
+                                <Setter TargetName="key" Property="BorderBrush" Value="#FFF08A98"/>
                                 <Setter TargetName="key" Property="Effect">
                                     <Setter.Value>
-                                        <DropShadowEffect Color="#FFFF263B" BlurRadius="14" ShadowDepth="0" Opacity="0.48"/>
+                                        <DropShadowEffect Color="#FFF05268" BlurRadius="6" ShadowDepth="0" Opacity="0.48"/>
                                     </Setter.Value>
                                 </Setter>
                             </Trigger>
@@ -93,49 +93,49 @@
     <Grid>
         <Grid.Background>
             <RadialGradientBrush Center="0.5,0.45" GradientOrigin="0.5,0.45" RadiusX="0.9" RadiusY="0.9">
-                <GradientStop Color="#FF241018" Offset="0"/>
-                <GradientStop Color="#FF0B080A" Offset="0.68"/>
-                <GradientStop Color="#FF050405" Offset="1"/>
+                <GradientStop Color="#FF1A2029" Offset="0"/>
+                <GradientStop Color="#FF0B0F14" Offset="0.68"/>
+                <GradientStop Color="#FF07090D" Offset="1"/>
             </RadialGradientBrush>
         </Grid.Background>
-        <Border Height="5" VerticalAlignment="Top" Background="#FFE20B1C" Opacity="0.9"/>
-        <TextBlock Text="By Hamko" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,14" Foreground="#FFB88990" FontSize="12" FontWeight="SemiBold" Opacity="0.9"/>
-        <Border VerticalAlignment="Top" Background="#D9110B0E" BorderBrush="#FF78303A" BorderThickness="0,0,0,1" Padding="24,14">
+        <Border Height="5" VerticalAlignment="Top" Background="#FFD9364C" Opacity="0.9"/>
+        <TextBlock Text="By Hamko" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,14" Foreground="#FF9AA5B0" FontSize="12" FontWeight="SemiBold" Opacity="0.9"/>
+        <Border VerticalAlignment="Top" Background="#D9110B0E" BorderBrush="#FF3A4857" BorderThickness="0,0,0,1" Padding="24,14">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Border Width="66" Height="66" CornerRadius="33" BorderBrush="#FFFF9B32" BorderThickness="1.3" Background="#FF170A08" ClipToBounds="True">
+                <Border Width="66" Height="66" CornerRadius="33" BorderBrush="#FFD8A45E" BorderThickness="1.3" Background="#FF170A08" ClipToBounds="True">
                     <Image Source="/Resources/phoenix.png" Stretch="Uniform"/>
                 </Border>
                 <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="ФЕНИКС-БАГАН" FontSize="28" FontWeight="Bold" Foreground="#FFFFE8EA"/>
-                    <TextBlock Text="ВЫБЕРИТЕ КАССИРА ДЛЯ ВХОДА" FontSize="12" FontWeight="SemiBold" Foreground="#FFFF8994" Margin="0,3,0,0"/>
+                    <TextBlock Text="ФЕНИКС-БАГАН" FontSize="28" FontWeight="Bold" Foreground="#FFF2F4F7"/>
+                    <TextBlock Text="ВЫБЕРИТЕ КАССИРА ДЛЯ ВХОДА" FontSize="12" FontWeight="SemiBold" Foreground="#FFF08A98" Margin="0,3,0,0"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <Border Width="820" Height="620" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#E51A1518" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="18" Padding="18">
+        <Border Width="820" Height="620" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#E51A1518" BorderBrush="#FF8F3447" BorderThickness="1.5" CornerRadius="18" Padding="18">
             <Border.Effect>
-                <DropShadowEffect Color="#FFE20B1C" BlurRadius="30" ShadowDepth="0" Opacity="0.42"/>
+                <DropShadowEffect Color="#FFD9364C" BlurRadius="12" ShadowDepth="0" Opacity="0.42"/>
             </Border.Effect>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="310"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Border Background="#CC100B0E" BorderBrush="#FF78303A" BorderThickness="1" CornerRadius="14" Padding="8">
+                <Border Background="#CC100B0E" BorderBrush="#FF3A4857" BorderThickness="1" CornerRadius="14" Padding="8">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Text="КАССИРЫ" FontSize="17" FontWeight="Bold" Foreground="#FFFF8994" Margin="10,8,10,12"/>
+                        <TextBlock Text="КАССИРЫ" FontSize="17" FontWeight="Bold" Foreground="#FFF08A98" Margin="10,8,10,12"/>
                         <ListBox x:Name="CashierList" Grid.Row="1" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource CashierTile}" SelectionChanged="CashierList_SelectionChanged" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
                     </Grid>
                 </Border>
-                <Border Grid.Column="1" Background="#CC171114" BorderBrush="#FF78303A" BorderThickness="1" CornerRadius="14" Padding="20" Margin="14,0,0,0">
+                <Border Grid.Column="1" Background="#CC171114" BorderBrush="#FF3A4857" BorderThickness="1" CornerRadius="14" Padding="20" Margin="14,0,0,0">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -143,9 +143,9 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <TextBlock x:Name="SelectedCashierText" Text="Выберите кассира" FontSize="20" FontWeight="Bold" Foreground="#FFFFE8EA" HorizontalAlignment="Center"/>
-                        <Border Grid.Row="1" Height="70" Margin="20,18,20,10" Background="#FF100B0E" BorderBrush="#FF87313C" BorderThickness="1" CornerRadius="12">
-                            <TextBlock x:Name="PinDotsText" Text="— — — —" FontSize="34" FontWeight="Bold" Foreground="#FFFF8994" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SelectedCashierText" Text="Выберите кассира" FontSize="20" FontWeight="Bold" Foreground="#FFF2F4F7" HorizontalAlignment="Center"/>
+                        <Border Grid.Row="1" Height="70" Margin="20,18,20,10" Background="#FF111820" BorderBrush="#FF4A5968" BorderThickness="1" CornerRadius="12">
+                            <TextBlock x:Name="PinDotsText" Text="— — — —" FontSize="34" FontWeight="Bold" Foreground="#FFF08A98" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <UniformGrid Grid.Row="2" Columns="3" Rows="4" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Button Style="{StaticResource PinKey}" Content="1" Tag="1" Click="PinKey_Click"/>
@@ -161,15 +161,15 @@
                             <Button Style="{StaticResource PinKey}" Content="0" Tag="0" Click="PinKey_Click"/>
                             <Button Style="{StaticResource PinKey}" Content="C" Tag="Clear" Click="PinKey_Click"/>
                         </UniformGrid>
-                        <TextBlock x:Name="StatusText" Grid.Row="3" Foreground="#FFFF8994" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" MinHeight="22" Margin="0,8,0,0"/>
+                        <TextBlock x:Name="StatusText" Grid.Row="3" Foreground="#FFF08A98" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" MinHeight="22" Margin="0,8,0,0"/>
                     </Grid>
                 </Border>
             </Grid>
         </Border>
 
-        <Border x:Name="AdminPanel" Width="420" Height="390" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#F0161113" BorderBrush="#FFB52A3B" BorderThickness="1.5" CornerRadius="18" Padding="24" Visibility="Collapsed">
+        <Border x:Name="AdminPanel" Width="420" Height="390" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#F0161113" BorderBrush="#FF8F3447" BorderThickness="1.5" CornerRadius="18" Padding="24" Visibility="Collapsed">
             <Border.Effect>
-                <DropShadowEffect Color="#FFE20B1C" BlurRadius="30" ShadowDepth="0" Opacity="0.58"/>
+                <DropShadowEffect Color="#FFD9364C" BlurRadius="12" ShadowDepth="0" Opacity="0.58"/>
             </Border.Effect>
             <Grid>
                 <Grid.RowDefinitions>
@@ -182,7 +182,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="ВХОД АДМИНИСТРАТОРА" FontSize="20" FontWeight="Bold" Foreground="#FFFF8994"/>
+                    <TextBlock Text="ВХОД АДМИНИСТРАТОРА" FontSize="20" FontWeight="Bold" Foreground="#FFF08A98"/>
                     <Button Grid.Column="1" Content="✕" Width="42" Height="38" Padding="0" Click="CloseAdmin_Click"/>
                 </Grid>
                 <StackPanel Grid.Row="1" VerticalAlignment="Center">
@@ -190,14 +190,14 @@
                     <TextBox x:Name="AdminLoginBox"/>
                     <TextBlock Text="ПАРОЛЬ" FontWeight="SemiBold" Margin="5,12,5,4"/>
                     <PasswordBox x:Name="AdminPasswordBox"/>
-                    <TextBlock x:Name="AdminStatusText" Foreground="#FFFF8994" TextWrapping="Wrap" Margin="5" MinHeight="32"/>
+                    <TextBlock x:Name="AdminStatusText" Foreground="#FFF08A98" TextWrapping="Wrap" Margin="5" MinHeight="32"/>
                 </StackPanel>
                 <Button Grid.Row="2" Content="ВОЙТИ" Height="52" Click="AdminLogin_Click"/>
             </Grid>
         </Border>
 
         <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Orientation="Horizontal" Margin="0,0,18,18">
-            <Button x:Name="AdminButton" Content="АДМИНИСТРАТОР" Width="190" Height="46" Click="OpenAdmin_Click" Background="#FF33272B" BorderBrush="#FF806068"/>
+            <Button x:Name="AdminButton" Content="АДМИНИСТРАТОР" Width="190" Height="46" Click="OpenAdmin_Click" Background="#FF33272B" BorderBrush="#FF66717C"/>
             <Button x:Name="TestModeButton" Content="ТЕСТ" Width="67" Height="46" Click="TestMode_Click" Background="#FF243A42" BorderBrush="#FF6CA8B8"/>
         </StackPanel>
     </Grid>

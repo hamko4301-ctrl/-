@@ -6,6 +6,6 @@
 <TextBlock Text="Логин для входа"/><TextBox x:Name="LoginBox"/>
 <TextBlock Text="Пароль (не менее 10 символов)"/><PasswordBox x:Name="PasswordBox" Margin="5" Padding="10" FontSize="16"/>
 <TextBlock Text="Повторите пароль"/><PasswordBox x:Name="ConfirmPasswordBox" Margin="5" Padding="10" FontSize="16"/>
-<TextBlock x:Name="StatusText" Foreground="#FFFF7777" TextWrapping="Wrap" Margin="5"/>
+<TextBlock x:Name="StatusText" Foreground="#FFF08A98" TextWrapping="Wrap" Margin="5"/>
 <Button Content="СОЗДАТЬ АДМИНИСТРАТОРА" Click="Create_Click" Height="50"/>
 </StackPanel></Border></Grid></Window>

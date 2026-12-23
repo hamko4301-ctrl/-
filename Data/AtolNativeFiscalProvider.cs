@@ -27,6 +27,9 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
     private readonly object _sync = new();
     private NativeApiSession? _session;
 
+    public static string InitializationDiagnostic { get; private set; } = "Проверка Native API ещё не выполнялась.";
+    public static string ConnectionDiagnostic { get; private set; } = "USB-соединение с ККТ ещё не проверялось.";
+
     private AtolNativeFiscalProvider(AtolNativeApiRuntime runtime, string deviceIdentity,
         string taxSystem, string vatMode, string subjectType, string operatorName,
         string operatorInn, string settlementAddress, string settlementPlace)
@@ -48,11 +51,17 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
 
     public static AtolNativeFiscalProvider? TryCreateFromSettings()
     {
+        InitializationDiagnostic = "Проверка конфигурации Native API...";
+        ConnectionDiagnostic = "USB-соединение с ККТ ещё не проверялось.";
         try
         {
             var settings = SettingsRepository.GetAll();
             string Get(string key) => settings.TryGetValue(key, out var value) ? value.Trim() : string.Empty;
-            if (Get("AtolNativeFiscalProviderEnabled") != "1") return null;
+            if (Get("AtolNativeFiscalProviderEnabled") != "1")
+            {
+                InitializationDiagnostic = "Native API отключён в настройках ККТ. Включите Native API и перезапустите Феникс-Баган.";
+                return null;
+            }
 
             var deviceIdentity = Get("AtolDeviceId");
             var taxSystem = Get("FiscalTaxSystem");
@@ -62,22 +71,33 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             var operatorInn = Get("AtolOperatorInn");
             var address = Get("AtolSettlementAddress");
             var place = Get("AtolSettlementPlace");
-            if (string.IsNullOrWhiteSpace(deviceIdentity) ||
-                string.IsNullOrWhiteSpace(taxSystem) || string.IsNullOrWhiteSpace(vatMode) ||
-                string.IsNullOrWhiteSpace(subjectType) || string.IsNullOrWhiteSpace(operatorName) ||
-                string.IsNullOrWhiteSpace(address))
+            var missing = new List<string>();
+            if (string.IsNullOrWhiteSpace(deviceIdentity)) missing.Add("идентификатор ККТ");
+            if (string.IsNullOrWhiteSpace(taxSystem)) missing.Add("система налогообложения");
+            if (string.IsNullOrWhiteSpace(vatMode)) missing.Add("ставка НДС");
+            if (string.IsNullOrWhiteSpace(subjectType)) missing.Add("предмет расчёта");
+            if (string.IsNullOrWhiteSpace(operatorName)) missing.Add("кассир");
+            if (string.IsNullOrWhiteSpace(address)) missing.Add("адрес расчётов");
+            if (missing.Count > 0)
+            {
+                InitializationDiagnostic = "Не заполнены обязательные параметры: " + string.Join(", ", missing) + ".";
                 return null;
+            }
 
             _ = MapTaxSystem(taxSystem);
             _ = MapVat(vatMode);
             _ = MapSubject(subjectType);
             var runtime = AtolNativeApiRuntime.Find();
+            InitializationDiagnostic = "Комплект ATOL Native API найден; архитектура DLL совместима с процессом " +
+                (Environment.Is64BitProcess ? "x64" : "x86") + ". Проверяется USB-связь с ККТ.";
             return new AtolNativeFiscalProvider(runtime, deviceIdentity, taxSystem, vatMode,
                 subjectType, operatorName, operatorInn, address, place);
         }
         catch (Exception ex)
         {
+            InitializationDiagnostic = ex.GetType().Name + ": " + ex.Message;
             System.Diagnostics.Trace.TraceError("ATOL Native API provider configuration is unavailable: {0}", ex);
+            SystemDiagnosticsRepository.WriteEvent("ERROR", "ATOL Native API", "Не удалось инициализировать фискальный провайдер: " + ex.Message, ex);
             return null;
         }
     }
@@ -128,9 +148,11 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         {
             try
             {
+                // Connection diagnostics must not execute a JSON task. validateJson()
+                // depends on the vendor json_{type}.js script set and can fail with
+                // validateTask() missing even when USB and queryData work correctly.
+                // ReadShiftState uses the native queryData API and is read-only.
                 var session = GetSession();
-                var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
-                    JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
                 var shift = session.ReadShiftState();
                 var isOpen = shift.State switch
                 {
@@ -138,15 +160,67 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                     var value when value == shift.Opened || value == shift.Expired => true,
                     _ => (bool?)null
                 };
-                var error = shift.State == shift.Expired ? "expired" : readinessError;
+                var expired = shift.State == shift.Expired;
+                ConnectionDiagnostic = "USB: СВЯЗЬ УСТАНОВЛЕНА. ККТ отвечает через Native API; " +
+                    "состояние смены получено read-only queryData: " +
+                    (isOpen == true ? "открыта" : isOpen == false ? "закрыта" : "не определена") +
+                    ", номер " + shift.Number.ToString(CultureInfo.InvariantCulture) +
+                    (expired ? ". ВНИМАНИЕ: смена истекла." : ". Готовность ФН и JSON-скриптов отдельно не проверялась.");
                 return new AtolShiftStatus(true, isOpen, ProviderName, _deviceIdentity,
                     shift.Number.ToString(CultureInfo.InvariantCulture), OpenedAt: shift.DateTime,
-                    Error: error);
+                    Error: expired ? "expired" : null);
             }
             catch (Exception ex)
             {
                 ResetSession();
+                ConnectionDiagnostic = "USB: СВЯЗЬ НЕ ПОДТВЕРЖДЕНА. " + ex.GetType().Name + ": " + ex.Message;
                 return new AtolShiftStatus(false, null, ProviderName, _deviceIdentity, Error: ex.Message);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Performs read-only checks for the fiscal pipeline. It queries device status
+    /// through Native API and validates (but does not execute) a harmless JSON task.
+    /// No receipt, payment, shift, or other fiscal document is created.
+    /// </summary>
+    public (bool Success, string Details) RunReadOnlyFiscalDiagnostics()
+    {
+        lock (_sync)
+        {
+            try
+            {
+                var session = GetSession();
+                var shift = session.ReadShiftState();
+                var readinessError = session.GetDeviceReadinessError();
+                if (readinessError is not null)
+                    return (false, "Native API и USB отвечают; смена " +
+                        shift.Number.ToString(CultureInfo.InvariantCulture) +
+                        ". Проверка готовности ККТ/ФН не пройдена: " + readinessError);
+
+                try
+                {
+                    // validateJson only checks the task and required script availability.
+                    // It does not call processJson and cannot register a fiscal document.
+                    session.ValidateJsonTask("{\"type\":\"getDeviceStatus\"}");
+                }
+                catch (Exception ex)
+                {
+                    return (false, "USB, queryData и состояние ККТ/ФН доступны, но проверка JSON-сценария " +
+                        "getDeviceStatus через validateJson завершилась ошибкой: " +
+                        ex.GetType().Name + ": " + ex.Message);
+                }
+
+                return (true, "Native API отвечает; смена " +
+                    shift.Number.ToString(CultureInfo.InvariantCulture) +
+                    "; состояние ККТ/ФН получено через queryData; JSON-сценарий getDeviceStatus успешно прошёл validateJson. " +
+                    "Фискальные документы не создавались. Проверка полного сценария продажи ещё не выполнялась.");
+            }
+            catch (Exception ex)
+            {
+                ResetSession();
+                return (false, "Безопасная проверка фискального канала завершилась ошибкой: " +
+                    ex.GetType().Name + ": " + ex.Message);
             }
         }
     }
@@ -174,25 +248,21 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             try
             {
                 var session = GetSession();
-                var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
-                    JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
+                var readinessError = session.GetDeviceReadinessError();
                 if (readinessError is not null)
                     return new FiscalShiftCommandResult(false, GetShiftStatus(), Error: readinessError);
 
-                var task = JsonSerializer.Serialize(new
-                {
-                    type = "openShift",
-                    @operator = new { name = _operatorName, vatin = _operatorInn }
-                });
-                var result = session.ExecuteJsonTask(task);
-                var document = ParseFiscalDocument(result);
-                var printWarning = TryContinuePrintIfNeeded(session, result);
+                var documentState = session.OpenShiftNative(_operatorName, _operatorInn);
+                var document = session.ReadRecentDocuments(1).FirstOrDefault();
                 var after = GetShiftStatus();
-                var confirmed = after.IsAvailable && after.IsOpen == true && after.Error is null &&
-                    !string.IsNullOrWhiteSpace(document.FiscalDocumentNumber) &&
+                var confirmed = documentState.Closed && after.IsAvailable &&
+                    after.IsOpen == true && after.Error is null &&
+                    !string.IsNullOrWhiteSpace(document.Number) &&
                     !string.IsNullOrWhiteSpace(document.FiscalSign);
-                return new FiscalShiftCommandResult(confirmed, after, document.FiscalDocumentNumber,
-                    document.FiscalSign, confirmed ? printWarning : "АТОЛ не подтвердил открытие смены и реквизиты фискального отчёта.");
+                var printWarning = documentState.Printed ? null :
+                    "Отчёт об открытии смены закрыт в ФН, но не подтверждена его печать. Повторно открывать смену нельзя; проверьте печать ККТ.";
+                return new FiscalShiftCommandResult(confirmed, after, document.Number,
+                    document.FiscalSign, confirmed ? printWarning : "АТОЛ не подтвердил закрытие документа открытия смены и состояние смены.");
             }
             catch (Exception ex)
             {
@@ -217,25 +287,21 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             try
             {
                 var session = GetSession();
-                var readinessError = GetDeviceReadinessError(session.ExecuteJsonTask(
-                    JsonSerializer.Serialize(new { type = "getDeviceStatus" })));
+                var readinessError = session.GetDeviceReadinessError();
                 if (readinessError is not null)
                     return new FiscalShiftCommandResult(false, before, Error: readinessError);
 
-                var task = JsonSerializer.Serialize(new
-                {
-                    type = "closeShift",
-                    @operator = new { name = _operatorName, vatin = _operatorInn }
-                });
-                var result = session.ExecuteJsonTask(task);
-                var document = ParseFiscalDocument(result);
-                var printWarning = TryContinuePrintIfNeeded(session, result);
+                var documentState = session.CloseShiftNative(_operatorName, _operatorInn);
+                var document = session.ReadRecentDocuments(1).FirstOrDefault();
                 var after = GetShiftStatus();
-                var confirmed = after.IsAvailable && after.IsOpen == false &&
-                    !string.IsNullOrWhiteSpace(document.FiscalDocumentNumber) &&
+                var confirmed = documentState.Closed && after.IsAvailable &&
+                    after.IsOpen == false &&
+                    !string.IsNullOrWhiteSpace(document.Number) &&
                     !string.IsNullOrWhiteSpace(document.FiscalSign);
-                return new FiscalShiftCommandResult(confirmed, after, document.FiscalDocumentNumber,
-                    document.FiscalSign, confirmed ? printWarning : "АТОЛ не подтвердил закрытие смены и реквизиты фискального отчёта.");
+                var printWarning = documentState.Printed ? null :
+                    "Отчёт о закрытии смены закрыт в ФН, но не подтверждена его печать. Смена уже закрыта; не повторяйте закрытие.";
+                return new FiscalShiftCommandResult(confirmed, after, document.Number,
+                    document.FiscalSign, confirmed ? printWarning : "АТОЛ не подтвердил закрытие документа и состояние смены.");
             }
             catch (Exception ex)
             {
@@ -626,6 +692,77 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
             catch { }
             return (state, number, ConstantInt("LIBFPTR_SS_CLOSED"),
                 ConstantInt("LIBFPTR_SS_OPENED"), ConstantInt("LIBFPTR_SS_EXPIRED"), dateTime);
+        }
+
+        public string? GetDeviceReadinessError()
+        {
+            SetParam(Constant("LIBFPTR_PARAM_DATA_TYPE"), Constant("LIBFPTR_DT_STATUS"));
+            Check("queryData");
+            if (ReadBool("LIBFPTR_PARAM_BLOCKED") != false)
+                return "ККТ заблокирована либо не удалось проверить признак блокировки.";
+            if (ReadBool("LIBFPTR_PARAM_FISCAL") != true ||
+                ReadBool("LIBFPTR_PARAM_FN_FISCAL") != true ||
+                ReadBool("LIBFPTR_PARAM_FN_PRESENT") != true)
+                return "ККТ не фискализирована, ФН не фискализирован или фискальный накопитель не обнаружен.";
+            if (ReadBool("LIBFPTR_PARAM_RECEIPT_PAPER_PRESENT") != true)
+                return "В ККТ отсутствует чековая лента или драйвер не подтвердил её наличие.";
+            return null;
+        }
+
+        public (bool Closed, bool Printed) OpenShiftNative(string operatorName, string operatorInn)
+        {
+            LoginOperator(operatorName, operatorInn);
+            Check("openShift");
+            return CompletePendingDocument();
+        }
+
+        public (bool Closed, bool Printed) CloseShiftNative(string operatorName, string operatorInn)
+        {
+            LoginOperator(operatorName, operatorInn);
+            SetParam(Constant("LIBFPTR_PARAM_REPORT_TYPE"), Constant("LIBFPTR_RT_CLOSE_SHIFT"));
+            Check("report");
+            return CompletePendingDocument();
+        }
+
+        private void LoginOperator(string operatorName, string operatorInn)
+        {
+            // ATOL Native API documents cashier name as parameter 1021 and INN as 1203.
+            SetParam(1021, operatorName);
+            if (!string.IsNullOrWhiteSpace(operatorInn))
+                SetParam(1203, operatorInn);
+            Check("operatorLogin");
+        }
+
+        private (bool Closed, bool Printed) CompletePendingDocument()
+        {
+            Check("checkDocumentClosed");
+            var closed = ReadBool("LIBFPTR_PARAM_DOCUMENT_CLOSED") == true;
+            var printed = ReadBool("LIBFPTR_PARAM_DOCUMENT_PRINTED") == true;
+            if (!closed)
+                throw new InvalidOperationException("АТОЛ не подтвердил закрытие фискального отчёта. Повтор операции запрещён до проверки состояния ККТ и ФН.");
+
+            if (!printed)
+            {
+                try
+                {
+                    Check("continuePrint");
+                    Check("checkDocumentClosed");
+                    printed = ReadBool("LIBFPTR_PARAM_DOCUMENT_PRINTED") == true;
+                }
+                catch
+                {
+                    // The fiscal document may already be closed in FN. Never repeat the fiscal command.
+                    printed = false;
+                }
+            }
+            return (closed, printed);
+        }
+
+        private bool? ReadBool(string parameterName)
+        {
+            var value = Call("getParamBool", Constant(parameterName));
+            return value is bool result ? result : value is null ? null :
+                Convert.ToBoolean(value, CultureInfo.InvariantCulture);
         }
 
         public IReadOnlyList<(string? Number, string? FiscalSign, string? Marker, DateTime? DateTime, string Raw)> ReadRecentDocuments(int maximum, string? expectedMarker = null)

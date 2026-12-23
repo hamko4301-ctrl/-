@@ -5,6 +5,8 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PlatformTarget>x86</PlatformTarget>
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
     <AssemblyName>FeniksBagan Data Reset</AssemblyName>
     <RootNamespace>FeniksBaganDataReset</RootNamespace>
     <PublishSingleFile>true</PublishSingleFile>

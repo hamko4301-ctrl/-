@@ -3,27 +3,27 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- PHOENIX — JAPANESE DARK: exact project palette -->
-    <Color x:Key="PhoenixObsidianColor">#FF070608</Color>
-    <Color x:Key="PhoenixInkColor">#FF080708</Color>
-    <Color x:Key="PhoenixSurfaceColor">#FF171114</Color>
-    <Color x:Key="PhoenixGraphiteColor">#FF21171B</Color>
-    <Color x:Key="PhoenixRaisedColor">#FF393034</Color>
-    <Color x:Key="PhoenixMetalDarkColor">#FF100C0F</Color>
-    <Color x:Key="PhoenixBorderColor">#FF78303A</Color>
-    <Color x:Key="PhoenixBorderStrongColor">#FF87313C</Color>
-    <Color x:Key="PhoenixAccentColor">#FFE20B1C</Color>
-    <Color x:Key="PhoenixAccentBrightColor">#FFFF263B</Color>
-    <Color x:Key="PhoenixAccentLightColor">#FFFF7777</Color>
-    <Color x:Key="PhoenixBurgundyColor">#FF74101B</Color>
-    <Color x:Key="PhoenixSakuraColor">#FFFF8994</Color>
-    <Color x:Key="PhoenixGoldColor">#FFFF9B32</Color>
+    <Color x:Key="PhoenixObsidianColor">#FF090C10</Color>
+    <Color x:Key="PhoenixInkColor">#FF0B0F14</Color>
+    <Color x:Key="PhoenixSurfaceColor">#FF171E26</Color>
+    <Color x:Key="PhoenixGraphiteColor">#FF222B35</Color>
+    <Color x:Key="PhoenixRaisedColor">#FF2C3743</Color>
+    <Color x:Key="PhoenixMetalDarkColor">#FF111820</Color>
+    <Color x:Key="PhoenixBorderColor">#FF3A4857</Color>
+    <Color x:Key="PhoenixBorderStrongColor">#FF4A5968</Color>
+    <Color x:Key="PhoenixAccentColor">#FFD9364C</Color>
+    <Color x:Key="PhoenixAccentBrightColor">#FFF05268</Color>
+    <Color x:Key="PhoenixAccentLightColor">#FFF08A98</Color>
+    <Color x:Key="PhoenixBurgundyColor">#FF842033</Color>
+    <Color x:Key="PhoenixSakuraColor">#FFF08A98</Color>
+    <Color x:Key="PhoenixGoldColor">#FFD8A45E</Color>
     <Color x:Key="PhoenixTextColor">#FFF7EFF1</Color>
     <Color x:Key="PhoenixTextBrightColor">#FFFFFFFF</Color>
-    <Color x:Key="PhoenixTextSecondaryColor">#FFCCCCCC</Color>
-    <Color x:Key="PhoenixTextMutedColor">#FFBFAFB3</Color>
+    <Color x:Key="PhoenixTextSecondaryColor">#FFB8C2CC</Color>
+    <Color x:Key="PhoenixTextMutedColor">#FFAAB5C0</Color>
     <Color x:Key="PhoenixSuccessColor">#FF62EF78</Color>
     <Color x:Key="PhoenixWarningColor">#FFFFB823</Color>
-    <Color x:Key="PhoenixErrorColor">#FFFF263B</Color>
+    <Color x:Key="PhoenixErrorColor">#FFF05268</Color>
 
     <SolidColorBrush x:Key="PhoenixObsidianBrush" Color="{StaticResource PhoenixObsidianColor}"/>
     <SolidColorBrush x:Key="PhoenixInkBrush" Color="{StaticResource PhoenixInkColor}"/>
@@ -49,15 +49,15 @@
 
     <LinearGradientBrush x:Key="PhoenixPrimaryGradient" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#FFFF6868" Offset="0"/>
-        <GradientStop Color="#FFE20B1C" Offset="0.38"/>
-        <GradientStop Color="#FF74101B" Offset="0.72"/>
+        <GradientStop Color="#FFD9364C" Offset="0.38"/>
+        <GradientStop Color="#FF842033" Offset="0.72"/>
         <GradientStop Color="#FF21070A" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="PhoenixSecondaryGradient" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#FF393034" Offset="0"/>
-        <GradientStop Color="#FF21171B" Offset="0.42"/>
-        <GradientStop Color="#FF171114" Offset="0.72"/>
-        <GradientStop Color="#FF080708" Offset="1"/>
+        <GradientStop Color="#FF2C3743" Offset="0"/>
+        <GradientStop Color="#FF222B35" Offset="0.42"/>
+        <GradientStop Color="#FF171E26" Offset="0.72"/>
+        <GradientStop Color="#FF0B0F14" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="PhoenixSuccessGradient" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#FF85F59B" Offset="0"/>
@@ -107,10 +107,17 @@
     <sys:Double x:Key="PhoenixFontTitle">28</sys:Double>
     <sys:Double x:Key="PhoenixFontHero">32</sys:Double>
 
-    <DropShadowEffect x:Key="PhoenixGlowRedSmall" Color="#FFFF263B" BlurRadius="10" ShadowDepth="0" Opacity="0.22"/>
-    <DropShadowEffect x:Key="PhoenixGlowRedMedium" Color="#FFFF263B" BlurRadius="20" ShadowDepth="0" Opacity="0.62"/>
-    <DropShadowEffect x:Key="PhoenixGlowRedLarge" Color="#FFE20B1C" BlurRadius="34" ShadowDepth="0" Opacity="0.50"/>
-    <DropShadowEffect x:Key="PhoenixShadowDepth" Color="#FF000000" BlurRadius="12" ShadowDepth="3" Opacity="0.55"/>
+    <DropShadowEffect x:Key="PhoenixGlowRedSmall" Color="#FFF05268" BlurRadius="2" ShadowDepth="0" Opacity="0.10"/>
+    <DropShadowEffect x:Key="PhoenixGlowRedMedium" Color="#FFF05268" BlurRadius="3" ShadowDepth="0" Opacity="0.14"/>
+    <DropShadowEffect x:Key="PhoenixGlowRedLarge" Color="#FFD9364C" BlurRadius="4" ShadowDepth="0" Opacity="0.16"/>
+    <DropShadowEffect x:Key="PhoenixShadowDepth" Color="#FF000000" BlurRadius="5" ShadowDepth="1" Opacity="0.32"/>
+
+    <!-- Crisp rendering defaults for text and pixel-aligned controls. -->
+    <Style TargetType="{x:Type TextBlock}">
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
 
     <Style x:Key="PhoenixTextTitle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource PhoenixFontFamily}"/>
@@ -183,12 +190,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="bd" Property="BorderBrush" Value="#FFFFC0C5"/>
-                            <Setter TargetName="bd" Property="Effect" Value="{StaticResource PhoenixGlowRedMedium}"/>
-                            <Setter TargetName="bd" Property="RenderTransform">
-                                <Setter.Value>
-                                    <ScaleTransform ScaleX="1.018" ScaleY="1.018"/>
-                                </Setter.Value>
-                            </Setter>
+                            <Setter TargetName="bd" Property="BorderThickness" Value="1.6"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="bd" Property="BorderBrush" Value="#FFFFD5D9"/>
@@ -207,7 +209,7 @@
     </Style>
     <Style x:Key="PhoenixSecondaryButton" TargetType="Button" BasedOn="{StaticResource PhoenixPrimaryButton}">
         <Setter Property="Background" Value="{StaticResource PhoenixSecondaryGradient}"/>
-        <Setter Property="BorderBrush" Value="#FF806068"/>
+        <Setter Property="BorderBrush" Value="#FF66717C"/>
     </Style>
     <Style x:Key="PhoenixDangerButton" TargetType="Button" BasedOn="{StaticResource PhoenixPrimaryButton}">
         <Setter Property="Background" Value="{StaticResource PhoenixDangerGradient}"/>
@@ -244,7 +246,7 @@
         <Setter Property="CaretBrush" Value="{StaticResource PhoenixAccentLightBrush}"/>
         <Style.Triggers>
             <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter Property="BorderBrush" Value="#FFFF8795"/>
+                <Setter Property="BorderBrush" Value="#FFF08A98"/>
                 <Setter Property="BorderThickness" Value="1.5"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
@@ -277,7 +279,7 @@
     </Style>
     <Style x:Key="PhoenixComboBox" TargetType="ComboBox">
         <Setter Property="Foreground" Value="{StaticResource PhoenixTextBrightBrush}"/>
-        <Setter Property="Background" Value="#FF21171B"/>
+        <Setter Property="Background" Value="#FF222B35"/>
         <Setter Property="BorderBrush" Value="{StaticResource PhoenixBorderStrongBrush}"/>
         <Setter Property="Padding" Value="8"/>
         <Setter Property="Margin" Value="5"/>
@@ -296,18 +298,18 @@
     </Style>
 
     <Style x:Key="PhoenixDataGrid" TargetType="DataGrid">
-        <Setter Property="Background" Value="#FF100B0E"/>
+        <Setter Property="Background" Value="#FF111820"/>
         <Setter Property="Foreground" Value="{StaticResource PhoenixTextBrush}"/>
         <Setter Property="RowBackground" Value="{StaticResource PhoenixSurfaceBrush}"/>
         <Setter Property="AlternatingRowBackground" Value="{StaticResource PhoenixGraphiteBrush}"/>
         <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-        <Setter Property="HorizontalGridLinesBrush" Value="#FF5B2831"/>
-        <Setter Property="VerticalGridLinesBrush" Value="#FF5B2831"/>
+        <Setter Property="HorizontalGridLinesBrush" Value="#FF35424F"/>
+        <Setter Property="VerticalGridLinesBrush" Value="#FF35424F"/>
         <Setter Property="BorderBrush" Value="{StaticResource PhoenixBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
     </Style>
     <Style x:Key="PhoenixListBox" TargetType="ListBox">
-        <Setter Property="Background" Value="#FF100B0E"/>
+        <Setter Property="Background" Value="#FF111820"/>
         <Setter Property="Foreground" Value="{StaticResource PhoenixTextBrush}"/>
         <Setter Property="BorderBrush" Value="{StaticResource PhoenixBorderBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
