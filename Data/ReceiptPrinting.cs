@@ -631,13 +631,13 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         var doc = NewDocument(setting);
         if (isKitchen)
         {
-            AddLine(doc, "КУХОННЫЙ ЧЕК", true, setting, 16);
-            AddLine(doc, $"ЗАКАЗ № {o.Number}", true, setting, 23);
-            AddLine(doc, "К ВЫДАЧЕ:", true, setting, 16);
-            AddLine(doc, o.PickupTime, true, setting, 38);
-            AddLine(doc, "Клиент:", true, setting, 14);
-            AddLine(doc, o.Guest, true, setting, 20);
-            AddLine(doc, "БЛЮДА:", true, setting, 17);
+            AddKitchenLine(doc, "КУХОННЫЙ ЧЕК", true, setting, 16);
+            AddKitchenLine(doc, $"ЗАКАЗ № {o.Number}", true, setting, 23);
+            AddKitchenLine(doc, "К ВЫДАЧЕ:", true, setting, 16);
+            AddKitchenLine(doc, o.PickupTime, true, setting, 38);
+            AddKitchenLine(doc, "Клиент:", true, setting, 14);
+            AddKitchenLine(doc, o.Guest, true, setting, 20);
+            AddKitchenLine(doc, "БЛЮДА:", true, setting, 17);
         }
         else
         {
@@ -672,8 +672,8 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         {
             if (!string.IsNullOrWhiteSpace(o.Comment))
             {
-                AddLine(doc, "КОММЕНТАРИЙ К ЗАКАЗУ:", true, setting, 14);
-                AddLine(doc, o.Comment, true, setting, 15);
+                AddKitchenLine(doc, "КОММЕНТАРИЙ К ЗАКАЗУ:", true, setting, 14);
+                AddKitchenLine(doc, o.Comment, true, setting, 15);
             }
         }
         else
@@ -708,29 +708,29 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         // squeeze the star-sized name cell on some receipt-printer paginators.
         document.Blocks.Add(new Paragraph(new Run(name))
         {
-            FontSize = layout.DishNameFontSize,
+            FontSize = layout.DishNameFontSize * 0.70d,
             FontWeight = FontWeights.Bold,
-            Margin = new Thickness(0, 1, 0, 1),
+            Margin = new Thickness(0, 0.7d, 0, 0.7d),
             TextAlignment = TextAlignment.Left,
             KeepTogether = false
         });
         document.Blocks.Add(new Paragraph(new Run("× " + quantity.ToString(CultureInfo.InvariantCulture)))
         {
-            FontSize = layout.QuantityFontSize,
+            FontSize = layout.QuantityFontSize * 0.70d,
             FontWeight = FontWeights.Bold,
-            Margin = new Thickness(0, 0, 0, 1),
+            Margin = new Thickness(0, 0, 0, 0.7d),
             TextAlignment = TextAlignment.Left,
             KeepTogether = false
         });
         if (!string.IsNullOrWhiteSpace(details))
             document.Blocks.Add(new Paragraph(new Run(details))
             {
-                FontSize = layout.DetailsFontSize,
+                FontSize = layout.DetailsFontSize * 0.70d,
                 Margin = new Thickness(0),
                 TextAlignment = TextAlignment.Left,
                 KeepTogether = false
             });
-        document.Blocks.Add(new Paragraph { Margin = new Thickness(0, 0, 0, layout.CardSpacing) });
+        document.Blocks.Add(new Paragraph { Margin = new Thickness(0, 0, 0, layout.CardSpacing * 0.70d) });
     }
 
     private static string FormatReceiptDate(string value)
@@ -765,6 +765,19 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             Foreground = Brushes.Black
         };
     }
+    private static void AddKitchenLine(FlowDocument d, string text, bool bold, ReceiptPrinterSetting s, double fontSize)
+    {
+        const double scale = 0.70d;
+        d.Blocks.Add(new Paragraph(new Run(text))
+        {
+            FontSize = fontSize * scale,
+            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            Margin = new Thickness(0, 0.7d, 0, 1.4d),
+            TextAlignment = Align(s.TextAlignment),
+            KeepTogether = true
+        });
+    }
+
     private static void AddLine(FlowDocument d, string text, bool bold, ReceiptPrinterSetting s, double? fontSize = null)
     {
         d.Blocks.Add(new Paragraph(new Run(text)) { FontSize = fontSize ?? d.FontSize, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
