@@ -96,22 +96,22 @@ public partial class MainWindow : Window
         NearestSubtitleText.Text = nearestCount == 0
             ? "Только заказы с пометкой «Ближайшее» · нет заказов"
             : $"Только заказы с пометкой «Ближайшее» · {nearestCount}"; 
-        RefreshShiftDashboard();
+        RefreshDailyDashboard();
     }
 
-    private void RefreshShiftDashboard()
+    private void RefreshDailyDashboard()
     {
         try
         {
-            var summary = ShiftOrderDashboardRepository.GetCurrentShiftSummary(_user);
-            ShiftOrdersCountText.Text = summary.OrderCount.ToString();
-            ShiftExpectedAmountText.Text = summary.ExpectedAmountDisplay;
+            var summary = ShiftOrderDashboardRepository.GetDailySummary(_user, _selectedDate);
+            DailyOrdersCountText.Text = summary.OrderCount.ToString();
+            DailyExpectedAmountText.Text = summary.ExpectedAmountDisplay;
         }
         catch (Exception ex)
         {
-            ShiftOrdersCountText.Text = "—";
-            ShiftExpectedAmountText.Text = "—";
-            System.Diagnostics.Debug.WriteLine("Shift dashboard summary failed: " + ex.Message);
+            DailyOrdersCountText.Text = "—";
+            DailyExpectedAmountText.Text = "—";
+            System.Diagnostics.Debug.WriteLine("Daily orders summary failed: " + ex.Message);
         }
 
         try
