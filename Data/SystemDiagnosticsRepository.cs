@@ -81,6 +81,28 @@ public static class SystemDiagnosticsRepository
         var atolConnected = atolConnection.StartsWith("USB: СВЯЗЬ УСТАНОВЛЕНА", StringComparison.Ordinal);
         result.Add(new("АТОЛ Native API · USB и состояние смены", atolConnected, atolInitialization + " " + atolConnection));
 
+        // This is a read-only pipeline check: queryData status + validateJson of
+        // getDeviceStatus. It deliberately does not execute processJson or create a receipt.
+        var nativeProvider = (System.Windows.Application.Current as App)?.AtolFiscalProvider;
+        if (nativeProvider is null)
+        {
+            result.Add(new("АТОЛ Native API · готовность фискального обмена", false,
+                "Native API провайдер не активен. Проверьте настройки ККТ и перезапустите программу."));
+        }
+        else
+        {
+            try
+            {
+                var pipeline = nativeProvider.RunReadOnlyFiscalDiagnostics();
+                result.Add(new("АТОЛ Native API · готовность фискального обмена", pipeline.Success, pipeline.Details));
+            }
+            catch (Exception ex)
+            {
+                result.Add(new("АТОЛ Native API · готовность фискального обмена", false,
+                    ex.GetType().Name + ": " + ex.Message));
+            }
+        }
+
         // WebRequests is a separate HTTP service. Probe only its read-only
         // serverInfo/device endpoints; never send a fiscal JSON task here.
         try
