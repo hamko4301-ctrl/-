@@ -238,7 +238,7 @@ public partial class MenuWindow : Window
                     return;
                 }
                 OrderCreated = true;
-                ReceiptPrintingRepository.PrintOrder(_user, result.OrderId, "Kitchen");
+                ReceiptPrintingRepository.PrintOrderAutomatically(_user, result.OrderId, "Kitchen");
                 new NotificationToast("Заказ изменён", $"Заказ № {result.OrderId} обновлён. Итого: {result.Total:0.00} ₽").Show();
                 DialogResult = true;
                 return;
@@ -246,7 +246,7 @@ public partial class MenuWindow : Window
 
             var finalized = OrderFinalizationRepository.FinalizeDraft(_user, _draftId, CommentBox.Text.Trim());
             OrderCreated = true;
-            var printResult = ReceiptPrintingRepository.PrintOrder(_user, finalized.Id, "Kitchen");
+            var printResult = ReceiptPrintingRepository.PrintOrderAutomatically(_user, finalized.Id, "Kitchen");
             var notificationText = $"Заказ № {finalized.OrderNumber} оформлен\nИтого: {finalized.Total:0.00} ₽ · Скидка: −{finalized.Discount:0.00} ₽";
             if (!string.IsNullOrWhiteSpace(printResult.Message)) notificationText += "\n" + printResult.Message;
             new NotificationToast("Заказ оформлен", notificationText).Show();
