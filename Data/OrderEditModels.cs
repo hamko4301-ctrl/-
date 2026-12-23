@@ -66,6 +66,7 @@ public sealed record OrderEditSnapshot(
     string? Comment,
     decimal ActivePayments,
     decimal Refunds,
+    decimal TotalCommitments,
     int ActivePaymentCount,
     int RefundCount,
     IReadOnlyList<OrderEditItemSnapshot> Items,
@@ -235,6 +236,10 @@ public static class OrderEditEligibilityService
             return OrderEditEligibilityResult.Denied("Обнаружен неизвестный статус фискальной операции. Редактирование запрещено.", snapshot);
         if (snapshot.FinancialOperations.Any(x => !FinancialStatuses.Contains(x.Status)))
             return OrderEditEligibilityResult.Denied("Обнаружен неизвестный статус финансовой операции. Редактирование запрещено.", snapshot);
+        if (snapshot.FiscalOperations.Any(x => x.Status is not ("Rejected" or "VoidedByRollback" or "Superseded")))
+            return OrderEditEligibilityResult.Denied("У заказа есть фискальная операция, результат которой нельзя безопасно игнорировать. Сначала завершите сверку.", snapshot);
+        if (snapshot.FinancialOperations.Any(x => x.Status is not ("Rejected" or "CancelledBeforeFiscal" or "Superseded")))
+            return OrderEditEligibilityResult.Denied("У заказа есть незавершённая или зарегистрированная финансовая операция. Сначала завершите сверку.", snapshot);
 
         return OrderEditEligibilityResult.Allowed(snapshot);
     }
@@ -269,13 +274,14 @@ FROM Orders WHERE Id=$id";
             ReadMoney(reader.GetString(16)), reader.GetInt64(17) != 0, ReadMoney(reader.GetString(18)),
             ReadMoney(reader.GetString(19)), ReadMoney(reader.GetString(20)), reader.IsDBNull(21) ? null : reader.GetString(21),
             reader.IsDBNull(22) ? null : reader.GetInt64(22), reader.IsDBNull(23) ? null : reader.GetString(23),
-            reader.IsDBNull(24) ? null : reader.GetString(24), 0m, 0m, 0, 0,
+            reader.IsDBNull(24) ? null : reader.GetString(24), 0m, 0m, 0m, 0, 0,
             Array.Empty<OrderEditItemSnapshot>(), Array.Empty<OrderEditOperationSnapshot>(), Array.Empty<OrderEditOperationSnapshot>(), string.Empty);
         reader.Close();
 
         var items = LoadItems(connection, transaction, orderId);
         var payments = ReadAmountAndCount(connection, transaction, @"SELECT COALESCE(SUM(CAST(Amount AS NUMERIC)),0),COUNT(*) FROM Payments WHERE OrderId=$id AND IsVoided=0", orderId);
         var refunds = ReadAmountAndCount(connection, transaction, @"SELECT COALESCE(SUM(CAST(Amount AS NUMERIC)),0),COUNT(*) FROM Refunds WHERE OrderId=$id", orderId);
+        var commitments = ReadSingleAmount(connection, transaction, "SELECT COALESCE(SUM(CAST(Amount AS NUMERIC)),0) FROM PaymentCommitments WHERE OrderId=$id", orderId);
         var financial = LoadOperations(connection, transaction, "FinancialOperations", orderId);
         var fiscal = LoadOperations(connection, transaction, "FiscalOperations", orderId);
         snapshot = snapshot with
@@ -284,6 +290,7 @@ FROM Orders WHERE Id=$id";
             ActivePayments = payments.Amount,
             ActivePaymentCount = payments.Count,
             Refunds = refunds.Amount,
+            TotalCommitments = commitments,
             RefundCount = refunds.Count,
             FinancialOperations = financial,
             FiscalOperations = fiscal
@@ -332,6 +339,15 @@ FROM OrderItems WHERE OrderId=$id ORDER BY Id";
         var result = new List<OrderEditOperationSnapshot>();
         while (reader.Read()) result.Add(new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), ReadMoney(reader.GetString(3))));
         return result;
+    }
+
+    private static decimal ReadSingleAmount(SqliteConnection connection, SqliteTransaction? transaction, string sql, long orderId)
+    {
+        using var command = connection.CreateCommand();
+        if (transaction is not null) command.Transaction = transaction;
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("$id", orderId);
+        return decimal.Round(Convert.ToDecimal(command.ExecuteScalar(), CultureInfo.InvariantCulture), 2, MidpointRounding.AwayFromZero);
     }
 
     private static (decimal Amount, int Count) ReadAmountAndCount(SqliteConnection connection, SqliteTransaction? transaction, string sql, long orderId)
