@@ -672,8 +672,8 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         {
             if (!string.IsNullOrWhiteSpace(o.Comment))
             {
-                AddKitchenLine(doc, "КОММЕНТАРИЙ К ЗАКАЗУ:", true, setting, 14);
-                AddKitchenLine(doc, o.Comment, true, setting, 15);
+                AddLine(doc, "КОММЕНТАРИЙ К ЗАКАЗУ:", true, setting, 14);
+                AddLine(doc, o.Comment, true, setting, 15);
             }
         }
         else
