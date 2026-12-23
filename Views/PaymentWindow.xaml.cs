@@ -32,6 +32,7 @@ public partial class PaymentWindow : Window
             RegisterButton.Content = "ПРИНЯТЬ ОПЛАТУ И ЗАВЕРШИТЬ РАСЧЁТ";
         }
         _activeAmount = CashAmount;
+        ConfigureMode();
         RefreshData();
     }
 
@@ -76,8 +77,14 @@ public partial class PaymentWindow : Window
             $"{item.LineTotal:0.00} ₽")).ToList();
 
         TotalText.Text = $"{_order.Total:0.00} ₽";
-        PaidText.Text = $"УЖЕ ОПЛАЧЕНО: {_order.Paid:0.00} ₽";
-        RemainingText.Text = $"ОСТАЛОСЬ ОПЛАТИТЬ: {_order.Remaining:0.00} ₽";
+        PaidText.Text = $"ФАКТИЧЕСКИ ПОЛУЧЕНО: {_order.Paid:0.00} ₽";
+        RemainingText.Text = $"ОСТАЛОСЬ ПОЛУЧИТЬ: {_order.Remaining:0.00} ₽";
+        var commitments = PaymentRepository.GetCommitmentSummary(_user, _orderId);
+        CommittedText.Text = $"ОБЕЩАНО, НО НЕ ПОЛУЧЕНО: {commitments.Outstanding:0.00} ₽";
+
+        CommitmentsList.ItemsSource = PaymentRepository.GetCommitmentHistory(_user, _orderId)
+            .Select(item => $"{item.CreatedAt:dd.MM.yyyy HH:mm} · Обещано {item.Amount:0.00} ₽ · {item.CashierName}")
+            .ToList();
 
         PaymentsList.ItemsSource = PaymentRepository.GetPaymentHistory(_user, _orderId)
             .Select(payment => payment.Method == "Cash"
@@ -89,14 +96,45 @@ public partial class PaymentWindow : Window
         UpdateTotals();
     }
 
-    private void Mode_Changed(object sender, RoutedEventArgs e) => UpdateTotals();
+    private void ConfigureMode()
+    {
+        if (CashAmount is null || MethodSelectionPanel is null) return;
+        var commitmentMode = !_isFinalSettlement && PartialMode.IsChecked == true;
+        MethodSelectionPanel.Visibility = commitmentMode ? Visibility.Collapsed : Visibility.Visible;
+        CardAmountPanel.Visibility = commitmentMode ? Visibility.Collapsed : Visibility.Visible;
+        CashAmountLabel.Text = commitmentMode ? "ОБЕЩАННАЯ СУММА" : "НАЛИЧНЫЕ";
+        if (commitmentMode)
+        {
+            CashAmount.IsEnabled = true;
+            CardAmount.IsEnabled = false;
+            _activeAmount = CashAmount;
+            PaymentModeTitle.Text = "ФИКСАЦИЯ ОБЕЩАННОЙ СУММЫ";
+            RegisterButton.Content = "ЗАФИКСИРОВАТЬ СУММУ БЕЗ ОПЛАТЫ";
+        }
+        else
+        {
+            CashAmount.IsEnabled = CashCheck.IsChecked == true;
+            CardAmount.IsEnabled = CardCheck.IsChecked == true;
+            PaymentModeTitle.Text = _isFinalSettlement ? "ПРИЁМ ОПЛАТЫ" : "ПРИЁМ ПОЛНОЙ ОПЛАТЫ";
+            RegisterButton.Content = _isFinalSettlement ? "ПРИНЯТЬ ОПЛАТУ И ЗАВЕРШИТЬ РАСЧЁТ" : "ПРИНЯТЬ ПОЛНУЮ ОПЛАТУ";
+        }
+    }
+
+    private void Mode_Changed(object sender, RoutedEventArgs e)
+    {
+        ConfigureMode();
+        UpdateTotals();
+    }
 
     private void Method_Changed(object sender, RoutedEventArgs e)
     {
         if (CashAmount is null) return;
 
-        CashAmount.IsEnabled = CashCheck.IsChecked == true;
-        CardAmount.IsEnabled = CardCheck.IsChecked == true;
+        if (PartialMode.IsChecked != true)
+        {
+            CashAmount.IsEnabled = CashCheck.IsChecked == true;
+            CardAmount.IsEnabled = CardCheck.IsChecked == true;
+        }
 
         if (CashAmount.IsEnabled && _activeAmount is null) _activeAmount = CashAmount;
         else if (CardAmount.IsEnabled && _activeAmount is null) _activeAmount = CardAmount;
@@ -150,9 +188,14 @@ public partial class PaymentWindow : Window
     {
         if (_order is null || EnteredText is null) return;
 
-        decimal cash = CashCheck.IsChecked == true && TryMoney(CashAmount, out var cashValue) ? cashValue : 0m;
-        decimal card = CardCheck.IsChecked == true && TryMoney(CardAmount, out var cardValue) ? cardValue : 0m;
+        decimal cash = PartialMode.IsChecked == true && !_isFinalSettlement
+            ? (TryMoney(CashAmount, out var promisedValue) ? promisedValue : 0m)
+            : (CashCheck.IsChecked == true && TryMoney(CashAmount, out var cashValue) ? cashValue : 0m);
+        decimal card = PartialMode.IsChecked == true && !_isFinalSettlement
+            ? 0m
+            : (CardCheck.IsChecked == true && TryMoney(CardAmount, out var cardValue) ? cardValue : 0m);
         var entered = cash + card;
+        EnteredLabel.Text = PartialMode.IsChecked == true && !_isFinalSettlement ? "ОБЕЩАНО" : "ВВЕДЕНО";
         var remaining = _order.Remaining;
 
         EnteredText.Text = $"{entered:0.00} ₽";
@@ -178,7 +221,10 @@ public partial class PaymentWindow : Window
             BalanceText.Foreground = System.Windows.Media.Brushes.White;
         }
 
-        RegisterButton.IsEnabled = remaining > 0m && _order.PaymentStatus != "Refunded" && !_busy;
+        RegisterButton.IsEnabled = remaining > 0m && _order.PaymentStatus != "Refunded" && !_busy &&
+            (PartialMode.IsChecked == true && !_isFinalSettlement
+                ? entered > 0m && entered <= remaining
+                : (CashCheck.IsChecked == true || CardCheck.IsChecked == true) && entered > 0m);
     }
 
     private void Register_Click(object sender, RoutedEventArgs e)
@@ -187,6 +233,22 @@ public partial class PaymentWindow : Window
 
         try
         {
+            if (!_isFinalSettlement && PartialMode.IsChecked == true)
+            {
+                var promised = Amount(CashAmount);
+                if (promised <= 0m) throw new InvalidOperationException("Укажите обещанную сумму больше нуля.");
+                if (promised > _order.Remaining)
+                    throw new InvalidOperationException($"Обещанная сумма не может превышать остаток заказа ({_order.Remaining:0.00} ₽).");
+
+                _busy = true;
+                RegisterButton.IsEnabled = false;
+                var commitment = PaymentRepository.RegisterCommitment(_user, _orderId, promised, Guid.NewGuid().ToString("N"));
+                FeedbackText.Text = $"Зафиксировано обещание на {promised:0.00} ₽. Деньги не получены, платёж и фискальный чек не создавались.";
+                RefreshData();
+                CashAmount.Text = "0";
+                return;
+            }
+
             var selected = new List<(string Method, decimal Amount)>();
             if (CashCheck.IsChecked == true) selected.Add(("Cash", Amount(CashAmount)));
             if (CardCheck.IsChecked == true) selected.Add(("Card", Amount(CardAmount)));
@@ -262,7 +324,7 @@ public partial class PaymentWindow : Window
 
             var latest = PaymentRepository.GetOrder(_user, _orderId);
             var fullyPaid = latest?.Remaining == 0m;
-            FeedbackText.Text = (fullyPaid ? "Заказ полностью оплачен. " : "Частичная оплата зарегистрирована. ") + fiscalStatus;
+            FeedbackText.Text = (fullyPaid ? "Заказ полностью оплачен. " : "Платёж зарегистрирован. ") + fiscalStatus;
 
             // Гостевой чек печатается только по явному подтверждению кассира.
             var printClientReceipt = new ClientReceiptPromptWindow { Owner = this }.ShowDialog() == true;
