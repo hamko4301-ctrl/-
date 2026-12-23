@@ -179,6 +179,52 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
         }
     }
 
+    /// <summary>
+    /// Performs read-only checks for the fiscal pipeline. It queries device status
+    /// through Native API and validates (but does not execute) a harmless JSON task.
+    /// No receipt, payment, shift, or other fiscal document is created.
+    /// </summary>
+    public (bool Success, string Details) RunReadOnlyFiscalDiagnostics()
+    {
+        lock (_sync)
+        {
+            try
+            {
+                var session = GetSession();
+                var shift = session.ReadShiftState();
+                var readinessError = session.GetDeviceReadinessError();
+                if (readinessError is not null)
+                    return (false, "Native API и USB отвечают; смена " +
+                        shift.Number.ToString(CultureInfo.InvariantCulture) +
+                        ". Проверка готовности ККТ/ФН не пройдена: " + readinessError);
+
+                try
+                {
+                    // validateJson only checks the task and required script availability.
+                    // It does not call processJson and cannot register a fiscal document.
+                    session.ValidateJsonTask("{\\"type\\":\\"getDeviceStatus\\"}");
+                }
+                catch (Exception ex)
+                {
+                    return (false, "USB, queryData и состояние ККТ/ФН доступны, но проверка JSON-сценария " +
+                        "getDeviceStatus через validateJson завершилась ошибкой: " +
+                        ex.GetType().Name + ": " + ex.Message);
+                }
+
+                return (true, "Native API отвечает; смена " +
+                    shift.Number.ToString(CultureInfo.InvariantCulture) +
+                    "; состояние ККТ/ФН получено через queryData; JSON-сценарий getDeviceStatus успешно прошёл validateJson. " +
+                    "Фискальные документы не создавались. Проверка полного сценария продажи ещё не выполнялась.");
+            }
+            catch (Exception ex)
+            {
+                ResetSession();
+                return (false, "Безопасная проверка фискального канала завершилась ошибкой: " +
+                    ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+    }
+
     public FiscalShiftCommandResult OpenShift()
     {
         lock (_sync)
