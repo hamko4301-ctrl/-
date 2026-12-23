@@ -634,6 +634,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             AddKitchenLine(doc, "КУХОННЫЙ ЧЕК", true, setting, 16);
             AddKitchenLine(doc, $"ЗАКАЗ № {o.Number}", true, setting, 23);
             AddKitchenLine(doc, "К ВЫДАЧЕ:", true, setting, 16);
+            AddKitchenLine(doc, o.PickupDate, true, setting, 20);
             AddKitchenLine(doc, o.PickupTime, true, setting, 38);
             AddKitchenLine(doc, "Клиент:", true, setting, 14);
             AddKitchenLine(doc, o.Guest, true, setting, 20);
