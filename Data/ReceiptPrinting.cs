@@ -465,11 +465,12 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         setting = setting with { PaperWidthMm = 80, TextAlignment = "Left", FontSize = 12 };
         var doc = NewDocument(setting);
         const double verticalMargin = 4d * 96d / 25.4d;
+        const double topMargin = 2d * 96d / 25.4d;
         // Use a slightly narrower 70 mm content area and bias it 1 mm left.
         // This leaves extra clearance at the clipped right edge while retaining a safe left margin.
         const double leftMargin = 4d * 96d / 25.4d;
         const double rightMargin = 6d * 96d / 25.4d;
-        doc.PagePadding = new Thickness(leftMargin, verticalMargin, rightMargin, verticalMargin);
+        doc.PagePadding = new Thickness(leftMargin, topMargin, rightMargin, verticalMargin);
         doc.ColumnWidth = 70d * 96d / 25.4d;
         var paid = paymentSummary?.Paid ?? 0m;
         var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
@@ -477,7 +478,6 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         if (layout.ShowLogo) AddReceiptImage(doc, null, setting, 62);
         if (layout.ShowVenueName) AddClientLine(doc, layout.VenueName.ToUpperInvariant(), true, setting, layout, 19);
         if (layout.ShowTitle) AddClientLine(doc, "ВАШ ЗАКАЗ", true, setting, layout, 23);
-        AddClientLine(doc, "ЗАКАЗ № " + o.Number, true, setting, layout, 19);
         if (layout.ShowGuest) AddClientLine(doc, "Клиент: " + o.Guest, true, setting, layout, 13);
         AddClientLine(doc, "Оформлен: " + FormatReceiptDate(o.CreatedAt), false, setting, layout, 11);
         if (layout.ShowPickup)
@@ -507,7 +507,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             FontSize = layout.ItemFontSize,
             FontWeight = FontWeights.Bold,
             TextAlignment = TextAlignment.Right,
-            Margin = new Thickness(0, layout.LineSpacing / 2d, 0, layout.LineSpacing),
+            Margin = new Thickness(0, layout.LineSpacing / 4d, 0, layout.LineSpacing / 2d),
             KeepTogether = false
         });
         var details = string.Join(" · ", new[] { item.Weight, item.ModifierText }
@@ -541,8 +541,8 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         {
             FontSize = fontSize ?? setting.FontSize,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
-            Margin = new Thickness(0, layout.LineSpacing / 2d,
-                setting.TextAlignment == "Right" ? 7d : 0d, layout.LineSpacing),
+            Margin = new Thickness(0, layout.LineSpacing / 4d,
+                setting.TextAlignment == "Right" ? 7d : 0d, layout.LineSpacing / 2d),
             TextAlignment = Align(setting.TextAlignment), KeepTogether = true
         });
     }
