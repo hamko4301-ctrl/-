@@ -202,7 +202,7 @@ public sealed class AtolNativeFiscalProvider : IFiscalProvider, IFiscalShiftProv
                 {
                     // validateJson only checks the task and required script availability.
                     // It does not call processJson and cannot register a fiscal document.
-                    session.ValidateJsonTask("{\\"type\\":\\"getDeviceStatus\\"}");
+                    session.ValidateJsonTask("{\"type\":\"getDeviceStatus\"}");
                 }
                 catch (Exception ex)
                 {
