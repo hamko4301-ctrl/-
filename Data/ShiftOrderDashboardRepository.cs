@@ -23,6 +23,7 @@ SELECT COUNT(o.Id),
            SELECT SUM(CAST(r.Amount AS NUMERIC))
            FROM Refunds r
            WHERE r.ShiftId=s.Id
+             AND substr(r.CreatedAt,1,10)=substr(s.OpenedAt,1,10)
              AND NOT EXISTS (
                  SELECT 1 FROM Orders refundedOrder
                  WHERE refundedOrder.Id=r.OrderId
@@ -31,7 +32,9 @@ SELECT COUNT(o.Id),
              )
        ), 0)
 FROM Shifts s
-LEFT JOIN Orders o ON o.ShiftId=s.Id AND o.IsCancelled=0
+LEFT JOIN Orders o ON o.ShiftId=s.Id
+    AND o.IsCancelled=0
+    AND substr(o.CreatedAt,1,10)=substr(s.OpenedAt,1,10)
 WHERE s.Status='Open'
 GROUP BY s.Id
 LIMIT 1;";
