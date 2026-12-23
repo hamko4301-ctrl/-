@@ -195,7 +195,7 @@ public partial class PaymentWindow : Window
             ? 0m
             : (CardCheck.IsChecked == true && TryMoney(CardAmount, out var cardValue) ? cardValue : 0m);
         var entered = cash + card;
-        EnteredLabel.Text = PartialMode.IsChecked == true && !_isFinalSettlement ? "ОБЕЩАНО" : "ВВЕДЕНО";
+        EnteredLabel.Text = PartialMode.IsChecked == true && !_isFinalSettlement ? "БРОНЬ" : "ВВЕДЕНО";
         var remaining = _order.Remaining;
 
         EnteredText.Text = $"{entered:0.00} ₽";
@@ -236,7 +236,7 @@ public partial class PaymentWindow : Window
             if (!_isFinalSettlement && PartialMode.IsChecked == true)
             {
                 var promised = Amount(CashAmount);
-                if (promised <= 0m) throw new InvalidOperationException("Укажите обещанную сумму больше нуля.");
+                if (promised <= 0m) throw new InvalidOperationException("Укажите сумму брони больше нуля.");
                 if (promised > _order.Remaining)
                     throw new InvalidOperationException($"Обещанная сумма не может превышать остаток заказа ({_order.Remaining:0.00} ₽).");
 
