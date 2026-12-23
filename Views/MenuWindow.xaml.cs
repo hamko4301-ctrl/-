@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using FeniksBagan.Data;
 
 namespace FeniksBagan.Views;
@@ -15,6 +17,9 @@ public partial class MenuWindow : Window
     private bool _loadingComment;
     private bool _confirmationOpen;
     private bool _finalizing;
+    private Point _categoryDragStartPoint;
+    private int _categoryDragSourceIndex = -1;
+    private bool _isCategoryDragging;
     private long _nextEditItemId = -1;
     public bool OrderCreated { get; private set; }
 
@@ -51,11 +56,73 @@ public partial class MenuWindow : Window
 
     private bool IsEditing => _editSession is not null;
 
-    private void LoadCategories()
+    private void LoadCategories(long? selectedCategoryId = null)
     {
-        CategoriesList.ItemsSource = MenuRepository.Categories();
-        if (CategoriesList.Items.Count > 0) CategoriesList.SelectedIndex = 0;
+        var categories = MenuRepository.Categories();
+        CategoriesList.ItemsSource = categories;
+        var selectedIndex = selectedCategoryId.HasValue
+            ? categories.FindIndex(x => x.Id == selectedCategoryId.Value) : -1;
+        if (selectedIndex >= 0) CategoriesList.SelectedIndex = selectedIndex;
+        else if (CategoriesList.Items.Count > 0) CategoriesList.SelectedIndex = 0;
         else DishesItems.ItemsSource = null;
+    }
+
+    private void Categories_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _categoryDragStartPoint = e.GetPosition(CategoriesList);
+        _categoryDragSourceIndex = GetCategoryIndexAt(_categoryDragStartPoint);
+        _isCategoryDragging = false;
+    }
+
+    private void Categories_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _categoryDragSourceIndex < 0) return;
+        var current = e.GetPosition(CategoriesList);
+        if (!_isCategoryDragging &&
+            (Math.Abs(current.X - _categoryDragStartPoint.X) >= SystemParameters.MinimumHorizontalDragDistance ||
+             Math.Abs(current.Y - _categoryDragStartPoint.Y) >= SystemParameters.MinimumVerticalDragDistance))
+        {
+            _isCategoryDragging = true;
+            CategoriesList.Cursor = Cursors.SizeAll;
+        }
+    }
+
+    private void Categories_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        var sourceIndex = _categoryDragSourceIndex;
+        var targetIndex = _isCategoryDragging ? GetCategoryIndexAt(e.GetPosition(CategoriesList)) : -1;
+        _categoryDragSourceIndex = -1;
+        _isCategoryDragging = false;
+        CategoriesList.Cursor = Cursors.Hand;
+        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return;
+
+        var categories = CategoriesList.ItemsSource as List<MenuCategory>;
+        if (categories is null || sourceIndex >= categories.Count || targetIndex >= categories.Count) return;
+        var selectedId = (CategoriesList.SelectedItem as MenuCategory)?.Id;
+        var dragged = categories[sourceIndex];
+        var target = categories[targetIndex];
+        try
+        {
+            MenuRepository.SwapCategoryOrder(dragged.Id, target.Id);
+            LoadCategories(selectedId);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось переставить категории местами.\\n\\n" + ex.Message,
+                "Порядок категорий", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private int GetCategoryIndexAt(Point point)
+    {
+        var element = CategoriesList.InputHitTest(point) as DependencyObject;
+        while (element is not null && element != CategoriesList)
+        {
+            if (element is ListBoxItem item)
+                return CategoriesList.ItemContainerGenerator.IndexFromContainer(item);
+            element = VisualTreeHelper.GetParent(element);
+        }
+        return -1;
     }
 
     private void Category_Changed(object sender, SelectionChangedEventArgs e)
