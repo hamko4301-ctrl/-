@@ -634,8 +634,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             AddKitchenLine(doc, "КУХОННЫЙ ЧЕК", true, setting, 16);
             AddKitchenLine(doc, $"ЗАКАЗ № {o.Number}", true, setting, 23);
             AddKitchenLine(doc, "К ВЫДАЧЕ:", true, setting, 16);
-            AddKitchenLine(doc, o.PickupDate, true, setting, 20);
-            AddKitchenLine(doc, o.PickupTime, true, setting, 38);
+            AddKitchenLine(doc, FormatKitchenPickupDate(o.PickupDate) + " " + o.PickupTime, true, setting, 38);
             AddKitchenLine(doc, "Клиент:", true, setting, 14);
             AddKitchenLine(doc, o.Guest, true, setting, 20);
             AddKitchenLine(doc, "БЛЮДА:", true, setting, 17);
@@ -744,6 +743,12 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     {
         return DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
             ? parsed.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : value;
+    }
+
+    private static string FormatKitchenPickupDate(string value)
+    {
+        return DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            ? parsed.ToString("dd.MM.", CultureInfo.InvariantCulture) : value;
     }
 
     private static FlowDocument NewDocument(ReceiptPrinterSetting s)
