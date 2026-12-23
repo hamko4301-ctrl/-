@@ -291,6 +291,24 @@ Copies=excluded.Copies,IsEnabled=excluded.IsEnabled,FontSize=excluded.FontSize,T
         catch (Exception ex) { return new(false, "Не удалось подготовить чек. Заказ не изменён.\n" + ex.Message); }
     }
 
+    public static ReceiptPrintResult PrintOrderAutomatically(AppUser actor, long orderId, string receiptType)
+    {
+        if (receiptType is not ("Kitchen" or "Client")) throw new ArgumentException("Неизвестный тип чека.");
+        try
+        {
+            var order = OrderManagementRepository.Get(actor, orderId, includeGuestPhone: receiptType == "Kitchen")
+                ?? throw new InvalidOperationException("Заказ не найден.");
+            var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (!string.Equals(order.PickupDate, today, StringComparison.Ordinal))
+            {
+                TryLog(order.Id, null, receiptType, "Skipped", "", "Автоматическая печать пропущена: дата выдачи заказа не совпадает с сегодняшней датой.");
+                return new(false, "Автоматическая печать пропущена: заказ назначен на другую дату. Чек можно распечатать вручную из карточки заказа.");
+            }
+            return PrintCore(actor, order, receiptType, null);
+        }
+        catch (Exception ex) { return new(false, "Не удалось подготовить автоматический чек. Заказ не изменён.\n" + ex.Message); }
+    }
+
     public static ReceiptPrintResult PrintPayment(AppUser actor, long orderId, long paymentId)
     {
         RequireCashier(actor);
