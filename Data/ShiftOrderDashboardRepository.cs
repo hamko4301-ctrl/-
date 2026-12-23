@@ -10,9 +10,10 @@ public sealed record ShiftOrderDashboardSummary(int OrderCount, decimal Expected
 
 public static class ShiftOrderDashboardRepository
 {
-    public static ShiftOrderDashboardSummary GetCurrentShiftSummary(AppUser actor)
+    public static ShiftOrderDashboardSummary GetDailySummary(AppUser actor, DateTime selectedDate)
     {
         RoleAccess.Require(actor, "Administrator", "Cashier", "Cook");
+        var date = selectedDate.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         using var connection = new SqliteConnection(Database.ConnectionString);
         connection.Open();
         using var command = connection.CreateCommand();
@@ -22,22 +23,14 @@ SELECT COUNT(o.Id),
        - COALESCE((
            SELECT SUM(CAST(r.Amount AS NUMERIC))
            FROM Refunds r
-           WHERE r.ShiftId=s.Id
-             AND substr(r.CreatedAt,1,10)=substr(s.OpenedAt,1,10)
-             AND NOT EXISTS (
-                 SELECT 1 FROM Orders refundedOrder
-                 WHERE refundedOrder.Id=r.OrderId
-                   AND refundedOrder.ShiftId=s.Id
-                   AND refundedOrder.IsCancelled=1
-             )
+           INNER JOIN Orders refundedOrder ON refundedOrder.Id=r.OrderId
+           WHERE substr(refundedOrder.PickupDate,1,10)=$date
+             AND refundedOrder.IsCancelled=0
        ), 0)
-FROM Shifts s
-LEFT JOIN Orders o ON o.ShiftId=s.Id
-    AND o.IsCancelled=0
-    AND substr(o.CreatedAt,1,10)=substr(s.OpenedAt,1,10)
-WHERE s.Status='Open'
-GROUP BY s.Id
-LIMIT 1;";
+FROM Orders o
+WHERE o.IsCancelled=0
+  AND substr(o.PickupDate,1,10)=$date;";
+        command.Parameters.AddWithValue("$date", date);
         using var reader = command.ExecuteReader();
         if (!reader.Read()) return new ShiftOrderDashboardSummary(0, 0m);
         var count = reader.GetInt32(0);
