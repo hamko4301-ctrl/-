@@ -465,7 +465,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         setting = setting with { PaperWidthMm = 80, TextAlignment = "Left", FontSize = 12 };
         var doc = NewDocument(setting);
         const double verticalMargin = 4d * 96d / 25.4d;
-        const double topMargin = 2d * 96d / 25.4d;
+        const double topMargin = 0.5d * 96d / 25.4d;
         // Use a slightly narrower 70 mm content area and bias it 1 mm left.
         // This leaves extra clearance at the clipped right edge while retaining a safe left margin.
         const double leftMargin = 4d * 96d / 25.4d;
@@ -501,19 +501,19 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     {
         // Full-width name line prevents the price column from consuming the
         // printable width needed by long dish names on 80 mm thermal paper.
-        AddClientLine(doc, item.Name + " × " + item.Quantity, true, setting, layout, layout.ItemFontSize);
+        AddClientLine(doc, item.Name + " × " + item.Quantity, true, setting, layout, layout.ItemFontSize, compact: true);
         doc.Blocks.Add(new Paragraph(new Run(item.LineTotal.ToString("0.00", CultureInfo.InvariantCulture) + " ₽"))
         {
             FontSize = layout.ItemFontSize,
             FontWeight = FontWeights.Bold,
             TextAlignment = TextAlignment.Right,
-            Margin = new Thickness(0, layout.LineSpacing / 4d, 0, layout.LineSpacing / 2d),
+            Margin = new Thickness(0, 0, 0, 0.5d),
             KeepTogether = false
         });
-        var details = string.Join(" · ", new[] { item.Weight, item.ModifierText }
-            .Where(x => !string.IsNullOrWhiteSpace(x)));
+        // Weight/grams are intentionally omitted from the customer receipt; modifiers remain visible.
+        var details = item.ModifierText;
         if (!string.IsNullOrWhiteSpace(details))
-            AddClientLine(doc, details, false, setting, layout, Math.Max(7, layout.ItemFontSize - 1));
+            AddClientLine(doc, details, false, setting, layout, Math.Max(7, layout.ItemFontSize - 1), compact: true);
     }
 
     private static void AddClientFinanceBlock(FlowDocument doc, ReceiptPrinterSetting setting,
@@ -535,14 +535,16 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     }
 
     private static void AddClientLine(FlowDocument doc, string text, bool bold, ReceiptPrinterSetting setting,
-        ClientReceiptLayout layout, double? fontSize = null)
+        ClientReceiptLayout layout, double? fontSize = null, bool compact = false)
     {
         doc.Blocks.Add(new Paragraph(new Run(text))
         {
             FontSize = fontSize ?? setting.FontSize,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
-            Margin = new Thickness(0, layout.LineSpacing / 4d,
-                setting.TextAlignment == "Right" ? 7d : 0d, layout.LineSpacing / 2d),
+            Margin = compact
+                ? new Thickness(0, 0, setting.TextAlignment == "Right" ? 7d : 0d, 0.5d)
+                : new Thickness(0, layout.LineSpacing / 4d,
+                    setting.TextAlignment == "Right" ? 7d : 0d, layout.LineSpacing / 2d),
             TextAlignment = Align(setting.TextAlignment), KeepTogether = true
         });
     }
@@ -636,7 +638,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             // antialiased colour artwork. Keep aspect ratio and center it.
             var monochrome = new FormatConvertedBitmap(original, PixelFormats.BlackWhite, null, 0);
             monochrome.Freeze();
-            var paragraph = new Paragraph { TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 2, 0, 5), KeepTogether = true };
+            var paragraph = new Paragraph { TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2), KeepTogether = true };
             paragraph.Inlines.Add(new InlineUIContainer(new Image
             {
                 Source = monochrome, MaxHeight = maxHeight,
