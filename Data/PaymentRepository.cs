@@ -14,6 +14,8 @@ public sealed record OrderPaymentSummary(long OrderId, string OrderNumber, strin
         _ => "Не оплачен"
     };
 }
+public sealed record PaymentCommitmentSummary(decimal TotalCommitted, decimal Outstanding);
+public sealed record PaymentCommitmentEntry(long Id, decimal Amount, DateTimeOffset CreatedAt, string CashierName);
 public sealed record PaymentEntry(long Id, string Method, decimal Amount, DateTimeOffset CreatedAt, string CashierName,
     decimal CashReceivedAmount = 0m, decimal CashAppliedAmount = 0m, decimal ChangeAmount = 0m)
 {
@@ -123,6 +125,137 @@ public static class PaymentRepository
                 ReadMoney(r.GetString(5)),ReadMoney(r.GetString(6)),ReadMoney(r.GetString(7))));
         }
         return result;
+    }
+
+    public static PaymentCommitmentSummary GetCommitmentSummary(AppUser actor, long orderId)
+    {
+        RequireCashier(actor);
+        using var c = new SqliteConnection(Database.ConnectionString);
+        c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = "SELECT COALESCE(SUM(CAST(Amount AS NUMERIC)),0) FROM PaymentCommitments WHERE OrderId=$order";
+        q.Parameters.AddWithValue("$order", orderId);
+        var total = decimal.Round(Convert.ToDecimal(q.ExecuteScalar(), CultureInfo.InvariantCulture), 2, MidpointRounding.AwayFromZero);
+        var order = GetOrder(actor, orderId) ?? throw new InvalidOperationException("Заказ не найден.");
+        // Обещанная сумма остаётся отдельной от фактических платежей и уменьшается
+        // по мере поступления реальной оплаты.
+        var outstanding = Math.Max(0m, decimal.Round(total - order.Paid, 2, MidpointRounding.AwayFromZero));
+        return new PaymentCommitmentSummary(total, outstanding);
+    }
+
+    public static IReadOnlyList<PaymentCommitmentEntry> GetCommitmentHistory(AppUser actor, long orderId)
+    {
+        RequireCashier(actor);
+        var result = new List<PaymentCommitmentEntry>();
+        using var c = new SqliteConnection(Database.ConnectionString);
+        c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = @"SELECT pc.Id,pc.Amount,pc.CreatedAt,COALESCE(u.DisplayName,'')
+FROM PaymentCommitments pc LEFT JOIN Users u ON u.Id=pc.CreatedByUserId
+WHERE pc.OrderId=$order ORDER BY pc.Id DESC";
+        q.Parameters.AddWithValue("$order", orderId);
+        using var r = q.ExecuteReader();
+        while (r.Read())
+        {
+            DateTimeOffset at;
+            if (!DateTimeOffset.TryParse(r.GetString(2), CultureInfo.InvariantCulture, DateTimeStyles.None, out at))
+                at = DateTimeOffset.MinValue;
+            result.Add(new PaymentCommitmentEntry(r.GetInt64(0), ReadMoney(r.GetString(1)), at, r.GetString(3)));
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Фиксирует только обещанную сумму. Не создаёт Payment, финансовую или фискальную операцию
+    /// и не влияет на выручку, остаток фактической оплаты или кассовую смену.
+    /// </summary>
+    public static PaymentCommitmentSummary RegisterCommitment(AppUser actor, long orderId, decimal amount, string commitmentKey)
+    {
+        RequireCashier(actor);
+        amount = decimal.Round(amount, 2, MidpointRounding.AwayFromZero);
+        if (amount <= 0m) throw new ArgumentOutOfRangeException(nameof(amount), "Обещанная сумма должна быть больше нуля.");
+        commitmentKey = commitmentKey?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(commitmentKey) || commitmentKey.Length > 80)
+            throw new ArgumentException("Некорректный ключ фиксации суммы.");
+
+        using var c = new SqliteConnection(Database.ConnectionString);
+        c.Open();
+        using (var begin = c.CreateCommand())
+        {
+            begin.CommandText = "BEGIN IMMEDIATE";
+            begin.ExecuteNonQuery();
+        }
+        try
+        {
+            using (var duplicate = c.CreateCommand())
+            {
+                duplicate.CommandText = "SELECT OrderId,Amount,CreatedByUserId FROM PaymentCommitments WHERE CommitmentKey=$key";
+                duplicate.Parameters.AddWithValue("$key", commitmentKey);
+                using var r = duplicate.ExecuteReader();
+                if (r.Read())
+                {
+                    if (r.GetInt64(0) != orderId || ReadMoney(r.GetString(1)) != amount ||
+                        r.GetInt64(2) != actor.Id)
+                        throw new InvalidOperationException("Ключ фиксации уже использован для другой суммы.");
+                    r.Close();
+                    using var commitDuplicate = c.CreateCommand();
+                    commitDuplicate.CommandText = "COMMIT";
+                    commitDuplicate.ExecuteNonQuery();
+                    return GetCommitmentSummary(actor, orderId);
+                }
+            }
+
+            var order = ReadSummary(c, null, orderId) ?? throw new InvalidOperationException("Заказ не найден.");
+            using (var state = c.CreateCommand())
+            {
+                state.CommandText = "SELECT IsCancelled,HandoverStatus FROM Orders WHERE Id=$id";
+                state.Parameters.AddWithValue("$id", orderId);
+                using var r = state.ExecuteReader();
+                if (!r.Read()) throw new InvalidOperationException("Заказ не найден.");
+                if (r.GetInt64(0) != 0) throw new InvalidOperationException("Нельзя фиксировать сумму для отменённого заказа.");
+                if (string.Equals(r.GetString(1), "Issued", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Нельзя фиксировать обещанную сумму для уже выданного заказа.");
+            }
+            if (order.PaymentStatus == "Refunded" || order.Remaining <= 0m)
+                throw new InvalidOperationException("Заказ уже закрыт для оплаты.");
+
+            decimal committed;
+            using (var total = c.CreateCommand())
+            {
+                total.CommandText = "SELECT COALESCE(SUM(CAST(Amount AS NUMERIC)),0) FROM PaymentCommitments WHERE OrderId=$order";
+                total.Parameters.AddWithValue("$order", orderId);
+                committed = Convert.ToDecimal(total.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+            var outstanding = Math.Max(0m, committed - order.Paid);
+            var available = Math.Max(0m, order.Remaining - outstanding);
+            if (amount > available)
+                throw new InvalidOperationException($"Сумма превышает ещё не зафиксированный остаток ({available:0.00} ₽).");
+
+            using (var insert = c.CreateCommand())
+            {
+                insert.CommandText = @"INSERT INTO PaymentCommitments(OrderId,Amount,CreatedAt,CreatedByUserId,CommitmentKey)
+VALUES($order,$amount,$created,$user,$key)";
+                insert.Parameters.AddWithValue("$order", orderId);
+                insert.Parameters.AddWithValue("$amount", Money(amount));
+                insert.Parameters.AddWithValue("$created", DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture));
+                insert.Parameters.AddWithValue("$user", actor.Id);
+                insert.Parameters.AddWithValue("$key", commitmentKey);
+                insert.ExecuteNonQuery();
+            }
+            using (var commit = c.CreateCommand())
+            {
+                commit.CommandText = "COMMIT";
+                commit.ExecuteNonQuery();
+            }
+            return GetCommitmentSummary(actor, orderId);
+        }
+        catch
+        {
+            using var rollback = c.CreateCommand();
+            rollback.CommandText = "ROLLBACK";
+            rollback.ExecuteNonQuery();
+            throw;
+        }
     }
 
     public static PaymentResult RegisterPayment(AppUser actor, long orderId, string method, decimal amount, string paymentKey)
