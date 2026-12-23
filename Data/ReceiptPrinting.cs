@@ -492,7 +492,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         AddClientFinanceBlock(doc, setting, layout, o.Total, paid, remaining);
         if (layout.ShowQr) AddReceiptQr(doc, layout.QrPath, setting);
         if (layout.ShowThanks && !string.IsNullOrWhiteSpace(layout.ThankYou))
-            AddClientLine(doc, layout.ThankYou, true, setting, layout, 15);
+            AddClientLine(doc, layout.ThankYou, true, setting, layout, 15, centered: true);
         return doc;
     }
 
@@ -507,7 +507,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             FontSize = layout.ItemFontSize,
             FontWeight = FontWeights.Bold,
             TextAlignment = TextAlignment.Right,
-            Margin = new Thickness(0, 0, 0, 0.5d),
+            Margin = new Thickness(0, 0, 0, 0.1d),
             KeepTogether = false
         });
         // Weight/grams are intentionally omitted from the customer receipt; modifiers remain visible.
@@ -535,17 +535,17 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
     }
 
     private static void AddClientLine(FlowDocument doc, string text, bool bold, ReceiptPrinterSetting setting,
-        ClientReceiptLayout layout, double? fontSize = null, bool compact = false)
+        ClientReceiptLayout layout, double? fontSize = null, bool compact = false, bool centered = false)
     {
         doc.Blocks.Add(new Paragraph(new Run(text))
         {
             FontSize = fontSize ?? setting.FontSize,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
             Margin = compact
-                ? new Thickness(0, 0, setting.TextAlignment == "Right" ? 7d : 0d, 0.5d)
+                ? new Thickness(0, 0, setting.TextAlignment == "Right" ? 7d : 0d, 0.1d)
                 : new Thickness(0, layout.LineSpacing / 4d,
                     setting.TextAlignment == "Right" ? 7d : 0d, layout.LineSpacing / 2d),
-            TextAlignment = Align(setting.TextAlignment), KeepTogether = true
+            TextAlignment = centered ? TextAlignment.Center : Align(setting.TextAlignment), KeepTogether = true
         });
     }
 
@@ -689,7 +689,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             else
             {
                 AddLine(doc, $"{item.Name}  x{item.Quantity}", true, setting);
-                if (!string.IsNullOrWhiteSpace(item.Weight)) AddLine(doc, item.Weight, false, setting);
+                // Customer receipt intentionally omits the separate weight/grams field.
                 if (!string.IsNullOrWhiteSpace(item.ModifierText)) AddLine(doc, "+ " + item.ModifierText, false, setting);
                 AddLine(doc, $"{item.LineTotal:0.00} ₽", false, setting);
             }
@@ -723,7 +723,7 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
                 AddLine(doc, "Комментарий:", true, setting);
                 AddLine(doc, o.Comment, false, setting);
             }
-            AddLine(doc, "Спасибо за заказ!", true, setting);
+            AddCenteredLine(doc, "Спасибо за заказ!", true, setting);
         }
         return doc;
     }
@@ -806,6 +806,18 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
             Margin = new Thickness(0, 0.7d, 0, 1.4d),
             TextAlignment = Align(s.TextAlignment),
+            KeepTogether = true
+        });
+    }
+
+    private static void AddCenteredLine(FlowDocument doc, string text, bool bold, ReceiptPrinterSetting setting, double? size = null)
+    {
+        doc.Blocks.Add(new Paragraph(new Run(text))
+        {
+            FontSize = size ?? setting.FontSize,
+            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 0.7d, 0, 0.7d),
             KeepTogether = true
         });
     }
