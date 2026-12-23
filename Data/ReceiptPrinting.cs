@@ -447,11 +447,12 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         setting = setting with { PaperWidthMm = 80, TextAlignment = "Left", FontSize = 12 };
         var doc = NewDocument(setting);
         const double verticalMargin = 4d * 96d / 25.4d;
-        // Keep the 72 mm printable width, but bias it 2 mm left to protect the right edge.
-        const double leftMargin = 2d * 96d / 25.4d;
+        // Use a slightly narrower 70 mm content area and bias it 1 mm left.
+        // This leaves extra clearance at the clipped right edge while retaining a safe left margin.
+        const double leftMargin = 4d * 96d / 25.4d;
         const double rightMargin = 6d * 96d / 25.4d;
         doc.PagePadding = new Thickness(leftMargin, verticalMargin, rightMargin, verticalMargin);
-        doc.ColumnWidth = 72d * 96d / 25.4d;
+        doc.ColumnWidth = 70d * 96d / 25.4d;
         var paid = paymentSummary?.Paid ?? 0m;
         var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
 
