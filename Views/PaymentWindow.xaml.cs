@@ -80,10 +80,10 @@ public partial class PaymentWindow : Window
         PaidText.Text = $"ФАКТИЧЕСКИ ПОЛУЧЕНО: {_order.Paid:0.00} ₽";
         RemainingText.Text = $"ОСТАЛОСЬ ПОЛУЧИТЬ: {_order.Remaining:0.00} ₽";
         var commitments = PaymentRepository.GetCommitmentSummary(_user, _orderId);
-        CommittedText.Text = $"ОБЕЩАНО, НО НЕ ПОЛУЧЕНО: {commitments.Outstanding:0.00} ₽";
+        CommittedText.Text = $"ЗАБРОНИРОВАНО, НЕ ОПЛАЧЕНО: {commitments.Outstanding:0.00} ₽";
 
         CommitmentsList.ItemsSource = PaymentRepository.GetCommitmentHistory(_user, _orderId)
-            .Select(item => $"{item.CreatedAt:dd.MM.yyyy HH:mm} · Обещано {item.Amount:0.00} ₽ · {item.CashierName}")
+            .Select(item => $"{item.CreatedAt:dd.MM.yyyy HH:mm} · Бронь {item.Amount:0.00} ₽ · {item.CashierName}")
             .ToList();
 
         PaymentsList.ItemsSource = PaymentRepository.GetPaymentHistory(_user, _orderId)
@@ -102,14 +102,14 @@ public partial class PaymentWindow : Window
         var commitmentMode = !_isFinalSettlement && PartialMode.IsChecked == true;
         MethodSelectionPanel.Visibility = commitmentMode ? Visibility.Collapsed : Visibility.Visible;
         CardAmountPanel.Visibility = commitmentMode ? Visibility.Collapsed : Visibility.Visible;
-        CashAmountLabel.Text = commitmentMode ? "ОБЕЩАННАЯ СУММА" : "НАЛИЧНЫЕ";
+        CashAmountLabel.Text = commitmentMode ? "СУММА БРОНИ" : "НАЛИЧНЫЕ";
         if (commitmentMode)
         {
             CashAmount.IsEnabled = true;
             CardAmount.IsEnabled = false;
             _activeAmount = CashAmount;
-            PaymentModeTitle.Text = "ФИКСАЦИЯ ОБЕЩАННОЙ СУММЫ";
-            RegisterButton.Content = "ЗАФИКСИРОВАТЬ СУММУ БЕЗ ОПЛАТЫ";
+            PaymentModeTitle.Text = "ОФОРМЛЕНИЕ БРОНИ";
+            RegisterButton.Content = "ОФОРМИТЬ БРОНЬ БЕЗ ОПЛАТЫ";
         }
         else
         {
@@ -243,7 +243,7 @@ public partial class PaymentWindow : Window
                 _busy = true;
                 RegisterButton.IsEnabled = false;
                 var commitment = PaymentRepository.RegisterCommitment(_user, _orderId, promised, Guid.NewGuid().ToString("N"));
-                FeedbackText.Text = $"Зафиксировано обещание на {promised:0.00} ₽. Деньги не получены, платёж и фискальный чек не создавались.";
+                FeedbackText.Text = $"Бронь оформлена на {promised:0.00} ₽. Деньги не получены, платёж и фискальный чек не создавались.";
                 RefreshData();
                 CashAmount.Text = "0";
                 return;
