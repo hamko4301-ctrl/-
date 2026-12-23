@@ -28,6 +28,8 @@ public sealed record ClientReceiptLayout(
 public static class ReceiptPrintingRepository
 {
     public const string DefaultClientQrUrl = "https://max.ru/join/n2DB9iTQIkjvRYmXO4qGoaM1vH8NUS6qC0mRLr9heJQ";
+    // High-contrast 1-bit Phoenix mark optimized for 203 dpi thermal printing.
+    private const string ThermalReceiptLogoBase64 = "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";
     private static void EnsureThermalReceiptDefaults()
     {
         var settings = SettingsRepository.GetAll();
@@ -444,13 +446,16 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
         // SAM4S GIANT-100: 80 mm roll, 72 mm printable area, 4 mm margins.
         setting = setting with { PaperWidthMm = 80, TextAlignment = "Left", FontSize = 12 };
         var doc = NewDocument(setting);
-        const double margin = 4d * 96d / 25.4d;
-        doc.PagePadding = new Thickness(margin);
+        const double verticalMargin = 4d * 96d / 25.4d;
+        // Keep the 72 mm printable width, but bias it 2 mm left to protect the right edge.
+        const double leftMargin = 2d * 96d / 25.4d;
+        const double rightMargin = 6d * 96d / 25.4d;
+        doc.PagePadding = new Thickness(leftMargin, verticalMargin, rightMargin, verticalMargin);
         doc.ColumnWidth = 72d * 96d / 25.4d;
         var paid = paymentSummary?.Paid ?? 0m;
         var remaining = paymentSummary?.Remaining ?? Math.Max(0m, o.Total - paid);
 
-        if (layout.ShowLogo) AddReceiptImage(doc, setting.LogoPath, setting, 78);
+        if (layout.ShowLogo) AddReceiptImage(doc, null, setting, 62);
         if (layout.ShowVenueName) AddClientLine(doc, layout.VenueName.ToUpperInvariant(), true, setting, layout, 19);
         if (layout.ShowTitle) AddClientLine(doc, "ВАШ ЗАКАЗ", true, setting, layout, 23);
         AddClientLine(doc, "ЗАКАЗ № " + o.Number, true, setting, layout, 19);
@@ -594,10 +599,8 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
             }
             else
             {
-                // Use the repository's Phoenix logo when no custom logo is selected.
-                var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Resources/phoenix.png"));
-                if (resource is null) return;
-                using var stream = resource.Stream;
+                // Built-in, pure black-and-white Phoenix logo: crisp on 203 dpi thermal heads.
+                using var stream = new MemoryStream(Convert.FromBase64String(ThermalReceiptLogoBase64));
                 var image = new BitmapImage();
                 image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad;
                 image.StreamSource = stream; image.EndInit(); image.Freeze();
