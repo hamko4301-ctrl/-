@@ -596,6 +596,12 @@ VALUES($id,$status,$printer,$error,$at,$printed)";
                 Stretch = Stretch.Uniform,
                 SnapsToDevicePixels = true
             }));
+            paragraph.Inlines.Add(new LineBreak());
+            paragraph.Inlines.Add(new Run("Вступай в нашу группу")
+            {
+                FontSize = 12,
+                FontWeight = FontWeights.Bold
+            });
             doc.Blocks.Add(paragraph);
         }
         catch
