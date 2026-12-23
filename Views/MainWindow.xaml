@@ -94,13 +94,13 @@
      <Grid>
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <StackPanel VerticalAlignment="Center">
-       <TextBlock Text="ЗАКАЗОВ ЗА СМЕНУ" FontSize="9" FontWeight="Bold" Foreground="#FF9EABB7"/>
-       <TextBlock x:Name="ShiftOrdersCountText" Text="0" FontSize="19" FontWeight="Bold" Foreground="#FFF2F4F7" Margin="0,2,0,0"/>
+       <TextBlock Text="ЗАКАЗОВ ЗА ДЕНЬ" FontSize="9" FontWeight="Bold" Foreground="#FF9EABB7"/>
+       <TextBlock x:Name="DailyOrdersCountText" Text="0" FontSize="19" FontWeight="Bold" Foreground="#FFF2F4F7" Margin="0,2,0,0"/>
       </StackPanel>
       <Border Grid.Column="1" Width="1" Background="#FF344250" Margin="0,4"/>
       <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="14,0,0,0">
-       <TextBlock Text="СУММА СМЕНЫ" FontSize="9" FontWeight="Bold" Foreground="#FF9EABB7"/>
-       <TextBlock x:Name="ShiftExpectedAmountText" Text="0,00 ₽" FontSize="19" FontWeight="Bold" Foreground="#FFD8A45E" Margin="0,2,0,0"/>
+       <TextBlock Text="СУММА ЗА ДЕНЬ" FontSize="9" FontWeight="Bold" Foreground="#FF9EABB7"/>
+       <TextBlock x:Name="DailyExpectedAmountText" Text="0,00 ₽" FontSize="19" FontWeight="Bold" Foreground="#FFD8A45E" Margin="0,2,0,0"/>
       </StackPanel>
      </Grid>
     </Border>
