@@ -64,6 +64,13 @@ public partial class MenuWindow : Window
         DishesItems.ItemsSource = _category == null ? null : MenuRepository.Dishes(_category.Id);
     }
 
+    private void DishCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement card || card.Tag is not MenuDish) return;
+        e.Handled = true;
+        AddToBasket_Click(new Button { Tag = card.Tag }, new RoutedEventArgs());
+    }
+
     private void AddToBasket_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as Button)?.Tag is not MenuDish dish) return;
